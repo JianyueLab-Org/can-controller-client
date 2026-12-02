@@ -34,7 +34,7 @@
           <StackPanel Orientation="Horizontal">
             <TextBlock Classes="status clock" Text="{Binding Clock}" ToolTip.Tip="UTC 时间" />
             <Rectangle Classes="vsep" />
-            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" ToolTip.Tip="席位（连线时反色，同 vatSys）">
+            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" ToolTip.Tip="席位（连线时反色）">
               <TextBlock Classes="status" Text="{Binding PositionName}" />
             </Border>
             <TextBlock Classes="status frequency" Text="{Binding Frequency}" ToolTip.Tip="发射频率" />

@@ -1,6 +1,6 @@
-提示音目录（对应 vatSys 程序目录下的 wav）。
+提示音目录（对应原版程序目录下的 wav）。
 
-vatSys 使用的文件名：
+ccc 使用的文件名：
   AIS.wav           AIS 消息
   HotlineDing.wav   热线来电
   ColdlineDong.wav  冷线来电
