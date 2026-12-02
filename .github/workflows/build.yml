@@ -39,8 +39,7 @@ jobs:
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '
-')"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
           git log -1 --format='%H %s'
@@ -97,8 +96,7 @@ jobs:
         run: |
           git init -q --object-format=sha256 .
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '
-')"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
           git log -1 --format='%H %s'
