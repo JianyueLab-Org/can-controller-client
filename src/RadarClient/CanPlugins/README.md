@@ -1,6 +1,6 @@
 # CAN 插件开发
 
-在程序目录的 `CanPlugins` 下为每个插件建立一个文件夹，放入 `plugin.json` 和入口文件。重启客户端后，在 **信息 → 插件** 查看运行中的 Python、.NET 和 vatSys 插件。加载错误会出现在错误窗口。
+在程序目录的 `CanPlugins` 下为每个插件建立一个文件夹，放入 `plugin.json` 和入口文件。重启客户端后，在 **信息 → 插件** 查看运行中的 Python、.NET 和 ccc 插件。加载错误会出现在错误窗口。
 
 ## 运行 Python 示例
 
@@ -52,6 +52,6 @@ public sealed class Plugin : ICanPlugin
 
 `Initialize` 和 `Dispose` 在 UI 线程运行。.NET 插件可访问主窗口对象、Avalonia 控件树、输入事件、程序资源及 `vatsys` 数据层。可订阅 `MainWindow.ChildWindowOpened` 扩展子窗口，订阅 `AsdView.DrawOverlay` 绘制自定义雷达内容，或替换整个主界面。程序启动时主窗先出现，配置包随后加载。读取配置包相关数据时检查 `vatsys.Profile.Loaded`，或监听主窗视图模型的 `ProfileLoaded` 变化。注销事件、释放窗口和自建资源由插件的 `Dispose` 负责。
 
-## 原版 vatSys 插件
+## 原版 ccc 插件
 
-Windows 版本从当前配置包的 `Plugins`、CAN 程序旁的 `Plugins` 及已安装 vatSys 的全局插件目录导入 DLL。相邻资源和依赖在 CAN 私有目录中使用。默认缓存位置为 `%LocalAppData%/CanRadarClient/LegacyPlugins`。固定监听原版端口或改写原版共享文件的已知插件会在实例化前跳过，具体原因显示在 **信息 → 插件**。依赖原版内部方法或尚未实现的子系统的插件仍有功能限制。
+Windows 版本从当前配置包的 `Plugins`、CAN 程序旁的 `Plugins` 及已安装 ccc 的全局插件目录导入 DLL。相邻资源和依赖在 CAN 私有目录中使用。默认缓存位置为 `%LocalAppData%/CanRadarClient/LegacyPlugins`。固定监听原版端口或改写原版共享文件的已知插件会在实例化前跳过，具体原因显示在 **信息 → 插件**。依赖原版内部方法或尚未实现的子系统的插件仍有功能限制。

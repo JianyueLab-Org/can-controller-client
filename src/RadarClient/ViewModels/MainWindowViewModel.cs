@@ -66,7 +66,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var path = AppSettings.LastProfile is { } last && ProfilePaths.Contains(last) ? last : ProfilePaths.FirstOrDefault();
         if (path is null)
         {
-            LoadingMessage = "未找到 vatSys 配置包：" + Helpers.GetProfilesFolder();
+            LoadingMessage = "未找到 ccc 配置包：" + Helpers.GetProfilesFolder();
             return Task.CompletedTask;
         }
         return SelectProfileAsync(path);

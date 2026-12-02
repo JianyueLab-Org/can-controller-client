@@ -31,7 +31,7 @@ public sealed class PluginCatalogWindow : Window, IHostWindow
         _list.Children.Clear();
         Group("CAN · Python", _main.PythonPluginIds);
         Group("CAN · .NET", _main.NativePluginIds);
-        Group("vatSys", Plugins.LoadedPlugins.Select(p => p.Name));
+        Group("ccc", Plugins.LoadedPlugins.Select(p => p.Name));
         foreach (var note in Plugins.LoadNotes) Line(note);
     }
     private void Group(string title, IEnumerable<string> names)

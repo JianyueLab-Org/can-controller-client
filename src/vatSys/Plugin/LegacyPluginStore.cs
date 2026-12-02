@@ -225,7 +225,7 @@ internal static class LegacyPluginStore
         "RADARSWITCHER" => "固定写入原版 RadarSwitcherPresets，并依赖原版内部窗口方法",
         "VCH" => "固定写入原版 VCH 的状态、设置与日志",
         "BETTERGROUNDWINDOW" => "固定写入原版地面窗口的设置与历史记录",
-        "ALIASPLUGIN" => "固定向原版 vatSys Files 目录写入日志",
+        "ALIASPLUGIN" => "固定向原版 ccc Files 目录写入日志",
         "DISCORD-RP" => "会更新同一 Discord 在线状态并写入原版日志",
         _ => null
     };
