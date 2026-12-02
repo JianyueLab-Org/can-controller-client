@@ -1,0 +1,143 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- 业务界面样式（顶部菜单栏、浮动窗口、进程单）。颜色均来自 Tokens.axaml。 -->
+
+  <!-- ========== 顶部菜单栏（对应 vatSys MainForm.mainMenu，高 28） ========== -->
+  <Style Selector="Border.menubar">
+    <Setter Property="Height" Value="{DynamicResource Size.MenuBar}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <Style Selector="Border.menubar Menu">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Menu > MenuItem">
+    <Setter Property="Height" Value="{DynamicResource Size.MenuBar}" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
+  <Style Selector="Menu > MenuItem /template/ ContentPresenter">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Menu > MenuItem /template/ Border#root">
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Menu > MenuItem:open /template/ Border#root">
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.Active}" />
+  </Style>
+  <!-- 菜单栏左侧的只读状态项（时钟、席位、频率、范围），与菜单项同高同距 -->
+  <Style Selector="Border.menubar TextBlock.status">
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Mono}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="10,0" />
+  </Style>
+  <Style Selector="TextBlock.status.clock">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Clock}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- 席位显示（vatSys positionToolStripDisplay）：连线后反色 -->
+  <Style Selector="Border.position">
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="Margin" Value="0,4" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+  </Style>
+  <Style Selector="Border.position.online">
+    <Setter Property="Background" Value="{DynamicResource Brush.Text}" />
+  </Style>
+  <Style Selector="Border.position.online > TextBlock.status">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Bg.App}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.status.frequency">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Frequency}" />
+  </Style>
+  <Style Selector="Border.menubar Rectangle.vsep">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Margin" Value="0,7" />
+    <Setter Property="Fill" Value="{DynamicResource Brush.Border.Control}" />
+  </Style>
+  <!-- 菜单栏右侧窗口按钮：与菜单栏同高、方角 -->
+  <Style Selector="Border.menubar Button.window">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="{DynamicResource Size.MenuBar}" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+
+  <!-- 菜单栏里的范围输入框（vatSys rangeTextField：最多 4 位数字，回车生效） -->
+  <Style Selector="Border.menubar TextBox.range">
+    <Setter Property="Width" Value="52" />
+    <Setter Property="MinHeight" Value="20" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="Margin" Value="6,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Mono}" />
+    <Setter Property="MaxLength" Value="4" />
+  </Style>
+
+  <!-- ========== 仿 vatSys 子窗口（Views/Windows，由 tools/gen.py 生成，控件用绝对坐标） ========== -->
+  <!-- 所有窗口的图标（任务栏 / Alt+Tab）：CAN 标志 -->
+  <Style Selector="Window">
+    <Setter Property="Icon" Value="/Assets/logo.ico" />
+  </Style>
+
+  <Style Selector="Window.vatsys">
+    <Setter Property="WindowDecorations" Value="None" />
+    <Setter Property="SizeToContent" Value="WidthAndHeight" />
+    <Setter Property="CanResize" Value="False" />
+    <Setter Property="ShowInTaskbar" Value="False" />
+    <Setter Property="WindowStartupLocation" Value="CenterOwner" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.Panel}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Control}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <!-- vatSys InsetPanel：下沉的列表 / 文本区 -->
+  <Style Selector="Border.inset">
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.App}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Control}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+  </Style>
+  <!-- 绘图区占位（进程单、进场序列、VSCS 面板在 vatSys 里是 Direct2D 控件） -->
+  <Style Selector="Border.dxArea">
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.App}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Control}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+  </Style>
+  <Style Selector="Border.dxArea > TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Dim}" />
+  </Style>
+  <Style Selector="TextBlock.wlabel">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="None" />
+  </Style>
+  <Style Selector="TextBox.wfield, TextBox.wtext">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="5,0" />
+  </Style>
+  <Style Selector="TextBox.wfield">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="TextBox.wtext">
+    <Setter Property="Padding" Value="5,4" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.App}" />
+    <Setter Property="FontFamily" Value="{DynamicResource Font.Mono}" />
+  </Style>
+  <Style Selector="Button.wbutton, ToggleButton.wbutton">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="ComboBox.wcombo">
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <Style Selector="ListBox.wlist">
+    <Setter Property="Background" Value="{DynamicResource Brush.Bg.App}" />
+  </Style>
+</Styles>

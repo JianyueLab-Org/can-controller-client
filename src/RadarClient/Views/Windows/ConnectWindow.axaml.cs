@@ -1,0 +1,255 @@
+using Avalonia.Controls;
+using Avalonia.Threading;
+using vatsys;
+
+namespace RadarClient.Views.Windows;
+
+public partial class ConnectWindow : Window
+{
+    private sealed record Server(string Name, string Host)
+    {
+        public override string ToString() => Name;
+    }
+
+    private static readonly Server[] Servers = [
+        new("CAN", "fsd.ceruleanavi.net"), new("CAN备用", "208.68.182.8"), new("Sweatbox", "208.68.182.70")
+    ];
+    // 顺序对应 FSD 的席位类型 0～6、等级 1～12。
+    private static readonly string[] Facilities = [
+        "观察员（OBS）", "飞行服务（FSS）", "放行（DEL）", "地面（GND）",
+        "塔台（TWR）", "进近（APP）", "区域（CTR）"
+    ];
+    private static readonly string[] Ratings = ["OBS", "S1", "S2", "S3", "C1", "C2", "C3", "I1", "I2", "I3", "SUP", "ADM"];
+    private static readonly int[][] Ranges = [
+        [10, 50, 100, 150, 200, 250, 300], [10, 100, 250, 500, 750, 1000, 1250, 1500],
+        [5, 10, 15, 20], [5, 10, 15, 20], [10, 20, 30, 40, 50], [10, 25, 50, 100, 150],
+        [10, 100, 200, 300, 400, 500, 600]
+    ];
+
+    private ConnectPreferences _saved = ConnectPreferences.Load();
+    private string[] _profileCallsigns = [];
+    private bool _configuring = true;
+    private bool _closed;
+    private bool _showSessionStatus;
+    private bool _saveFailed;
+
+    public ConnectWindow()
+    {
+        InitializeComponent();
+        serverDropDown.ItemsSource = Servers;
+        positionDropDown.ItemsSource = Facilities;
+        ratingDropDown.ItemsSource = Ratings;
+
+        // 正在建连时也要显示本次选择，允许关掉窗口后从菜单重新打开。
+        var session = CanFsd.State == CanFsdState.Disconnected ? null : CanFsd.Current;
+        RealNameField.Text = session?.RealName ?? _saved.RealName;
+        IDField.Text = session?.Cid ?? _saved.Cid;
+        ratingDropDown.SelectedIndex = Math.Clamp((session?.Rating ?? _saved.Rating) - 1, 0, Ratings.Length - 1);
+        serverDropDown.SelectedItem = Servers.FirstOrDefault(s => s.Host == (session?.Host ?? _saved.Host)) ?? Servers[0];
+        ConfigureCallsigns(session, opening: true);
+        _configuring = false;
+
+        CallsignComboField.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<TextBox>("PART_EditableTextBox") is not { } editor) return;
+            editor.MaxLength = 12;
+            editor.TextChanged += (_, _) =>
+            {
+                var value = editor.Text ?? "";
+                var upper = value.ToUpperInvariant();
+                if (upper == value) return;
+                int caret = editor.CaretIndex;
+                editor.Text = upper;
+                editor.CaretIndex = Math.Min(caret, upper.Length);
+            };
+        };
+        CallsignComboField.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != ComboBox.TextProperty || _configuring || CanFsd.State != CanFsdState.Disconnected) return;
+            _configuring = true;
+            ConfigurePosition(Callsign, null, null);
+            CNTInfo.Text = DefaultInfo(Callsign);
+            _configuring = false;
+            Edited();
+        };
+        positionDropDown.SelectionChanged += (_, _) =>
+        {
+            if (_configuring || positionDropDown.SelectedIndex < 0) return;
+            SetRange(null);
+            Edited();
+        };
+        rangeDropDown.SelectionChanged += (_, _) =>
+        {
+            if (_configuring || rangeDropDown.SelectedItem is not int range) return;
+            if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } current)
+                CanFsd.UpdatePosition(range, current.Latitude, current.Longitude, current.Frequency);
+            Edited();
+        };
+        CNTInfo.TextChanged += (_, _) =>
+        {
+            if (_configuring) return;
+            if (CanFsd.State == CanFsdState.Connected)
+            {
+                try { CanFsd.UpdateControllerInfo(CNTInfo.Text ?? ""); }
+                catch (ArgumentException ex) { ErrorLabel.Text = ex.Message; return; }
+            }
+            Edited();
+        };
+        RealNameField.TextChanged += (_, _) => Edited();
+        IDField.TextChanged += (_, _) => Edited();
+        PasswordField.TextChanged += (_, _) => Edited();
+        serverDropDown.SelectionChanged += (_, _) => Edited();
+        ratingDropDown.SelectionChanged += (_, _) => Edited();
+        ConnectButton.Click += async (_, _) => await ConnectOrDisconnectAsync();
+        MMI.PrimePositonChanged += OnPositionChanged;
+        CanFsd.StateChanged += OnStateChanged;
+        _showSessionStatus = session != null;
+        RefreshState();
+    }
+
+    private string Callsign => CallsignComboField.Text?.Trim().ToUpperInvariant() ?? "";
+
+    private void ConfigureCallsigns(CanFsdLogin? session, bool opening)
+    {
+        var position = MMI.PrimePosition;
+        _profileCallsigns = position is null ? [] : position.Sectors.Select(s => s.Callsign)
+            .Concat(position.ControllerInfo.Select(c => c.Callsign))
+            .Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var samePosition = _saved.Profile == vatsys.Profile.DatasetPath && _saved.Position == position?.Name;
+        var reuse = opening && samePosition && !string.IsNullOrEmpty(_saved.Callsign);
+        var callsign = session?.Callsign ?? (reuse ? _saved.Callsign : _profileCallsigns.FirstOrDefault() ?? _saved.Callsign);
+        CallsignComboField.ItemsSource = _profileCallsigns.Append(_saved.Callsign).Append(callsign)
+            .Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        CallsignComboField.Text = callsign;
+        ConfigurePosition(callsign, session?.Facility ?? (reuse ? _saved.Facility : null),
+            session?.Range ?? (reuse ? _saved.Range : null));
+        CNTInfo.Text = session?.ControllerInfo ?? DefaultInfo(callsign);
+    }
+
+    private void ConfigurePosition(string callsign, int? facility, int? range)
+    {
+        // vatSys ParseFacility 还支持非常规后缀，未识别的呼号从观察员开始。
+        int suffix = callsign.LastIndexOf('_');
+        positionDropDown.SelectedIndex = facility is >= 0 and < 7 ? facility.Value :
+            (suffix < 0 ? "" : callsign[(suffix + 1)..].ToUpperInvariant()) switch
+            {
+                "FSS" => 1, "DEL" => 2, "GND" or "RMP" => 3, "TWR" or "AFIS" => 4,
+                "APP" or "DEP" => 5, "CTR" or "FIS" or "TMU" or "FMP" or "RDO" => 6, _ => 0
+            };
+        SetRange(range);
+    }
+
+    private void SetRange(int? preferred)
+    {
+        var ranges = Ranges[positionDropDown.SelectedIndex];
+        if (preferred is null && _profileCallsigns.Contains(Callsign, StringComparer.OrdinalIgnoreCase)
+            && MMI.PrimePosition?.VisibilityRange > 0)
+            preferred = MMI.PrimePosition.VisibilityRange;
+        rangeDropDown.ItemsSource = ranges;
+        // vatSys 距离相同取较大选项。未设置范围时取倒数第三个选项。
+        rangeDropDown.SelectedItem = preferred is > 0
+            ? ranges.Reverse().MinBy(r => Math.Abs((long)r - preferred.Value)) : ranges[^3];
+    }
+
+    private string DefaultInfo(string callsign)
+    {
+        var info = MMI.PrimePosition?.ControllerInfo;
+        if (string.Equals(_saved.Callsign, callsign, StringComparison.OrdinalIgnoreCase)
+            && _saved.Profile == vatsys.Profile.DatasetPath && _saved.Position == MMI.PrimePosition?.Name)
+            return _saved.ControllerInfo;
+        var definition = info?.FirstOrDefault(i => string.Equals(i.Callsign, callsign, StringComparison.OrdinalIgnoreCase))
+            ?? info?.FirstOrDefault(i => string.IsNullOrEmpty(i.Callsign));
+        return definition == null ? "" : string.Join(Environment.NewLine, definition.Lines);
+    }
+
+    private CanFsdLogin ReadLogin()
+    {
+        var centre = MMI.MainASDCentre;
+        var frequency = 199.998m; // 上线时未开频（vatSys 同样显示 199.998），在 VSCS 上点“发射”后才有主频率
+        return new CanFsdLogin(((Server?)serverDropDown.SelectedItem)?.Host ?? "", Callsign,
+            RealNameField.Text?.Trim() ?? "", IDField.Text?.Trim() ?? "", ratingDropDown.SelectedIndex + 1,
+            positionDropDown.SelectedIndex, rangeDropDown.SelectedItem as int? ?? 0, centre.Latitude,
+            centre.Longitude, frequency, CNTInfo.Text ?? "");
+    }
+
+    private void Edited()
+    {
+        if (_configuring || _closed) return;
+        if (CanFsd.State == CanFsdState.Disconnected) _showSessionStatus = false;
+        RefreshState();
+    }
+
+    private void RefreshState()
+    {
+        var state = CanFsd.State;
+        var offline = state == CanFsdState.Disconnected;
+        CallsignComboField.IsEnabled = RealNameField.IsEnabled = IDField.IsEnabled = PasswordField.IsEnabled =
+            serverDropDown.IsEnabled = positionDropDown.IsEnabled = ratingDropDown.IsEnabled = offline;
+        rangeDropDown.IsEnabled = CNTInfo.IsEnabled = state != CanFsdState.Connecting;
+        var problem = offline ? CanFsd.ValidateLogin(ReadLogin(), PasswordField.Text ?? "") : null;
+        ConnectButton.Content = state switch
+        {
+            CanFsdState.Connecting => "取消连接", CanFsdState.Connected => "断开连接", _ => "连接"
+        };
+        ConnectButton.IsEnabled = !offline || problem is null;
+        ErrorLabel.Text = offline && !_showSessionStatus ? problem : CanFsd.Status;
+        if (_saveFailed) ErrorLabel.Text += "（未能保存连接选项）";
+    }
+
+    private async Task ConnectOrDisconnectAsync()
+    {
+        _showSessionStatus = true;
+        if (CanFsd.State != CanFsdState.Disconnected)
+        {
+            if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } current) Save(current);
+            await CanFsd.DisconnectAsync();
+            return;
+        }
+        var login = ReadLogin();
+        string password = PasswordField.Text ?? "";
+        if (CanFsd.ValidateLogin(login, password) is { } problem)
+        {
+            ErrorLabel.Text = problem;
+            return;
+        }
+        _configuring = true;
+        CallsignComboField.Text = login.Callsign;
+        _configuring = false;
+        Save(login);
+        try { await CanFsd.ConnectAsync(login, password); }
+        catch (InvalidOperationException) { RefreshState(); }
+    }
+
+    private void Save(CanFsdLogin login)
+    {
+        _saved = new ConnectPreferences(login.Host, login.Callsign, login.RealName, login.Cid, login.Rating,
+            login.Facility, login.Range, login.ControllerInfo, vatsys.Profile.DatasetPath, MMI.PrimePosition?.Name);
+        _saveFailed = !_saved.TrySave();
+    }
+
+    private void OnStateChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        if (_closed) return;
+        _showSessionStatus = true;
+        RefreshState();
+    });
+
+    private void OnPositionChanged(object? sender, EventArgs args) => Dispatcher.UIThread.Post(() =>
+    {
+        if (_closed || CanFsd.State != CanFsdState.Disconnected) return;
+        _configuring = true;
+        ConfigureCallsigns(null, opening: false);
+        _configuring = false;
+        Edited();
+    });
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed = true;
+        MMI.PrimePositonChanged -= OnPositionChanged;
+        CanFsd.StateChanged -= OnStateChanged;
+        if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } current) Save(current);
+        PasswordField.Text = "";
+        base.OnClosed(e);
+    }
+}

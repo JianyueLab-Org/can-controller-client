@@ -1,0 +1,112 @@
+name: 编译与发布
+
+# - 推送到 main / 拉取请求：编译 Windows 版（含 vatSys 兼容层与 CAN 插件）并检查 Linux 版能编译。
+# - 推送到 main 且编译通过：自动发布测试版 v<VersionPrefix>-beta.<编号>（GitHub 预发布）。
+# - 推送 v* 标签（如 v0.1.0）：发布该版本；标签里带 - 的（如 v0.2.0-rc.1）为预发布。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  windows:
+    name: Windows 编译
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 确定版本号
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $version = $env:GITHUB_REF_NAME.Substring(1)
+          } else {
+            $prefix = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.VersionPrefix | Where-Object { $_ } | Select-Object -First 1
+            $version = "$prefix-beta.$env:GITHUB_RUN_NUMBER"
+          }
+          $prerelease = if ($version.Contains('-')) { 'true' } else { 'false' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$prerelease" >> $env:GITHUB_OUTPUT
+          Write-Host "版本 $version（预发布：$prerelease）"
+
+      - name: 编译
+        run: dotnet build CanRadar.slnx -c Release -p:Version=${{ steps.version.outputs.version }}
+
+      - name: 发布 win-x64
+        shell: pwsh
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          dotnet publish src/RadarClient -c Release -r win-x64 --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none `
+            -p:Version=$version -o out/CanRadar
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem out/CanRadar -Recurse -Filter *.pdb | Remove-Item
+          if (-not (Test-Path out/CanRadar/CanPlugins/CANPlugin/CANPlugin.dll)) { throw '发布目录缺少 CANPlugin' }
+          Compress-Archive -Path out/CanRadar -DestinationPath "out/CanRadar-$version-win-x64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CanRadar-${{ steps.version.outputs.version }}-win-x64
+          path: out/CanRadar-${{ steps.version.outputs.version }}-win-x64.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux 编译检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: 编译
+        run: dotnet build src/RadarClient -c Release -r linux-x64
+
+  release:
+    name: 发布
+    needs: [windows, linux]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CanRadar-${{ needs.windows.outputs.version }}-win-x64
+          path: dist
+
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.windows.outputs.version }}
+          PRERELEASE: ${{ needs.windows.outputs.prerelease }}
+        run: |
+          flags=(--repo "$GITHUB_REPOSITORY" --title "v$VERSION" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          # main 上的测试版由这里创建标签；正式版使用已推送的标签
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then flags+=(--target "$GITHUB_SHA"); fi
+          gh release create "v$VERSION" dist/*.zip "${flags[@]}"

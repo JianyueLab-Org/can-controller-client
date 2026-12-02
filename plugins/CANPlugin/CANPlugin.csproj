@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    CAN 雷达客户端的 .NET 插件（ICanPlugin），只用于 CAN 客户端，不兼容原版 vatSys。
+    不单独编译：RadarClient 编译后会调用本项目（见 RadarClient.csproj 的 BuildCanPlugins），
+    传入 CanClientDir（客户端输出目录，取 RadarClient.dll / vatSys.dll）和输出目录 CanPlugins\CANPlugin\。
+  -->
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">$(AppTargetFramework)</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>CANPlugin</RootNamespace>
+    <AssemblyName>CANPlugin</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Description>CAN 公制高度层：公制标牌 / 进程单项与 S / FT 双制式许可高度菜单。</Description>
+    <CanClientDir Condition="'$(CanClientDir)' == ''">$(MSBuildThisFileDirectory)../../src/RadarClient/bin/$(Configuration)/$(TargetFramework)/</CanClientDir>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 只用于编译：运行时由宿主提供同一套 Avalonia、RadarClient 和 vatSys 程序集 -->
+    <PackageReference Include="Avalonia" Version="12.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <Reference Include="RadarClient" HintPath="$(CanClientDir)RadarClient.dll" Private="false" />
+    <Reference Include="vatSys" HintPath="$(CanClientDir)vatSys.dll" Private="false" />
+    <None Include="plugin.json;README.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

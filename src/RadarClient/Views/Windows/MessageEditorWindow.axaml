@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.MessageEditorWindow"
+        Classes="vatsys"
+        Title="CPDLC 编辑器">
+  <!-- 由 tools/gen.py 从 vatSys MessageEditorWindow.cs 的 InitializeComponent 生成：客户区 473×461，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="CPDLC 编辑器" />
+    <Canvas Width="473" Height="461">
+      <Canvas Canvas.Left="2" Canvas.Top="3" Width="464" Height="397">
+        <Canvas Canvas.Left="3" Canvas.Top="75" Width="458" Height="1">
+        </Canvas>
+        <Button Classes="wbutton" Name="sendButton" Canvas.Left="182" Canvas.Top="362" Width="100" Height="32" Content="发送" />
+        <TextBlock Classes="wlabel" Name="acidLabel" Canvas.Left="3" Canvas.Top="342" Width="40" Height="17" Text="呼号" TextAlignment="Center" />
+        <Border Classes="inset" Canvas.Left="3" Canvas.Top="81" Width="438" Height="228">
+          <Canvas>
+            <ListBox Classes="wlist" Name="editorBox" Canvas.Left="2" Canvas.Top="2" Width="432" Height="217" />
+          </Canvas>
+        </Border>
+        <ScrollBar Name="scrollBar1" Canvas.Left="445" Canvas.Top="81" Width="18" Height="228" Orientation="Vertical" AllowAutoHide="False" Maximum="0" ViewportSize="1" />
+        <Button Classes="wbutton" Name="freetextButton" Canvas.Left="182" Canvas.Top="313" Width="100" Height="28" Content="自由文本" />
+        <TextBox Classes="wfield" Name="incomingMessageField" Canvas.Left="3" Canvas.Top="3" IsVisible="False" Width="458" Height="66" Text="" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" IsReadOnly="True" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

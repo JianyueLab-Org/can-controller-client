@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.BrowserWindow"
+        Classes="vatsys"
+        Title="浏览器">
+  <!-- 由 tools/gen.py 从 vatSys BrowserWindow.cs 的 InitializeComponent 生成：客户区 1066×689，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="浏览器" />
+    <Canvas Width="1066" Height="689">
+      <Border Classes="menubar" Canvas.Left="0" Canvas.Top="0" Width="1066" Height="25">
+        <Menu>
+          <MenuItem Header="&lt;" />
+          <MenuItem Header="&gt;" />
+          <MenuItem Header="⟳" />
+        </Menu>
+      </Border>
+      <Border Classes="inset" Canvas.Left="1" Canvas.Top="28" Width="1064" Height="651">
+        <Canvas>
+        </Canvas>
+      </Border>
+    </Canvas>
+  </DockPanel>
+</Window>

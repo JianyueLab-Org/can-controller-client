@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.GRIBWindow"
+        Classes="vatsys"
+        Title="GRIB 高空风">
+  <!-- 由 tools/gen.py 从 vatSys GRIBWindow.cs 的 InitializeComponent 生成：客户区 351×264，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="GRIB 高空风" />
+    <Canvas Width="351" Height="264">
+      <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="15" Canvas.Top="6" Width="87" Height="15" Text="—" TextAlignment="Center" />
+      <Canvas Canvas.Left="4" Canvas.Top="25" Width="343" Height="236">
+        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="262" Canvas.Top="6" Width="75" Height="15" Text="温度" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="132" Canvas.Top="6" Width="118" Height="15" Text="风" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="6" Canvas.Top="6" Width="114" Height="15" Text="高度" TextAlignment="Center" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

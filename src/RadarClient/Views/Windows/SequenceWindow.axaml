@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.SequenceWindow"
+        Classes="vatsys"
+        Title="进场列表">
+  <!-- 由 tools/gen.py 从 vatSys SequenceWindow.cs 的 InitializeComponent 生成：客户区 331×258，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="进场列表" />
+    <Canvas Width="331" Height="258">
+      <Border Classes="inset" Canvas.Left="2" Canvas.Top="2" Width="303" Height="246">
+        <Canvas>
+          <Border Classes="dxArea" Name="sequenceLadderDX" Canvas.Left="3" Canvas.Top="3" Width="297" Height="240"><TextBlock Text="进场序列" /></Border>
+        </Canvas>
+      </Border>
+      <ScrollBar Name="scrollBar1" Canvas.Left="310" Canvas.Top="2" Width="20" Height="246" Orientation="Vertical" AllowAutoHide="False" Maximum="0" ViewportSize="1" />
+    </Canvas>
+  </DockPanel>
+</Window>

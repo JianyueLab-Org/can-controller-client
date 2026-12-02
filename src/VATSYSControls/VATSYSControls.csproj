@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    vatSys 的 WinForms 控件库（VATSYSControls.dll），源码复制自 vatSys 反编译源码，只为让引用它的 vatSys 插件能加载。
+    仅 Windows 版本使用。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>VATSYSControls</AssemblyName>
+    <RootNamespace>VATSYSControls</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- 高于 vatSys 自带的版本，插件引用都能绑定到这里 -->
+    <AssemblyVersion>9.0.0.0</AssemblyVersion>
+    <FileVersion>9.0.0.0</FileVersion>
+    <NoWarn>$(NoWarn);WFO1000;CS0067;CS0649;CS0169;CS0414;CS0618;SYSLIB0003;CS8981</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,129 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Diagnostics;
+using System.Text;
+using vatsys;
+
+if (args is ["--can-harness", var localPort])
+{
+    await TrackCheck.RunAgainstCanFsdAsync(int.Parse(localPort));
+    return;
+}
+
+using var listener = new TcpListener(IPAddress.Loopback, 0);
+listener.Start();
+int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+var login = new CanFsdLogin("127.0.0.1", "TEST_TWR", "测试", "10000", 4, 4, 50, 31, 121, 118.125m, "第一行\n第二行");
+const string password = "local-test";
+var utf8 = new UTF8Encoding(false);
+using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+var token = timeout.Token;
+Check(CanFsd.ValidateLogin(login, "bad:password") != null, "invalid password separator");
+Check(CanFsd.ValidateLogin(login with { Callsign = "SERVER" }, password) != null, "reserved callsign");
+
+var pilot = new TaskCompletionSource<CanFsdPilot>();
+var plan = new TaskCompletionSource<CanFsdPlan>();
+var atc = new TaskCompletionSource<CanFsdController>();
+var text = new TaskCompletionSource<string>();
+var departed = new TaskCompletionSource<string>();
+var removedController = new TaskCompletionSource<string>();
+CanFsd.PilotUpdated += p => pilot.TrySetResult(p);
+CanFsd.FlightPlanReceived += p => plan.TrySetResult(p);
+CanFsd.ControllerUpdated += p => atc.TrySetResult(p);
+CanFsd.TextReceived += (from, to, body) => text.TrySetResult(body);
+CanFsd.PilotRemoved += callsign => departed.TrySetResult(callsign);
+CanFsd.ControllerRemoved += callsign => removedController.TrySetResult(callsign);
+
+var connecting = CanFsd.ConnectAsync(login, password, port);
+using (var peer = await listener.AcceptTcpClientAsync(token))
+{
+    var stream = peer.GetStream();
+    using var reader = new StreamReader(stream, utf8, leaveOpen: true);
+    using var writer = new StreamWriter(stream, utf8, leaveOpen: true) { NewLine = "\r\n", AutoFlush = true };
+    async Task Expect(string expected) => Check(await reader.ReadLineAsync(token) == expected, "outgoing " + expected.Split(':')[0]);
+    await Expect("#AATEST_TWR:SERVER:测试:10000:local-test:4:100");
+    await Expect("%TEST_TWR:18125:4:50:4:31.00000:121.00000:0");
+    await Expect("$CQTEST_TWR:SERVER:CAPS");
+    await writer.WriteLineAsync("$DISERVER:CLIENT:test");
+    // 首次 % 触发附近席位名册；CAPS 之前可有超过 512 条报文。
+    await writer.WriteAsync(string.Concat(Enumerable.Repeat("#AAOTHER_TWR:SERVER:Test:99::4:100\r\n", 600)));
+    await writer.WriteLineAsync("@Y:TEST0123:1200:1:30.2:120.6:5000:220:1026:20");
+    Check(CanFsd.State == CanFsdState.Connecting, "TCP alone cannot accept login");
+    await writer.WriteLineAsync("$CRSERVER:TEST_TWR:CAPS:ATCINFO=1");
+    await connecting.WaitAsync(token);
+    Check(CanFsd.State == CanFsdState.Connected, "registration confirmed");
+    await Expect("$CQTEST_TWR:SERVER:FP:TEST0123");
+    var p = await pilot.Task.WaitAsync(token);
+    Check(p.Altitude == 5020 && p.Heading == 90 && p.OnGround && p.Squawk == "1200" && p.ModeC && p.Ident, "pilot position");
+    await writer.WriteLineAsync("$FPTEST0123:*A:I:A320:460:ZBAA:1100:1105:30100:ZSSS:2:3:4:5:ZSPD:RMK:FIX1 DCT FIX2");
+    var fp = await plan.Task.WaitAsync(token);
+    Check(fp.Arrival == "ZSSS" && fp.TAS == 460 && fp.Route == "FIX1 DCT FIX2", "flight plan");
+    await writer.WriteLineAsync("%OTHER_TWR:19550&19900:4:50:4:30.3:120.8:0");
+    Check((await atc.Task.WaitAsync(token)).Frequency == 119.550m, "visible controller");
+    await writer.WriteLineAsync("#TMOTHER_TWR:TEST_TWR:中文:消息");
+    Check(await text.Task.WaitAsync(token) == "中文:消息", "UTF-8 text");
+    await CanFsd.SendTextAsync("@18125", "回复");
+    await Expect("#TMTEST_TWR:@18125:回复");
+    CanFsd.UpdateControllerInfo("新席位\n频率:118.125");
+    await writer.WriteLineAsync("$CQSERVER:TEST_TWR:ATIS");
+    await Expect("$CRTEST_TWR:SERVER:ATIS:T:新席位");
+    await Expect("$CRTEST_TWR:SERVER:ATIS:T:频率:118.125");
+    await Expect("$CRTEST_TWR:SERVER:ATIS:E:3");
+    await writer.WriteLineAsync("$PISERVER:TEST_TWR:12345");
+    await Expect("$POTEST_TWR:SERVER:12345");
+    CanFsd.UpdatePosition(40, 32, 120, 124.450m);
+    await Expect("%TEST_TWR:24450:4:40:4:32.00000:120.00000:0");
+    // 广播计划可能先于首个 @ 到达。后面只有缺少计划的航班应产生查询。
+    await writer.WriteLineAsync("$FPPREFILED:*A:I:A320:460:ZBAA:1100:1105:30100:ZSSS:2:3:4:5:ZSPD:RMK:FIX1");
+    await writer.WriteLineAsync("@S:PREFILED:1200:1:30:120:1500:100:0:0");
+    var watch = Stopwatch.StartNew();
+    for (int n = 0; n < 70; n++)
+        await writer.WriteLineAsync($"@N:FLT{n:D3}:2000:1:30:120:10000:290:0:0");
+    for (int n = 0; n < 70; n++)
+        await Expect($"$CQTEST_TWR:SERVER:FP:FLT{n:D3}");
+    Check(watch.ElapsedMilliseconds >= 1000, "plan requests respect server rate limit");
+    await writer.WriteLineAsync("#DPTEST0123:1234");
+    await writer.WriteLineAsync("#DAOTHER_TWR:5678");
+    Check(await departed.Task.WaitAsync(token) == "TEST0123", "pilot left");
+    Check(await removedController.Task.WaitAsync(token) == "OTHER_TWR", "controller left");
+    var stopping = CanFsd.DisconnectAsync();
+    await Expect("#DATEST_TWR:10000");
+    await stopping.WaitAsync(token);
+    Check(CanFsd.State == CanFsdState.Disconnected && CanFsd.Current == null, "clean logoff");
+}
+
+connecting = CanFsd.ConnectAsync(login, password, port);
+using (var peer = await listener.AcceptTcpClientAsync(token))
+{
+    await peer.GetStream().WriteAsync(utf8.GetBytes("$ERserver:TEST_TWR:006::Invalid logon\r\n"), token);
+    await connecting.WaitAsync(token);
+    Check(CanFsd.State == CanFsdState.Disconnected && CanFsd.Status.Contains("密码"), "login rejected");
+}
+
+connecting = CanFsd.ConnectAsync(login, password, port);
+using (await listener.AcceptTcpClientAsync(token))
+{
+    await CanFsd.DisconnectAsync().WaitAsync(token);
+    await connecting.WaitAsync(token);
+    Check(CanFsd.Status == "已断开", "cancel pending registration");
+}
+
+// 新会话使用独立的计划查询状态；服务器主动挂断也应释放会话。
+connecting = CanFsd.ConnectAsync(login, password, port);
+using (var peer = await listener.AcceptTcpClientAsync(token))
+{
+    using var reader = new StreamReader(peer.GetStream(), utf8, leaveOpen: true);
+    for (int n = 0; n < 3; n++) await reader.ReadLineAsync(token);
+    await peer.GetStream().WriteAsync(utf8.GetBytes("$CRSERVER:TEST_TWR:CAPS:ATCINFO=1\r\n@N:FLT000:2000:1:30:120:20000:320:0:0\r\n"), token);
+    await connecting.WaitAsync(token);
+    Check(await reader.ReadLineAsync(token) == "$CQTEST_TWR:SERVER:FP:FLT000", "new session requests same flight again");
+}
+while (CanFsd.State != CanFsdState.Disconnected) await Task.Delay(10, token);
+Check(CanFsd.Current == null, "closed socket releases session");
+await TrackCheck.RunAsync(login, password, token);
+Console.WriteLine("CAN FSD 回环验证通过。");
+
+static void Check(bool result, string name)
+{
+    if (!result) throw new InvalidOperationException("FSD 检查失败：" + name);
+}

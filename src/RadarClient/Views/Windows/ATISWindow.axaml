@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.ATISWindow"
+        Classes="vatsys"
+        Title="通播">
+  <!-- 由 tools/gen.py 从 vatSys ATISWindow.cs 的 InitializeComponent 生成：客户区 287×303，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="通播" />
+    <Canvas Width="287" Height="303">
+      <Button Classes="wbutton" Name="editButton" Canvas.Left="82" Canvas.Top="267" Width="60" Height="28" Content="编辑" />
+      <Button Classes="wbutton" Name="refreshButton" Canvas.Left="1" Canvas.Top="267" Width="80" Height="28" Content="刷新" />
+      <TextBox Classes="wtext" Name="atisBox" Canvas.Left="1" Canvas.Top="3" Width="284" Height="261" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+    </Canvas>
+  </DockPanel>
+</Window>

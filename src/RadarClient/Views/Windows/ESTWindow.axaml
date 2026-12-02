@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.ESTWindow"
+        Classes="vatsys"
+        Title="设置初始预计">
+  <!-- 由 tools/gen.py 从 vatSys ESTWindow.cs 的 InitializeComponent 生成：客户区 245×130，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="设置初始预计" />
+    <Canvas Width="245" Height="130">
+      <Button Classes="wbutton" Name="ENTERButton" Canvas.Left="21" Canvas.Top="49" Width="99" Height="32" Content="确认" />
+      <Canvas Canvas.Left="5" Canvas.Top="87" IsVisible="False" Width="237" Height="36">
+        <TextBlock Classes="wlabel" Name="ErrorLabel" Canvas.Left="3" Canvas.Top="3" Width="95" Height="15" Text="" TextAlignment="Center" />
+      </Canvas>
+      <Button Classes="wbutton" Name="ESCAPEButton" Canvas.Left="126" Canvas.Top="49" Width="99" Height="32" Content="取消" />
+      <Canvas Canvas.Left="18" Canvas.Top="4" Width="216" Height="37">
+        <ComboBox Classes="wcombo" Name="dropDownBox1" Canvas.Left="3" Canvas.Top="3" Width="99" Height="28" PlaceholderText="" />
+        <Button Classes="wbutton" Name="timeButton" Canvas.Left="108" Canvas.Top="3" Width="99" Height="31" Content="--:--" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

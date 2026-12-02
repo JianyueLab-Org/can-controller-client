@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.ASDWindow"
+        Classes="vatsys"
+        Title="ASD：自由">
+  <!-- 由 tools/gen.py 从 vatSys ASDWindow.cs 的 InitializeComponent 生成：客户区 800×450，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar Name="RadarTitle" DockPanel.Dock="Top" Title="ASD：自由" />
+    <Canvas Width="800" Height="450">
+      <views:AsdView Name="Asd" Canvas.Left="0" Canvas.Top="25" Width="800" Height="425" />
+      <Border Classes="menubar" Canvas.Left="0" Canvas.Top="0" Width="800" Height="25">
+        <Menu Name="RadarMenu">
+          <MenuItem Name="RadarPositionsMenu" Header="席位" />
+          <MenuItem Name="RadarMapsMenu" Header="地图" />
+          <MenuItem Name="RadarToolsMenu" Header="工具" />
+        </Menu>
+      </Border>
+    </Canvas>
+  </DockPanel>
+</Window>

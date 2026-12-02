@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    vatSys 兼容层：程序集名与 vatSys.exe 相同（vatSys），命名空间 vatsys，
+    让为 vatSys 编译的插件能解析到这里的同名类型。
+    - 地图、航路、扇区、席位、颜色等是从 vatSys 移植的真实实现（主程序也使用它们）；
+    - Generated.cs 由 tools/StubGen 按插件实际引用的成员生成，暂为空实现（航班、网络、语音等尚未实现）；
+    - WinForms 相关类型（BaseForm、GenericButton 等）只在 Windows 版本中提供。
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>$(LibTargetFrameworks)</TargetFrameworks>
+    <UseWindowsForms Condition="'$(TargetFramework)' == 'net10.0-windows'">true</UseWindowsForms>
+    <AssemblyName>vatSys</AssemblyName>
+    <RootNamespace>vatsys</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <!-- 高于任何 vatSys 版本，插件引用的 vatSys 版本都能绑定到这里 -->
+    <AssemblyVersion>9.0.0.0</AssemblyVersion>
+    <FileVersion>9.0.0.0</FileVersion>
+    <NoWarn>$(NoWarn);CS0067;CS0649;CS0169;CS0414;WFO1000</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 保留原版插件依赖的枚举、PDU 及程序集标识。CAN 登录仍由 CanFsd 管理。 -->
+    <Reference Include="RossCarlson.Vatsim.Network" HintPath="lib/RossCarlson.Vatsim.Network.dll" Private="true" />
+    <PackageReference Include="System.ComponentModel.Composition" Version="11.0.0" />
+    <!-- vatSys 自带 SharpDX，部分插件的类型里用到 SharpDX 的颜色 / 向量 -->
+    <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
+    <!-- VATPRC、RDF 等插件在构造函数里引用 Direct2D 类型（Harmony 补丁 ASD 绘制）；缺少时整个插件无法构造 -->
+    <PackageReference Include="SharpDX.Direct2D1" Version="4.2.0" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
+    <!-- ATISPlugin（澳大利亚、墨西哥配置包）用 .NET Framework 的 System.Speech 朗读通播 -->
+    <PackageReference Include="System.Speech" Version="9.0.0" Condition="'$(TargetFramework)' == 'net10.0-windows'" />
+  </ItemGroup>
+
+</Project>

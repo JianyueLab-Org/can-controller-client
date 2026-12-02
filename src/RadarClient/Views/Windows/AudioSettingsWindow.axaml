@@ -1,0 +1,92 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.AudioSettingsWindow"
+        Classes="vatsys"
+        Title="音频设置">
+  <!-- 由 tools/gen.py 从 vatSys AudioSettingsWindow.cs 的 InitializeComponent 生成：客户区 976×441，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="音频设置" />
+    <Canvas Width="976" Height="441">
+      <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="13" Canvas.Top="11" Width="152" Height="17" Text="主音频设备" TextAlignment="Center" />
+      <Border Classes="inset" Canvas.Left="499" Canvas.Top="33" Width="471" Height="406">
+        <Canvas>
+          <Canvas Canvas.Left="2" Canvas.Top="2" Width="466" Height="401">
+            <Canvas Canvas.Left="0" Canvas.Top="0" Width="463" Height="97">
+              <ComboBox Classes="wcombo" Name="deviceOutputDropDown" Canvas.Left="81" Canvas.Top="36" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel11" Canvas.Left="19" Canvas.Top="41" Width="56" Height="17" Text="输出" TextAlignment="Right" />
+              <ComboBox Classes="wcombo" Name="deviceInputDropDown" Canvas.Left="81" Canvas.Top="3" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel12" Canvas.Left="27" Canvas.Top="8" Width="48" Height="17" Text="输入" TextAlignment="Right" />
+              <Button Classes="wbutton" Name="removeDeviceButton" Canvas.Left="385" Canvas.Top="69" Width="75" Height="25" Content="添加" />
+              <TextBlock Classes="wlabel" Name="speakerLabel" Canvas.Left="3" Canvas.Top="73" Width="72" Height="17" Text="扬声器？" TextAlignment="Right" />
+              <CheckBox Classes="wcheck" Name="isSpeakerButton" Canvas.Left="81" Canvas.Top="72" />
+            </Canvas>
+            <Canvas Canvas.Left="0" Canvas.Top="100" Width="463" Height="97">
+              <ComboBox Classes="wcombo" Name="deviceOutputDropDown1" Canvas.Left="81" Canvas.Top="36" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel14" Canvas.Left="19" Canvas.Top="41" Width="56" Height="17" Text="输出" TextAlignment="Right" />
+              <ComboBox Classes="wcombo" Name="deviceInputDropDown1" Canvas.Left="81" Canvas.Top="3" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel15" Canvas.Left="27" Canvas.Top="8" Width="48" Height="17" Text="输入" TextAlignment="Right" />
+              <Button Classes="wbutton" Name="removeDeviceButton1" Canvas.Left="385" Canvas.Top="69" Width="75" Height="25" Content="添加" />
+              <TextBlock Classes="wlabel" Name="speakerLabel1" Canvas.Left="3" Canvas.Top="73" Width="72" Height="17" Text="扬声器？" TextAlignment="Right" />
+              <CheckBox Classes="wcheck" Name="isSpeakerButton1" Canvas.Left="81" Canvas.Top="72" />
+            </Canvas>
+            <Canvas Canvas.Left="0" Canvas.Top="200" Width="463" Height="97">
+              <ComboBox Classes="wcombo" Name="deviceOutputDropDown2" Canvas.Left="81" Canvas.Top="36" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel17" Canvas.Left="19" Canvas.Top="41" Width="56" Height="17" Text="输出" TextAlignment="Right" />
+              <ComboBox Classes="wcombo" Name="deviceInputDropDown2" Canvas.Left="81" Canvas.Top="3" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel18" Canvas.Left="27" Canvas.Top="8" Width="48" Height="17" Text="输入" TextAlignment="Right" />
+              <Button Classes="wbutton" Name="removeDeviceButton2" Canvas.Left="385" Canvas.Top="69" Width="75" Height="25" Content="添加" />
+              <TextBlock Classes="wlabel" Name="speakerLabel2" Canvas.Left="3" Canvas.Top="73" Width="72" Height="17" Text="扬声器？" TextAlignment="Right" />
+              <CheckBox Classes="wcheck" Name="isSpeakerButton2" Canvas.Left="81" Canvas.Top="72" />
+            </Canvas>
+            <Canvas Canvas.Left="0" Canvas.Top="300" Width="463" Height="97">
+              <ComboBox Classes="wcombo" Name="deviceOutputDropDown3" Canvas.Left="81" Canvas.Top="36" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel20" Canvas.Left="19" Canvas.Top="41" Width="56" Height="17" Text="输出" TextAlignment="Right" />
+              <ComboBox Classes="wcombo" Name="deviceInputDropDown3" Canvas.Left="81" Canvas.Top="3" Width="379" Height="27" PlaceholderText="" />
+              <TextBlock Classes="wlabel" Name="textLabel21" Canvas.Left="27" Canvas.Top="8" Width="48" Height="17" Text="输入" TextAlignment="Right" />
+              <Button Classes="wbutton" Name="removeDeviceButton3" Canvas.Left="385" Canvas.Top="69" Width="75" Height="25" Content="添加" />
+              <TextBlock Classes="wlabel" Name="speakerLabel3" Canvas.Left="3" Canvas.Top="73" Width="72" Height="17" Text="扬声器？" TextAlignment="Right" />
+              <CheckBox Classes="wcheck" Name="isSpeakerButton3" Canvas.Left="81" Canvas.Top="72" />
+            </Canvas>
+            <TextBlock Classes="wlabel" Name="noneLabel" Canvas.Left="466" Canvas.Top="0" Width="40" Height="17" Text="无" TextAlignment="Center" />
+          </Canvas>
+        </Canvas>
+      </Border>
+      <TextBlock Classes="wlabel" Name="additionalLabel" Canvas.Left="498" Canvas.Top="11" Width="200" Height="17" Text="附加音频设备" TextAlignment="Center" />
+      <TextBlock Classes="wlabel" Name="textLabel8" Canvas.Left="19" Canvas.Top="374" Width="256" Height="17" Text="地地通话音量" TextAlignment="Center" />
+      <Slider Name="opusVolumeSlider" Canvas.Left="16" Canvas.Top="382" Width="481" Height="45" Minimum="0" Maximum="144" Value="72" />
+      <TextBlock Classes="wlabel" Name="textLabel6" Canvas.Left="19" Canvas.Top="318" Width="232" Height="17" Text="地空通话音量" TextAlignment="Center" />
+      <Slider Name="afvOutputSlider" Canvas.Left="16" Canvas.Top="326" Width="481" Height="45" Minimum="0" Maximum="144" Value="72" />
+      <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="19" Canvas.Top="223" Width="192" Height="17" Text="输入音量" TextAlignment="Center" />
+      <Border Classes="inset" Canvas.Left="18" Canvas.Top="243" Width="479" Height="21">
+        <Canvas>
+          <ProgressBar Name="inputLevelMeter1" Canvas.Left="2" Canvas.Top="2" Width="473" Height="16" Minimum="0" Maximum="1" Value="0" />
+        </Canvas>
+      </Border>
+      <Slider Name="inputVolSlider" Canvas.Left="16" Canvas.Top="270" Width="481" Height="45" Minimum="0" Maximum="144" Value="72" />
+      <Canvas Canvas.Left="13" Canvas.Top="38" Width="480" Height="97">
+        <ComboBox Classes="wcombo" Name="outputDropDown" Canvas.Left="65" Canvas.Top="36" Width="412" Height="27" PlaceholderText="" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="3" Canvas.Top="41" Width="56" Height="17" Text="输出" TextAlignment="Right" />
+        <ComboBox Classes="wcombo" Name="inputDropDown" Canvas.Left="65" Canvas.Top="3" Width="412" Height="27" PlaceholderText="" />
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="11" Canvas.Top="8" Width="48" Height="17" Text="输入" TextAlignment="Right" />
+        <ToggleButton Classes="wbutton" Name="advancedButton" Canvas.Left="376" Canvas.Top="69" Width="101" Height="25" Content="高级" />
+      </Canvas>
+      <Canvas Canvas.Left="13" Canvas.Top="141" Width="479" Height="83">
+        <Canvas Canvas.Left="8" Canvas.Top="3" Width="150" Height="74">
+          <TextBlock Classes="wlabel" Name="textLabel7" Canvas.Left="3" Canvas.Top="3" Width="144" Height="17" Text="告警音音量" TextAlignment="Center" />
+          <Slider Name="alertVolSlider" Canvas.Left="5" Canvas.Top="26" Width="140" Height="45" Minimum="0" Maximum="10" Value="0" />
+        </Canvas>
+        <Canvas Canvas.Left="164" Canvas.Top="3" Width="146" Height="74">
+          <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="5" Canvas.Top="3" Width="136" Height="17" Text="VSCS 提示音音量" TextAlignment="Center" />
+          <Slider Name="vscsToneSlider" Canvas.Left="3" Canvas.Top="26" Width="140" Height="45" Minimum="0" Maximum="10" Value="0" />
+        </Canvas>
+        <Canvas Canvas.Left="316" Canvas.Top="3" Width="153" Height="76">
+          <TextBlock Classes="wlabel" Name="textLabel9" Canvas.Left="36" Canvas.Top="3" Width="80" Height="17" Text="模拟" TextAlignment="Center" />
+          <TextBlock Classes="wlabel" Name="vhfModeLabel" Canvas.Left="32" Canvas.Top="26" Width="118" Height="23" Text="VHF 模拟 2" TextAlignment="Center" />
+          <TextBlock Classes="wlabel" Name="hfRealLabel" Canvas.Left="32" Canvas.Top="55" Width="104" Height="17" Text="真实 HF" TextAlignment="Center" />
+          <CheckBox Classes="wcheck" Name="hfRealButton" Canvas.Left="8" Canvas.Top="55" />
+        </Canvas>
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

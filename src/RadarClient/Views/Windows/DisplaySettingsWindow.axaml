@@ -1,0 +1,60 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.DisplaySettingsWindow"
+        Classes="vatsys"
+        Title="显示设置">
+  <!-- 由 tools/gen.py 从 vatSys DisplaySettingsWindow.cs 的 InitializeComponent 生成：客户区 508×429，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="显示设置" />
+    <Canvas Width="508" Height="429">
+      <Canvas Canvas.Left="3" Canvas.Top="203" Width="118" Height="54">
+        <ComboBox Classes="wcombo" Name="mapSizeDropDown" Canvas.Left="3" Canvas.Top="20" Width="112" Height="28" PlaceholderText="正常" />
+        <TextBlock Classes="wlabel" Name="textLabel14" Canvas.Left="3" Canvas.Top="0" Width="112" Height="17" Text="地图字号" TextAlignment="Center" />
+      </Canvas>
+      <Border Classes="inset" Canvas.Left="179" Canvas.Top="3" Width="327" Height="423">
+        <Canvas>
+          <Canvas Canvas.Left="3" Canvas.Top="3" Width="321" Height="417">
+            <TextBlock Classes="wlabel" Name="textLabel6" Canvas.Left="48" Canvas.Top="85" Width="64" Height="17" Text="次要地图" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="64" Canvas.Top="34" Width="32" Height="17" Text="地图" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="3" Canvas.Top="0" Width="88" Height="17" Text="亮度" TextAlignment="Center" />
+            <Slider Name="mapSlider" Canvas.Left="163" Canvas.Top="20" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <Slider Name="map2Slider" Canvas.Left="163" Canvas.Top="71" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <Slider Name="infillSlider" Canvas.Left="163" Canvas.Top="122" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <Slider Name="toolSlider" Canvas.Left="163" Canvas.Top="173" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <Slider Name="jurisSlider" Canvas.Left="163" Canvas.Top="224" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <Slider Name="nonJurisLabelSlider" Canvas.Left="163" Canvas.Top="275" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <Slider Name="nonJurisTrackSlider" Canvas.Left="163" Canvas.Top="326" Width="150" Height="45" Minimum="0" Maximum="10" Value="5" />
+            <TextBlock Classes="wlabel" Name="textLabel8" Canvas.Left="16" Canvas.Top="289" Width="128" Height="17" Text="非管辖标牌" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel10" Canvas.Left="52" Canvas.Top="136" Width="56" Height="17" Text="填充" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel11" Canvas.Left="60" Canvas.Top="187" Width="40" Height="17" Text="工具" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel9" Canvas.Left="16" Canvas.Top="340" Width="128" Height="17" Text="非管辖航迹" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel7" Canvas.Left="32" Canvas.Top="238" Width="96" Height="17" Text="管辖 / 通报" TextAlignment="Center" />
+            <Button Classes="wbutton" Name="resetButton" Canvas.Left="110" Canvas.Top="379" Width="100" Height="32" Content="重置" />
+          </Canvas>
+        </Canvas>
+      </Border>
+      <Canvas Canvas.Left="3" Canvas.Top="260" Width="118" Height="54">
+        <ComboBox Classes="wcombo" Name="leaderSizeDropDown" Canvas.Left="3" Canvas.Top="20" Width="112" Height="28" PlaceholderText="中" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="3" Canvas.Top="0" Width="112" Height="17" Text="引线长度" TextAlignment="Center" />
+      </Canvas>
+      <Canvas Canvas.Left="3" Canvas.Top="146" Width="134" Height="54">
+        <ComboBox Classes="wcombo" Name="labelSizeDropDown" Canvas.Left="3" Canvas.Top="20" Width="112" Height="28" PlaceholderText="正常" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="3" Canvas.Top="0" Width="128" Height="17" Text="标牌字号" TextAlignment="Center" />
+      </Canvas>
+      <Canvas Canvas.Left="3" Canvas.Top="3" Width="171" Height="137">
+        <CheckBox Classes="wcheck" Name="atcListFilterButton" Canvas.Left="8" Canvas.Top="116" />
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="3" Canvas.Top="0" Width="72" Height="17" Text="图形" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="compassRoseLabel" Canvas.Left="32" Canvas.Top="44" Width="104" Height="17" Text="罗盘" TextAlignment="Center" />
+        <CheckBox Classes="wcheck" Name="compassRoseButton" Canvas.Left="8" Canvas.Top="44" />
+        <CheckBox Classes="wcheck" Name="scaleMarkerButton" Canvas.Left="8" Canvas.Top="20" />
+        <TextBlock Classes="wlabel" Name="scaleMarkerLabel" Canvas.Left="32" Canvas.Top="20" Width="104" Height="17" Text="比例尺" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="atcListLabel" Canvas.Left="32" Canvas.Top="68" Width="72" Height="17" Text="管制员列表" TextAlignment="Center" />
+        <CheckBox Classes="wcheck" Name="atcListButton" Canvas.Left="8" Canvas.Top="68" />
+        <TextBlock Classes="wlabel" Name="textLabel12" Canvas.Left="32" Canvas.Top="92" Width="136" Height="17" Text="第二 ASD 管制员列表" TextAlignment="Center" />
+        <CheckBox Classes="wcheck" Name="atcList2Button" Canvas.Left="8" Canvas.Top="92" />
+        <TextBlock Classes="wlabel" Name="textLabel13" Canvas.Left="32" Canvas.Top="116" Width="120" Height="17" Text="过滤非管制员" TextAlignment="Center" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

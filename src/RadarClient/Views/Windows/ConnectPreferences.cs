@@ -1,0 +1,36 @@
+using System.Text.Json;
+
+namespace RadarClient.Views.Windows;
+
+// 仅记住表单的非密码字段。密码由本次打开的连接窗口持有。
+internal sealed record ConnectPreferences(string Host = "", string Callsign = "", string RealName = "",
+    string Cid = "", int Rating = 1, int Facility = 0, int Range = 200, string ControllerInfo = "",
+    string? Profile = null, string? Position = null)
+{
+    private static string FilePath => Path.Combine(vatsys.Helpers.GetClientDataFolder(), "connection.json");
+
+    internal static ConnectPreferences Load()
+    {
+        try { return JsonSerializer.Deserialize<ConnectPreferences>(File.ReadAllText(FilePath)) ?? new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    internal bool TrySave()
+    {
+        string directory = Path.GetDirectoryName(FilePath)!;
+        string temp = Path.Combine(directory, Path.GetRandomFileName());
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(temp, JsonSerializer.Serialize(this));
+            File.Move(temp, FilePath, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        finally
+        {
+            try { File.Delete(temp); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
+    }
+}

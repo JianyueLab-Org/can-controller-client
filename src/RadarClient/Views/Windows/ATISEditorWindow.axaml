@@ -1,0 +1,77 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.ATISEditorWindow"
+        Classes="vatsys"
+        Title="通播编辑器">
+  <!-- 由 tools/gen.py 从 vatSys ATISEditorWindow.cs 的 InitializeComponent 生成：客户区 483×667，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="通播编辑器" />
+    <Canvas Width="483" Height="667">
+      <Canvas Canvas.Left="10" Canvas.Top="3" Width="424" Height="43">
+        <TextBox Classes="wfield" Name="icaoField" Canvas.Left="70" Canvas.Top="10" Width="69" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="2" Canvas.Top="14" Width="64" Height="17" Text="机场" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="143" Canvas.Top="14" Width="40" Height="17" Text="频率" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="freqField" Canvas.Left="187" Canvas.Top="10" Width="99" Height="25" Text="" />
+        <Button Classes="wbutton" Name="createButton" Canvas.Left="317" Canvas.Top="7" Width="100" Height="32" Content="创建" />
+      </Canvas>
+      <Canvas Canvas.Left="10" Canvas.Top="49" Width="465" Height="615">
+        <Canvas Canvas.Left="7" Canvas.Top="3" Width="451" Height="39">
+          <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="3" Canvas.Top="11" Width="48" Height="17" Text="语音" TextAlignment="Right" />
+          <ComboBox Classes="wcombo" Name="voiceDropDown" Canvas.Left="57" Canvas.Top="3" Width="238" Height="28" PlaceholderText="" />
+          <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="301" Canvas.Top="11" Width="40" Height="17" Text="语速" TextAlignment="Right" />
+          <ComboBox Classes="wcombo" Name="rateDropDownBox" Canvas.Left="347" Canvas.Top="3" Width="101" Height="28" PlaceholderText="中" />
+        </Canvas>
+        <Canvas Canvas.Left="49" Canvas.Top="48" Width="366" Height="34">
+          <Button Classes="wbutton" Name="loadMetarButton" Canvas.Left="1" Canvas.Top="1" Width="120" Height="32" Content="载入 METAR" />
+          <ToggleButton Classes="wbutton" Name="playButton" Canvas.Left="123" Canvas.Top="1" Width="120" Height="32" Content="试听" />
+          <ToggleButton Classes="wbutton" Name="broadcastButton" Canvas.Left="245" Canvas.Top="1" Width="120" Height="32" Content="广播" />
+        </Canvas>
+        <Canvas Canvas.Left="179" Canvas.Top="88" Width="106" Height="31">
+          <Button Classes="wbutton" Name="windCalcButton" Canvas.Left="3" Canvas.Top="3" Width="100" Height="25" Content="风计算" />
+        </Canvas>
+        <TextBlock Classes="wlabel" Name="metarLabel" Canvas.Left="196" Canvas.Top="122" Width="72" Height="17" Text="无 METAR" TextAlignment="Center" />
+        <Canvas Canvas.Left="0" Canvas.Top="142" Width="465" Height="430">
+          <TextBlock Classes="wlabel" Name="timeChkLabel" Canvas.Left="3" Canvas.Top="407" Width="88" Height="17" Text="TIME_CHECK" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel11" Canvas.Left="35" Canvas.Top="377" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="atisField9" Canvas.Left="97" Canvas.Top="311" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField8" Canvas.Left="97" Canvas.Top="280" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField7" Canvas.Left="97" Canvas.Top="249" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField6" Canvas.Left="97" Canvas.Top="218" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField5" Canvas.Left="97" Canvas.Top="187" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField4" Canvas.Left="97" Canvas.Top="156" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField3" Canvas.Left="97" Canvas.Top="125" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField2" Canvas.Left="97" Canvas.Top="94" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField1" Canvas.Left="97" Canvas.Top="63" Width="365" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="fieldLabel9" Canvas.Left="35" Canvas.Top="315" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="ATISLabel" Canvas.Left="51" Canvas.Top="6" Width="40" Height="17" Text="通播" TextAlignment="Right" />
+          <Canvas Canvas.Left="94" Canvas.Top="0" Width="127" Height="29">
+            <ComboBox Classes="wcombo" Name="letterDropDown" Canvas.Left="1" Canvas.Top="1" Width="58" Height="27" PlaceholderText="A" />
+            <Button Classes="wbutton" Name="nextLetterButton" Canvas.Left="61" Canvas.Top="1" Width="59" Height="26" Content="下一个" />
+            <TextBlock Classes="wlabel" Name="timestampLabel" Canvas.Left="124" Canvas.Top="6" Width="1" Height="17" Text="" TextAlignment="Center" />
+          </Canvas>
+          <TextBlock Classes="wlabel" Name="fieldLabel0" Canvas.Left="35" Canvas.Top="36" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="atisField0" Canvas.Left="97" Canvas.Top="32" Width="365" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="fieldLabel1" Canvas.Left="35" Canvas.Top="67" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel2" Canvas.Left="35" Canvas.Top="98" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel3" Canvas.Left="35" Canvas.Top="129" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel4" Canvas.Left="35" Canvas.Top="160" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel5" Canvas.Left="35" Canvas.Top="191" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel6" Canvas.Left="35" Canvas.Top="222" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel7" Canvas.Left="35" Canvas.Top="253" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel8" Canvas.Left="35" Canvas.Top="284" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="fieldLabel10" Canvas.Left="35" Canvas.Top="346" Width="56" Height="17" Text="字段" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="atisField10" Canvas.Left="97" Canvas.Top="342" Width="365" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="atisField11" Canvas.Left="97" Canvas.Top="373" Width="365" Height="25" Text="" />
+          <ComboBox Classes="wcombo" Name="timeChkDropDown" Canvas.Left="95" Canvas.Top="402" Width="96" Height="27" PlaceholderText="是" />
+        </Canvas>
+        <Canvas Canvas.Left="146" Canvas.Top="575" Width="172" Height="34">
+          <Button Classes="wbutton" Name="saveButton" Canvas.Left="3" Canvas.Top="3" Width="80" Height="28" Content="保存" />
+          <Button Classes="wbutton" Name="cancelChangesButton" Canvas.Left="89" Canvas.Top="3" Width="80" Height="28" Content="取消" />
+        </Canvas>
+        <Canvas Canvas.Left="232" Canvas.Top="615" Width="0" Height="0">
+        </Canvas>
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

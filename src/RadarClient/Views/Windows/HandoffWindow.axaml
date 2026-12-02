@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.HandoffWindow"
+        Classes="vatsys"
+        Title="移交">
+  <!-- vatSys HandoffWindow：FlowLayoutPanel 自动大小，最小 266×130、最大 360×345，按钮 60×23。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Name="titleBar" Title="移交" />
+    <WrapPanel Name="flowLayoutPanel1" Margin="2,3,2,3" MinWidth="266" MinHeight="130" MaxWidth="360" MaxHeight="345" />
+  </DockPanel>
+</Window>

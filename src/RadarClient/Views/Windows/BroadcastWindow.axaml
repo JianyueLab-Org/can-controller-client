@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.BroadcastWindow"
+        Classes="vatsys"
+        Title="广播消息">
+  <!-- 由 tools/gen.py 从 vatSys BroadcastWindow.cs 的 InitializeComponent 生成：客户区 374×125，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="广播消息" />
+    <Canvas Width="374" Height="125">
+      <Button Classes="wbutton" Name="cancelButton" Canvas.Left="187" Canvas.Top="91" Width="75" Height="30" Content="取消" />
+      <Button Classes="wbutton" Name="sendButton" Canvas.Left="106" Canvas.Top="91" Width="75" Height="30" Content="发送" />
+      <TextBox Classes="wfield" Name="textField" Canvas.Left="3" Canvas.Top="3" Width="367" Height="82" Text="" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+    </Canvas>
+  </DockPanel>
+</Window>

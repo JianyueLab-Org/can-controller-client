@@ -1,0 +1,24 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.RequestHelpWindow"
+        Classes="vatsys"
+        Title="请求监督员">
+  <!-- 由 tools/gen.py 从 vatSys RequestHelpWindow.cs 的 InitializeComponent 生成：客户区 507×247，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="请求监督员" />
+    <Canvas Width="507" Height="247">
+      <Canvas Canvas.Left="12" Canvas.Top="12" Width="482" Height="231">
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="3" Canvas.Top="2" Width="128" Height="17" Text="选中的飞行员：" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="11" Canvas.Top="23" Width="120" Height="17" Text="最后发话：" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="11" Canvas.Top="44" Width="120" Height="17" Text="你的席位：" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="3" Canvas.Top="126" Width="128" Height="17" Text="给监督员：" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="textField" Canvas.Left="137" Canvas.Top="76" Width="342" Height="118" Text="" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+        <TextBlock Classes="wlabel" Name="nameLabel" Canvas.Left="137" Canvas.Top="2" Width="88" Height="17" Text="—" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="freqLabel" Canvas.Left="137" Canvas.Top="23" Width="1" Height="17" Text="" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="locationLabel" Canvas.Left="137" Canvas.Top="44" Width="88" Height="17" Text="—" TextAlignment="Center" />
+        <Button Classes="wbutton" Name="sendButton" Canvas.Left="249" Canvas.Top="200" Width="117" Height="28" Content="发送" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

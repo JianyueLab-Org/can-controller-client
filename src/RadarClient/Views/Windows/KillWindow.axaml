@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.KillWindow"
+        Classes="vatsys"
+        Title="踢出">
+  <!-- 由 tools/gen.py 从 vatSys KillWindow.cs 的 InitializeComponent 生成：客户区 279×155，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="踢出" />
+    <Canvas Width="279" Height="155">
+      <Button Classes="wbutton" Name="cancelButton" Canvas.Left="137" Canvas.Top="116" Width="75" Height="30" Content="取消" />
+      <Button Classes="wbutton" Name="killButton" Canvas.Left="56" Canvas.Top="116" Width="75" Height="30" Content="踢出" />
+      <TextBox Classes="wfield" Name="reasonField" Canvas.Left="3" Canvas.Top="3" Width="273" Height="107" Text="&lt;踢出原因&gt;" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+    </Canvas>
+  </DockPanel>
+</Window>

@@ -1,0 +1,412 @@
+using System.ComponentModel;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using RadarClient.Extensions;
+using RadarClient.ViewModels;
+using vatsys;
+using VPosition = vatsys.LogicalPositions.Position;
+
+namespace RadarClient.Views;
+
+public partial class MainWindow : Window
+{
+    private MainWindowViewModel Vm => (MainWindowViewModel)DataContext!;
+    private readonly DispatcherTimer _trafficTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly NativeCanPlugins _nativeCan = new();
+    private CanPluginHost? _pythonCan;
+    private CanPluginApi? _pluginApi;
+    private bool _shuttingDown, _shutdownComplete;
+    internal IEnumerable<string> NativePluginIds => _nativeCan.Ids;
+    internal IEnumerable<string> PythonPluginIds => _pythonCan?.RunningIds ?? [];
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        NiriFloating.Apply(this);
+
+        Asd.RangeChanged += (_, _) => Vm.RangeText = Asd.Range.ToString();
+        Asd.StatusChanged += (_, s) => Vm.StatusText = s;
+
+        // 错误同时写入日志文件（每次启动重写），便于排查配置包与插件问题
+        var log = System.IO.Path.Combine(Helpers.GetClientDataFolder(), "error_log.txt");
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(log)!);
+        File.WriteAllText(log, "");
+        Errors.ErrorsChanged += (_, e) =>
+        {
+            if (e.Removed) return;
+            lock (log) File.AppendAllText(log, $"{DateTime.UtcNow:HH:mm:ss} [{e.Exception.Source}] {e.Exception.Message}{Environment.NewLine}"
+                + (e.Exception.InnerException is { } inner ? $"    {inner}{Environment.NewLine}" : ""));
+        };
+
+        // 插件等代码在界面线程上抛出的未处理异常：记入错误列表，不让整个程序退出（vatSys 也是这样对待插件异常）
+        Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            Errors.Add(new Exception("未处理的异常：" + e.Exception.Message, e.Exception), "程序");
+            e.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            File.AppendAllText(log, $"{DateTime.UtcNow:HH:mm:ss} [崩溃] {e.ExceptionObject}{Environment.NewLine}");
+
+        // vatSys 兼容层的宿主接口：GUI 线程调用、重绘请求
+        MMI.HostInvoke = action => Dispatcher.UIThread.Post(action);
+        MMI.HostRedrawRequested += (_, _) => Dispatcher.UIThread.Post(RedrawAsd);
+        Network.InitializeFsd();
+        CanFsd.StateChanged += OnConnectionChanged;
+        _trafficTimer.Tick += (_, _) => UpdateTraffic();
+        Windows.StripBoard.SettingsChanged += BuildStripMenu;
+        BuildStripMenu();
+        AddTrackOptions(HistoryMenu, 9, MMI.HistoryDots, "点", n => MMI.HistoryDots = n);
+        AddTrackOptions(VectorMenu, 15, MMI.VelocityVectors, "分钟", n => MMI.VelocityVectors = n);
+    }
+
+    protected override async void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        Vm.PropertyChanged += OnVmPropertyChanged;
+        BuildProfilesMenu();
+        _pluginApi = new CanPluginApi(this);
+        _pythonCan = new CanPluginHost(_pluginApi.InvokeAsync, (id, message) =>
+            Errors.Add(new Exception($"{id}：{message}"), "CAN 插件"));
+        _pluginApi.Publish = _pythonCan.Publish;
+        _pluginApi.PublishTo = _pythonCan.PublishTo;
+        _pythonCan.PluginStopped += _pluginApi.Release;
+        _nativeCan.Load(this, Path.Combine(AppContext.BaseDirectory, "CanPlugins"));
+        await _pythonCan.StartAsync();
+        if (_shuttingDown) return;
+        await Vm.LoadInitialProfileAsync();
+    }
+
+    private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_shuttingDown || e.PropertyName != nameof(MainWindowViewModel.ProfileLoaded) || !Vm.ProfileLoaded) return;
+
+        Asd.OnProfileLoaded();
+        BuildPositionsMenu();
+        BuildMapsMenu();
+        // vatSys 启动后载入上次的席位；这里先取第一个 ASD 席位
+        LoadPosition(LogicalPositions.Positions.Where(p => p.Type == LogicalPositions.PositionTypes.ASD).OrderBy(p => p.Name).FirstOrDefault());
+        LoadPlugins();
+        foreach (var t in Traffic.Tracks)
+        {
+            if (t.GetFDR() is { } fdr) vatsys.Plugin.Plugins.OnUpdateFDR(fdr);
+            if (t.GetRadarTrack() is { } rt) vatsys.Plugin.Plugins.OnRadarTrackUpdate(rt);
+        }
+        _trafficTimer.Start();
+        // 与 vatSys 一样，加载过程中有错误就打开错误窗口
+        if (Errors.Current.Count > 0) OpenWindow("ErrorWindow");
+    }
+
+    /// <summary>加载 vatSys 插件（Windows 版本）。在 GUI 线程进行：插件构造函数里常会建 WinForms 控件。</summary>
+    private void LoadPlugins()
+    {
+#if WINDOWS
+        // 插件的 WinForms 窗口里抛出的异常同样记入错误列表
+        System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
+        System.Windows.Forms.Application.ThreadException += (_, e) =>
+            Errors.Add(new Exception("插件窗口异常：" + e.Exception.Message, e.Exception), "Plugins");
+        PluginMenus.AttachMain(this);
+        vatsys.Plugin.Plugins.Load();
+#endif
+    }
+
+    /// <summary>vatSys MainForm.SetPosition：未连线时以席位的扇区为管辖扇区（重建动态填充），并按席位设置动态填充开关。</summary>
+    private void LoadPosition(VPosition? position)
+    {
+        if (position is not null)
+        {
+            MMI.SetPrimePosition(position);
+            MMI.DynamicInfill = position.DynamicInfill;
+            DynamicInfillMenu.IsChecked = position.DynamicInfill;
+        }
+        Asd.LoadPosition(position);
+        MMI.MainASDCentre = Asd.DisplayCentre;
+        Traffic.SetPosition(position);
+        Vm.PositionName = position?.Name ?? "Position"; // vatSys SetPosition：positionToolStripDisplay.Text = position.Name
+        Vm.RangeText = Asd.Range.ToString();
+    }
+
+    private void UpdateTraffic()
+    {
+        Traffic.Tick(DateTime.UtcNow);
+        var centre = Asd.DisplayCentre;
+        MMI.MainASDCentre = centre;
+        if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } session)
+        {
+            var frequency = Network.PrimaryMHz;
+            if (centre.Latitude != session.Latitude || centre.Longitude != session.Longitude || frequency != session.Frequency)
+                CanFsd.UpdatePosition(session.Range, centre.Latitude, centre.Longitude, frequency);
+        }
+        Vm.Frequency = FrequencyText();
+    }
+
+    /// <summary>
+    /// vatSys freqToolStripMenuItem 显示 Network.TransmittingFrequencies；未开频时是 199.998。
+    /// 这里列出全部发射频率（主频率在前），只有一个时与 vatSys 相同。
+    /// </summary>
+    private static string FrequencyText()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var list = new List<string>();
+        if (CanFsd.State == CanFsdState.Connected && Network.PrimaryFrequencySet) list.Add(Network.PrimaryMHz.ToString("0.000", inv));
+        foreach (var f in Audio.VSCSFrequencies.Where(f => f.Transmit))
+        {
+            var text = (f.GetFSDFrequency() / 1000m + 100m).ToString("0.000", inv);
+            if (!list.Contains(text)) list.Add(text);
+        }
+        return list.Count == 0 ? "199.998" : string.Join("  ", list);
+    }
+
+    private void OnConnectionChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        ConnectionMenu.Header = CanFsd.State switch
+        {
+            CanFsdState.Connected => "连接设置 / 断开…",
+            CanFsdState.Connecting => "正在连接…",
+            _ => "连接…"
+        };
+        ConnectionMenu.SetValue(ToolTip.TipProperty, CanFsd.Status);
+        Vm.PositionName = Asd.DisplayPosition?.Name ?? "Position";
+        Vm.Online = CanFsd.State == CanFsdState.Connected; // vatSys SetPositionNetworkCheck
+        Vm.Frequency = FrequencyText();
+    });
+
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel || _shutdownComplete) return;
+        e.Cancel = true;
+        if (_shuttingDown) return;
+        _shuttingDown = true;
+        try
+        {
+            _trafficTimer.Stop();
+            await CanFsd.DisconnectAsync();
+            if (_pythonCan != null) await _pythonCan.DisposeAsync();
+        }
+        finally
+        {
+            _pluginApi?.Dispose();
+            _nativeCan.Dispose();
+            _shutdownComplete = true;
+            Dispatcher.UIThread.Post(Close);
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _trafficTimer.Stop();
+        CanFsd.StateChanged -= OnConnectionChanged;
+        Windows.StripBoard.SettingsChanged -= BuildStripMenu;
+        Vm.PropertyChanged -= OnVmPropertyChanged;
+        base.OnClosed(e);
+    }
+
+    private void BuildStripMenu()
+    {
+        StripWindowsMenu.Items.Clear();
+        foreach (var (key, title) in Windows.StripBoard.Windows())
+        {
+            var item = new MenuItem { Header = MenuText(title) };
+            item.Click += (_, _) => OpenWindow(key);
+            StripWindowsMenu.Items.Add(item);
+        }
+    }
+
+    private void OnRestoreStrips(object? sender, RoutedEventArgs e) => Windows.StripBoard.RestoreHidden();
+
+    private void OnLabelOption(object? sender, RoutedEventArgs e)
+    {
+        if (sender == ExtendedMenu) ExtendedMenu.IsChecked = MMI.ExtendedLabels = !MMI.ExtendedLabels;
+        if (sender == SharedMenu) SharedMenu.IsChecked = MMI.SharedLabels = !MMI.SharedLabels;
+        if (sender == SsrMenu) SsrMenu.IsChecked = MMI.SSRAll = !MMI.SSRAll;
+        RedrawAsd();
+    }
+
+    private void AddTrackOptions(MenuItem menu, int max, int current, string unit, Action<int> select)
+    {
+        foreach (int value in Enumerable.Range(0, max + 1))
+        {
+            var item = new MenuItem { Header = value == 0 ? "关" : $"{value} {unit}", ToggleType = MenuItemToggleType.Radio,
+                GroupName = menu.Name, IsChecked = value == current };
+            item.Click += (_, _) => { select(value); RedrawAsd(); };
+            menu.Items.Add(item);
+        }
+    }
+
+    // ---------- 菜单（与 vatSys MainForm 构建方式一致） ----------
+
+    private void BuildProfilesMenu()
+    {
+        ProfilesMenu.Items.Clear();
+        foreach (var path in Vm.ProfilePaths)
+        {
+            var item = new MenuItem { Header = Path.GetFileName(path) };
+            item.Click += async (_, _) => await Vm.SelectProfileAsync(path);
+            ProfilesMenu.Items.Add(item);
+        }
+    }
+
+    /// <summary>设置 → 席位：有分组的 ASD 席位放进分组子菜单（按组名排序），无分组的直接列出。</summary>
+    private void BuildPositionsMenu()
+    {
+        PositionsMenu.Items.Clear();
+        var asd = LogicalPositions.Positions.Where(p => p.Type == LogicalPositions.PositionTypes.ASD).ToList();
+        foreach (var group in asd.Select(p => p.Group).Distinct().Where(g => !string.IsNullOrWhiteSpace(g)).Order())
+        {
+            var groupItem = new MenuItem { Header = MenuText(group) };
+            foreach (var p in asd.Where(p => p.Group == group).OrderBy(p => p.Name))
+                groupItem.Items.Add(PositionItem(p));
+            PositionsMenu.Items.Add(groupItem);
+        }
+        foreach (var p in asd.Where(p => string.IsNullOrEmpty(p.Group)).OrderBy(p => p.Name))
+            PositionsMenu.Items.Add(PositionItem(p));
+    }
+
+    private MenuItem PositionItem(VPosition p)
+    {
+        var item = new MenuItem { Header = MenuText(p.Name) };
+        item.Click += (_, _) => LoadPosition(p);
+        return item;
+    }
+
+    /// <summary>地图：按文件夹分组（无文件夹的直接列出），文件夹和地图各自按名称排序，只列 ASD 类地图。</summary>
+    private void BuildMapsMenu()
+    {
+        // 保留前三个固定项（动态填充、地形高度、分隔线）
+        while (MapsMenu.Items.Count > 3) MapsMenu.Items.RemoveAt(3);
+
+        var maps = DisplayMaps.Maps.Where(m => m.Category == DisplayMaps.MapCategories.ASD).ToList();
+        foreach (var folder in maps.Select(m => m.Folder).Distinct().Order(StringComparer.Ordinal))
+        {
+            var target = MapsMenu.Items;
+            if (!string.IsNullOrEmpty(folder))
+            {
+                var folderItem = new MenuItem { Header = MenuText(folder) };
+                MapsMenu.Items.Add(folderItem);
+                target = folderItem.Items;
+            }
+            foreach (var map in maps.Where(m => m.Folder == folder).OrderBy(m => m.Name, StringComparer.Ordinal))
+            {
+                var item = new MenuItem { Header = MenuText(map.Name), ToggleType = MenuItemToggleType.CheckBox, StaysOpenOnClick = true, Tag = map };
+                item.Click += (_, _) =>
+                {
+                    Asd.SetMapVisible(map, !Asd.IsMapVisible(map));
+                    item.IsChecked = Asd.IsMapVisible(map);
+                };
+                target.Add(item);
+            }
+        }
+        // 打开菜单时同步勾选状态（切换席位会改变可见地图）
+        MapsMenu.SubmenuOpened -= SyncMapChecks;
+        MapsMenu.SubmenuOpened += SyncMapChecks;
+    }
+
+    private void SyncMapChecks(object? sender, RoutedEventArgs e)
+    {
+        foreach (var item in MapsMenu.Items.OfType<MenuItem>().SelectMany(i => i.Items.OfType<MenuItem>().Prepend(i)))
+            if (item.Tag is DisplayMaps.Map map)
+                item.IsChecked = Asd.IsMapVisible(map);
+    }
+
+    /// <summary>管辖扇区等全局显示状态变化后重画所有雷达显示。</summary>
+    public void RedrawAsd()
+    {
+        Asd.InvalidateVisual();
+        foreach (var w in _openWindows.Values)
+            w.FindControl<AsdView>("Asd")?.InvalidateVisual();
+    }
+
+    private void OnDynamicInfillClick(object? sender, RoutedEventArgs e)
+    {
+        MMI.DynamicInfill = !MMI.DynamicInfill;
+        DynamicInfillMenu.IsChecked = MMI.DynamicInfill;
+    }
+
+    // ---------- 仿 vatSys 子窗口（Views/Windows），每种只开一个 ----------
+
+    private readonly Dictionary<string, Window> _openWindows = [];
+    public IReadOnlyCollection<Window> ChildWindows => _openWindows.Values.ToArray();
+    public event Action<Window>? ChildWindowOpened;
+
+    private void OnOpenWindow(object? sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string name }) OpenWindow(name);
+    }
+
+    /// <summary>按类名打开仿 vatSys 子窗口（子窗口之间互相打开用，如 VSCS 的“设备”）。</summary>
+    public void OpenWindowByName(string name) => OpenWindow(name);
+
+    /// <summary>vatSys MMI.OpenFPWindow：打开飞行计划窗口并载入该计划。</summary>
+    public void OpenFlightPlan(FDP2.FDR? fdr)
+    {
+        OpenWindow("FlightPlanWindow");
+        if (_openWindows.TryGetValue("FlightPlanWindow", out var w) && w is Windows.FlightPlanWindow fp) fp.LoadFDR(fdr);
+    }
+
+    private void OpenWindow(string name)
+    {
+        if (_openWindows.TryGetValue(name, out var existing))
+        {
+            existing.Activate();
+            return;
+        }
+        var type = typeof(MainWindow).Assembly.GetType("RadarClient.Views.Windows." +
+            (name.StartsWith("StripWindow/", StringComparison.Ordinal) ? "StripWindow" : name));
+        if (type is null || Activator.CreateInstance(type) is not Window window) return;
+        if (window is Windows.StripWindow strips) strips.Configure(name);
+        // 第二 ASD（空中）/ 地面窗口：用当前配置包显示真实地图，窗口自己的席位 / 地图菜单（vatSys ASDWindow / ASMGCSWindow）
+        if (window.FindControl<AsdView>("Asd") is { } asd && vatsys.Profile.Loaded)
+        {
+            var ground = name == "ASMGCSWindow";
+            asd.IsGround = ground;
+            asd.OnProfileLoaded();
+            Windows.RadarWindowMenus.Build(window, asd, ground, ground ? null : Asd.DisplayPosition);
+        }
+#if WINDOWS
+        if (window is Windows.ASDWindow or Windows.ASMGCSWindow) PluginMenus.AttachRadar(window);
+#endif
+        if (window is Windows.IHostWindow hw && (vatsys.Profile.Loaded || window is Windows.PluginCatalogWindow))
+            hw.Load(this);
+        window.Closed += (_, _) => _openWindows.Remove(name);
+        _openWindows[name] = window;
+        window.Show(this);
+        ChildWindowOpened?.Invoke(window);
+    }
+
+    /// <summary>菜单标题里的下划线会被当成快捷键前缀，要写成两个。</summary>
+    private static string MenuText(string s) => s.Replace("_", "__");
+
+    // ---------- 范围输入框（vatSys rangeTextField） ----------
+
+    private void OnRangeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        if (int.TryParse(RangeBox.Text, out var range)) Asd.SetZoom(range, setExact: true);
+        Vm.RangeText = Asd.Range.ToString();
+        Asd.Focus();
+        e.Handled = true;
+    }
+
+    private void OnRangeLostFocus(object? sender, RoutedEventArgs e) => Vm.RangeText = Asd.Range.ToString();
+
+    // ---------- 窗口 ----------
+
+    private void OnDragAreaPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && e.ClickCount == 1)
+            BeginMoveDrag(e);
+    }
+
+    private void OnDragAreaDoubleTapped(object? sender, TappedEventArgs e) => ToggleMaximize();
+
+    private void OnMinimizeClick(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void OnMaximizeClick(object? sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+}

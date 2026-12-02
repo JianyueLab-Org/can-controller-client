@@ -1,0 +1,20 @@
+<Project>
+  <!--
+    Windows 版本使用 net10.0-windows（vatSys 兼容层需要 WinForms，vatSys 插件依赖它）；
+    Linux / macOS 版本使用 net10.0，不加载 vatSys 插件。
+    以运行时标识（-r）为准；不指定时按当前系统。
+  -->
+  <PropertyGroup>
+    <!-- 版本号：CI 在 main 上自动发布 <VersionPrefix>-beta.<编号>，打 v<版本> 标签发布正式版 -->
+    <VersionPrefix>0.1.0</VersionPrefix>
+  </PropertyGroup>
+  <PropertyGroup>
+    <IsWindowsBuild Condition="'$(RuntimeIdentifier)' == '' And '$(OS)' == 'Windows_NT'">true</IsWindowsBuild>
+    <IsWindowsBuild Condition="$(RuntimeIdentifier.StartsWith('win'))">true</IsWindowsBuild>
+    <AppTargetFramework>net10.0</AppTargetFramework>
+    <AppTargetFramework Condition="'$(IsWindowsBuild)' == 'true'">net10.0-windows</AppTargetFramework>
+    <!-- 被引用的类库拿不到 -r，所以在 Windows 上同时编两种目标框架，引用方各取所需 -->
+    <LibTargetFrameworks>net10.0</LibTargetFrameworks>
+    <LibTargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net10.0;net10.0-windows</LibTargetFrameworks>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,189 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RadarClient.ViewModels"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="CAN 雷达管制客户端"
+        Width="1280" Height="800"
+        MinWidth="800" MinHeight="500"
+        WindowDecorations="None"
+        BorderBrush="{DynamicResource Brush.Border.Control}"
+        BorderThickness="1"
+        WindowStartupLocation="CenterScreen">
+
+  <!--
+    布局参考 vatSys MainForm：
+    ┌──────────────────────────────────────────────────────────────────────────┐
+    │ 12:34:56 │ ZSHA_CTR  199.998 [1500] OFC │ 设置 窗口 地图 工具 消息 信息   − □ ✕ │  菜单栏 28 高
+    ├──────────────────────────────────────────────────────────────────────────┤
+    │                                                                          │
+    │                 雷达显示（ASD，地图与颜色来自 vatSys 配置包）                │
+    │                                                                          │
+    └──────────────────────────────────────────────────────────────────────────┘
+    不使用系统标题栏：拖动菜单栏空白处移动窗口，双击最大化 / 还原。
+  -->
+  <Panel>
+    <Grid RowDefinitions="Auto,*">
+
+      <!-- ===== 菜单栏 ===== -->
+      <Border Classes="menubar">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+
+          <!-- 状态项：UTC 时钟、席位、频率、范围 -->
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Classes="status clock" Text="{Binding Clock}" ToolTip.Tip="UTC 时间" />
+            <Rectangle Classes="vsep" />
+            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" ToolTip.Tip="席位（连线时反色，同 vatSys）">
+              <TextBlock Classes="status" Text="{Binding PositionName}" />
+            </Border>
+            <TextBlock Classes="status frequency" Text="{Binding Frequency}" ToolTip.Tip="发射频率" />
+            <TextBox Name="RangeBox" Classes="range" Text="{Binding RangeText}"
+                     ToolTip.Tip="显示范围（海里），回车生效" KeyDown="OnRangeKeyDown" LostFocus="OnRangeLostFocus" />
+            <TextBlock Classes="status muted" Text="{Binding StatusText}" MinWidth="28" />
+            <Rectangle Classes="vsep" />
+          </StackPanel>
+
+          <Menu Name="MainMenu" Grid.Column="1">
+            <MenuItem Name="SettingsMenu" Header="设置">
+              <MenuItem Name="ConnectionMenu" Header="连接…" Tag="ConnectWindow" Click="OnOpenWindow" />
+              <MenuItem Name="PositionsMenu" Header="席位" />
+              <MenuItem Header="扇区…" Tag="SectorsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="限制区…" Tag="RestrictedAreaWindow" Click="OnOpenWindow" />
+              <MenuItem Header="可见中心">
+                <MenuItem Header="自动" ToggleType="Radio" GroupName="vis" IsChecked="True" />
+                <MenuItem Header="手动…" ToggleType="Radio" GroupName="vis" Tag="VisCenterWindow" Click="OnOpenWindow" />
+                <MenuItem Header="显示可见中心" ToggleType="CheckBox" />
+              </MenuItem>
+              <Separator />
+              <MenuItem Header="显示…" Tag="DisplaySettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="音频…" Tag="AudioSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="键盘…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="列表">
+                <MenuItem Header="隐藏未知航班" ToggleType="CheckBox" />
+              </MenuItem>
+              <MenuItem Header="进程单">
+                <MenuItem Header="设置…" Tag="StripSetupWindow" Click="OnOpenWindow" />
+                <MenuItem Header="恢复隐藏的进程单" Click="OnRestoreStrips" />
+              </MenuItem>
+              <MenuItem Header="GRIB 高空风">
+                <MenuItem Header="查看…" Tag="GRIBWindow" Click="OnOpenWindow" />
+                <MenuItem Header="全局禁用" ToggleType="CheckBox" />
+              </MenuItem>
+              <Separator />
+              <MenuItem Header="检查更新" />
+              <MenuItem Header="切换配置…" Tag="ProfileSelectWindow" Click="OnOpenWindow" />
+              <MenuItem Name="ProfilesMenu" Header="切换配置" />
+            </MenuItem>
+
+            <MenuItem Name="WindowsMenu" Header="窗口">
+              <MenuItem Header="进场列表">
+                <MenuItem Header="新建" Tag="SequenceWindow" Click="OnOpenWindow" />
+              </MenuItem>
+              <MenuItem Header="进场管理" />
+              <MenuItem Header="地面" Tag="ASMGCSWindow" Click="OnOpenWindow" />
+              <MenuItem Header="空中" Tag="ASDWindow" Click="OnOpenWindow" />
+              <MenuItem Header="通播">
+                <MenuItem Header="编辑器" Tag="ATISEditorWindow" Click="OnOpenWindow" />
+                <MenuItem Header="请求" Tag="ATISWindow" Click="OnOpenWindow" />
+              </MenuItem>
+              <MenuItem Header="飞行计划" Tag="FlightPlanWindow" Click="OnOpenWindow" />
+              <MenuItem Name="StripWindowsMenu" Header="进程单" />
+              <Separator />
+              <!-- vatSys 里这些窗口由标牌右键菜单、按键或其他窗口打开，这里集中列出便于查看 -->
+              <MenuItem Header="其他">
+                <MenuItem Header="VSCS 内话" Tag="VSCSWindow" Click="OnOpenWindow" />
+                <MenuItem Header="移交" Tag="HandoffWindow" Click="OnOpenWindow" />
+                <MenuItem Header="设置初始预计" Tag="ESTWindow" Click="OnOpenWindow" />
+                <MenuItem Header="风分量计算" Tag="CrosswindCalculatorWindow" Click="OnOpenWindow" />
+                <MenuItem Header="踢出" Tag="KillWindow" Click="OnOpenWindow" />
+                <MenuItem Header="确认" Tag="GenericConfirmationWindow" Click="OnOpenWindow" />
+                <MenuItem Header="错误" Tag="ErrorWindow" Click="OnOpenWindow" />
+                <MenuItem Header="浏览器" Tag="BrowserWindow" Click="OnOpenWindow" />
+                <MenuItem Header="调试" Tag="DebugWindow" Click="OnOpenWindow" />
+              </MenuItem>
+            </MenuItem>
+
+            <!-- 地图：前两项固定，其后按配置包的地图文件夹生成（MainWindow.axaml.cs BuildMapsMenu） -->
+            <MenuItem Name="MapsMenu" Header="地图">
+              <MenuItem Name="DynamicInfillMenu" Header="动态填充" ToggleType="CheckBox" Click="OnDynamicInfillClick" />
+              <MenuItem Header="地形高度" ToggleType="CheckBox" />
+              <Separator />
+            </MenuItem>
+
+            <MenuItem Name="ToolsMenu" Header="工具">
+              <MenuItem Name="VectorMenu" Header="速度矢量" />
+              <MenuItem Header="短期航路探测" />
+              <MenuItem Name="HistoryMenu" Header="历史轨迹" />
+              <Separator />
+              <MenuItem Header="FPASD" ToggleType="CheckBox" />
+              <MenuItem Name="ExtendedMenu" Header="扩展标牌" ToggleType="CheckBox" Click="OnLabelOption" />
+              <MenuItem Name="SharedMenu" Header="共享标牌" ToggleType="CheckBox" Click="OnLabelOption" />
+              <MenuItem Name="SsrMenu" Header="SSR 呼号" ToggleType="CheckBox" Click="OnLabelOption" />
+              <MenuItem Header="禁用过滤" ToggleType="CheckBox" />
+              <MenuItem Header="过滤…" />
+              <MenuItem Header="抑制列表" />
+              <Separator />
+              <MenuItem Header="快速标记" Tag="QuickTagWindow" Click="OnOpenWindow" />
+              <MenuItem Header="方位距离" />
+              <MenuItem Header="冲突区域" />
+              <MenuItem Header="最接近点" />
+              <Separator />
+              <MenuItem Header="SELCAL" Tag="SELCALWindow" Click="OnOpenWindow" />
+              <MenuItem Header="发送“联系我”" />
+              <MenuItem Header="请求休息" />
+              <Separator />
+              <MenuItem Header="添加文本区" />
+            </MenuItem>
+
+            <MenuItem Name="MessagesMenu" Header="消息">
+              <MenuItem Header="系统" Tag="CurrentMessageWindow" Click="OnOpenWindow" />
+              <MenuItem Header="管制员" Tag="ChatWindow" Click="OnOpenWindow" />
+              <Separator />
+              <MenuItem Header="广播…" Tag="BroadcastWindow" Click="OnOpenWindow" />
+              <MenuItem Header="请求监督员…" Tag="RequestHelpWindow" Click="OnOpenWindow" />
+              <Separator />
+              <MenuItem Header="发送" Tag="MessageEditorWindow" Click="OnOpenWindow" />
+            </MenuItem>
+
+            <MenuItem Name="InfoMenu" Header="信息">
+              <MenuItem Header="插件…" Tag="PluginCatalogWindow" Click="OnOpenWindow" />
+              <MenuItem Header="关于" Tag="AboutWindow" Click="OnOpenWindow" />
+              <Separator />
+              <MenuItem Header="查找" />
+              <MenuItem Header="AIS 请求…" Tag="METWindow" Click="OnOpenWindow" />
+              <MenuItem Header="AIS 显示" Tag="InfoDisplayWindow" Click="OnOpenWindow" />
+            </MenuItem>
+          </Menu>
+
+          <!-- 空白处：拖动移动窗口 -->
+          <Border Grid.Column="2" Background="Transparent"
+                  PointerPressed="OnDragAreaPointerPressed"
+                  DoubleTapped="OnDragAreaDoubleTapped" />
+
+          <StackPanel Grid.Column="3" Orientation="Horizontal">
+            <Button Classes="ghost icon window" ToolTip.Tip="最小化" Click="OnMinimizeClick">
+              <PathIcon Classes="minimize" />
+            </Button>
+            <Button Classes="ghost icon window" ToolTip.Tip="最大化 / 还原" Click="OnMaximizeClick">
+              <PathIcon Classes="maximize" />
+            </Button>
+            <Button Classes="ghost icon danger window" ToolTip.Tip="关闭" Click="OnCloseClick">
+              <PathIcon Classes="close" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <!-- ===== 雷达显示（ASD） ===== -->
+      <Panel Grid.Row="1">
+        <views:AsdView Name="Asd" />
+        <TextBlock Classes="muted" Text="{Binding LoadingMessage}"
+                   IsVisible="{Binding LoadingMessage, Converter={x:Static ObjectConverters.IsNotNull}}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Panel>
+    </Grid>
+
+    <views:ResizeGrips />
+  </Panel>
+</Window>

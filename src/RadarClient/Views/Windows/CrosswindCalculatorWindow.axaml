@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.CrosswindCalculatorWindow"
+        Classes="vatsys"
+        Title="风分量计算">
+  <!-- 由 tools/gen.py 从 vatSys CrosswindCalculatorWindow.cs 的 InitializeComponent 生成：客户区 215×172，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="风分量计算" />
+    <Canvas Width="215" Height="172">
+      <Canvas Canvas.Left="3" Canvas.Top="12" Width="209" Height="157">
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="3" Canvas.Top="7" Width="120" Height="17" Text="跑道方向" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="3" Canvas.Top="38" Width="120" Height="17" Text="风向" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="11" Canvas.Top="69" Width="112" Height="17" Text="风速" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="75" Canvas.Top="100" Width="48" Height="17" Text="侧风" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="43" Canvas.Top="132" Width="80" Height="17" Text="顶风/顺风" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="rwyField" Canvas.Left="129" Canvas.Top="3" Width="75" Height="25" Text="" />
+        <TextBox Classes="wfield" Name="wndDirField" Canvas.Left="129" Canvas.Top="34" Width="75" Height="25" Text="" />
+        <TextBox Classes="wfield" Name="windSpdField" Canvas.Left="129" Canvas.Top="65" Width="75" Height="25" Text="" />
+        <TextBox Classes="wfield" Name="crossField" Canvas.Left="129" Canvas.Top="96" Width="75" Height="25" Text="0" />
+        <TextBox Classes="wfield" Name="alongField" Canvas.Left="129" Canvas.Top="127" Width="75" Height="25" Text="0" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

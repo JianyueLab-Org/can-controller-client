@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.SELCALWindow"
+        Classes="vatsys"
+        Title="SELCAL">
+  <!-- 由 tools/gen.py 从 vatSys SELCALWindow.cs 的 InitializeComponent 生成：客户区 235×107，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="SELCAL" />
+    <Canvas Width="235" Height="107">
+      <Canvas Canvas.Left="12" Canvas.Top="1" Width="211" Height="95">
+        <Button Classes="wbutton" Name="sendButton" Canvas.Left="68" Canvas.Top="61" Width="75" Height="28" Content="发送" />
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="19" Canvas.Top="7" Width="56" Height="17" Text="SELCAL" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="textField1" Canvas.Left="81" Canvas.Top="3" Width="47" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="134" Canvas.Top="7" Width="16" Height="17" Text="-" TextAlignment="Center" />
+        <TextBox Classes="wfield" Name="textField2" Canvas.Left="156" Canvas.Top="3" Width="47" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="3" Canvas.Top="35" Width="72" Height="17" Text="呼号" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="acidLabel" Canvas.Left="112" Canvas.Top="31" Width="64" Height="25" Text="未知" TextAlignment="Center" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

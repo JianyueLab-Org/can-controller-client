@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.ConnectWindow"
+        Classes="vatsys" Title="连接到网络">
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="连接到网络" />
+    <Grid Margin="12,8,12,10" ColumnDefinitions="78,188,70,224"
+          RowDefinitions="28,28,28,28,92,Auto" ColumnSpacing="8" RowSpacing="6">
+      <TextBlock Grid.Row="0" Classes="wlabel" HorizontalAlignment="Right" Text="呼号" />
+      <ComboBox Grid.Row="0" Grid.Column="1" Classes="wcombo" Name="CallsignComboField"
+                IsEditable="True" HorizontalAlignment="Stretch" />
+      <TextBlock Grid.Row="0" Grid.Column="2" Classes="wlabel" HorizontalAlignment="Right" Text="席位类型" />
+      <ComboBox Grid.Row="0" Grid.Column="3" Classes="wcombo" Name="positionDropDown" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="1" Classes="wlabel" HorizontalAlignment="Right" Text="姓名" />
+      <TextBox Grid.Row="1" Grid.Column="1" Classes="wfield" Name="RealNameField" MaxLength="50" />
+      <TextBlock Grid.Row="1" Grid.Column="2" Classes="wlabel" HorizontalAlignment="Right" Text="等级" />
+      <ComboBox Grid.Row="1" Grid.Column="3" Classes="wcombo" Name="ratingDropDown" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="2" Classes="wlabel" HorizontalAlignment="Right" Text="CAN ID" />
+      <TextBox Grid.Row="2" Grid.Column="1" Classes="wfield" Name="IDField" MaxLength="7" />
+      <TextBlock Grid.Row="2" Grid.Column="2" Classes="wlabel" HorizontalAlignment="Right" Text="服务器" />
+      <ComboBox Grid.Row="2" Grid.Column="3" Classes="wcombo" Name="serverDropDown" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="3" Classes="wlabel" HorizontalAlignment="Right" Text="密码" />
+      <TextBox Grid.Row="3" Grid.Column="1" Classes="wfield" Name="PasswordField" PasswordChar="●" MaxLength="50" />
+      <TextBlock Grid.Row="3" Grid.Column="2" Classes="wlabel" HorizontalAlignment="Right" Text="范围（海里）" />
+      <ComboBox Grid.Row="3" Grid.Column="3" Classes="wcombo" Name="rangeDropDown" HorizontalAlignment="Stretch" />
+
+      <TextBlock Grid.Row="4" Classes="wlabel" HorizontalAlignment="Right" Text="管制员信息" />
+      <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Classes="wfield" Name="CNTInfo"
+               MaxLength="304" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+      <TextBlock Grid.Row="5" Grid.ColumnSpan="4" Margin="0,0,108,0" Classes="wlabel"
+                 Name="ErrorLabel" TextWrapping="Wrap" />
+      <Button Grid.Row="5" Grid.Column="3" Classes="wbutton" Name="ConnectButton"
+              HorizontalAlignment="Right" Content="连接" Width="100" Height="28" />
+    </Grid>
+  </DockPanel>
+</Window>

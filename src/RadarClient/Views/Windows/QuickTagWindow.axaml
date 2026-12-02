@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.QuickTagWindow"
+        Classes="vatsys"
+        Title="快速标记">
+  <!-- 由 tools/gen.py 从 vatSys QuickTagWindow.cs 的 InitializeComponent 生成：客户区 231×113，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="快速标记" />
+    <Canvas Width="231" Height="113">
+      <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="16" Canvas.Top="40" Width="72" Height="17" Text="应答机编码" TextAlignment="Center" />
+      <TextBox Classes="wfield" Name="ssrField" Canvas.Left="120" Canvas.Top="38" Width="99" Height="25" Text="" />
+      <Button Classes="wbutton" Name="enterButton" Canvas.Left="64" Canvas.Top="73" Width="100" Height="32" Content="确认" />
+      <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="16" Canvas.Top="5" Width="72" Height="17" Text="呼号" TextAlignment="Center" />
+      <TextBox Classes="wfield" Name="callsignField" Canvas.Left="120" Canvas.Top="3" Width="99" Height="25" Text="" />
+    </Canvas>
+  </DockPanel>
+</Window>

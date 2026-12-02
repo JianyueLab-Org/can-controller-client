@@ -1,0 +1,98 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.FlightPlanWindow"
+        Classes="vatsys"
+        Title="飞行计划">
+  <!-- 由 tools/gen.py 从 vatSys FlightPlanWindow.cs 的 InitializeComponent 生成：客户区 584×656，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="飞行计划" />
+    <Canvas Width="584" Height="656">
+      <Canvas Canvas.Left="6" Canvas.Top="471" Width="573" Height="136">
+        <Canvas Canvas.Left="3" Canvas.Top="3" Width="567" Height="126">
+          <TextBlock Classes="wlabel" Name="labeldataLabel" Canvas.Left="89" Canvas.Top="102" Width="88" Height="17" Text="标牌数据" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="ssrLabel" Canvas.Left="105" Canvas.Top="71" Width="72" Height="17" Text="应答机编码" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="OPDATAField" Canvas.Left="183" Canvas.Top="98" Width="102" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="SSRField" Canvas.Left="183" Canvas.Top="67" Width="59" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="rwyLabel" Canvas.Left="291" Canvas.Top="102" Width="56" Height="17" Text="跑道" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="rwyField" Canvas.Left="353" Canvas.Top="98" Width="47" Height="25" Text="" IsReadOnly="True" />
+          <TextBlock Classes="wlabel" Name="sidstarLabel" Canvas.Left="406" Canvas.Top="102" Width="72" Height="17" Text="SID/STAR" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="sidstarField" Canvas.Left="484" Canvas.Top="98" Width="80" Height="25" Text="" IsReadOnly="True" />
+          <TextBlock Classes="wlabel" Name="cflLabel" Canvas.Left="446" Canvas.Top="71" Width="32" Height="17" Text="CFL" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="prlLabel" Canvas.Left="315" Canvas.Top="71" Width="32" Height="17" Text="PRL" TextAlignment="Right" />
+          <TextBox Classes="wfield" Name="cflField" Canvas.Left="484" Canvas.Top="67" Width="59" Height="25" Text="" />
+          <TextBox Classes="wfield" Name="prlField" Canvas.Left="353" Canvas.Top="67" Width="47" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="25" Canvas.Top="39" Width="152" Height="17" Text="管辖扇区" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="129" Canvas.Top="7" Width="48" Height="17" Text="状态" TextAlignment="Right" />
+          <TextBlock Classes="wlabel" Name="CSECText" Canvas.Left="183" Canvas.Top="35" Width="64" Height="26" Text="" TextAlignment="Center" />
+          <TextBlock Classes="wlabel" Name="STSText" Canvas.Left="183" Canvas.Top="3" Width="64" Height="26" Text="" TextAlignment="Center" />
+          <ToggleButton Classes="wbutton" Name="systemButton" Canvas.Left="3" Canvas.Top="81" Width="80" Height="28" Content="编辑" />
+          <Canvas Canvas.Left="324" Canvas.Top="3" Width="207" Height="58">
+            <Button Classes="wbutton" Name="acceptButton" Canvas.Left="1" Canvas.Top="30" Width="90" Height="27" Content="接收" />
+            <Button Classes="wbutton" Name="coupleButton" Canvas.Left="104" Canvas.Top="30" Width="90" Height="27" Content="关联" />
+            <Button Classes="wbutton" Name="ESTButton" Canvas.Left="1" Canvas.Top="1" Width="90" Height="27" Content="激活" />
+            <ToggleButton Classes="wbutton" Name="DEPButton" Canvas.Left="104" Canvas.Top="1" Width="90" Height="27" Content="起飞" />
+          </Canvas>
+        </Canvas>
+      </Canvas>
+      <Canvas Canvas.Left="321" Canvas.Top="1" Width="258" Height="38">
+        <ToggleButton Classes="wbutton" Name="CREATEButton" Canvas.Left="3" Canvas.Top="3" Width="80" Height="32" Content="创建" />
+        <ToggleButton Classes="wbutton" Name="MODButton" Canvas.Left="89" Canvas.Top="3" Width="80" Height="32" Content="修改" />
+        <Button Classes="wbutton" Name="CNLButton" Canvas.Left="175" Canvas.Top="3" Width="80" Height="32" Content="取消" />
+      </Canvas>
+      <Canvas Canvas.Left="406" Canvas.Top="613" Width="173" Height="38">
+        <Button Classes="wbutton" Name="ENTERButton" Canvas.Left="3" Canvas.Top="3" Width="80" Height="32" Content="确认" />
+        <Button Classes="wbutton" Name="ESCAPEButton" Canvas.Left="89" Canvas.Top="3" Width="80" Height="32" Content="退出" />
+      </Canvas>
+      <Canvas Canvas.Left="6" Canvas.Top="5" Width="208" Height="31">
+        <TextBlock Classes="wlabel" Name="callsignLabel" Canvas.Left="0" Canvas.Top="6" Width="88" Height="18" Text="呼号" TextAlignment="Center" />
+        <TextBox Classes="wfield" Name="ACIDField" Canvas.Left="94" Canvas.Top="3" Width="111" Height="25" Text="" />
+      </Canvas>
+      <Canvas Canvas.Left="3" Canvas.Top="654" Width="0" Height="0">
+      </Canvas>
+      <Canvas Canvas.Left="6" Canvas.Top="614" IsVisible="False" Width="398" Height="36">
+        <TextBlock Classes="wlabel" Name="ErrorLabel" Canvas.Left="3" Canvas.Top="3" Width="95" Height="15" Text="" TextAlignment="Center" />
+      </Canvas>
+      <Canvas Canvas.Left="3" Canvas.Top="41" Width="525" Height="155">
+        <TextBox Classes="wfield" Name="ATDField" Canvas.Left="288" Canvas.Top="96" Width="59" Height="25" Text="" />
+        <TextBox Classes="wfield" Name="RFLField" Canvas.Left="288" Canvas.Top="127" Width="59" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="atdLabel" Canvas.Left="250" Canvas.Top="100" Width="32" Height="17" Text="ATD" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="rflLabel" Canvas.Left="250" Canvas.Top="131" Width="32" Height="17" Text="RFL" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="TASField" Canvas.Left="121" Canvas.Top="127" Width="59" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="tasLabel" Canvas.Left="83" Canvas.Top="131" Width="32" Height="17" Text="TAS" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="atypeLabel" Canvas.Left="3" Canvas.Top="7" Width="112" Height="17" Text="机型" TextAlignment="Right" />
+        <Canvas Canvas.Left="121" Canvas.Top="3" Width="155" Height="25">
+          <TextBox Classes="wfield" Name="TYPEField1" Canvas.Left="0" Canvas.Top="0" Width="26" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="26" Canvas.Top="0" Width="18" Height="18" Text="/" TextAlignment="Center" />
+          <TextBox Classes="wfield" Name="TYPEField2" Canvas.Left="44" Canvas.Top="0" Width="67" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="111" Canvas.Top="0" Width="18" Height="18" Text="/" TextAlignment="Center" />
+          <TextBox Classes="wfield" Name="TYPEField3" Canvas.Left="129" Canvas.Top="0" Width="26" Height="25" Text="" />
+        </Canvas>
+        <TextBlock Classes="wlabel" Name="etdLabel" Canvas.Left="83" Canvas.Top="100" Width="32" Height="17" Text="ETD" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="equipLabel" Canvas.Left="35" Canvas.Top="38" Width="80" Height="17" Text="设备" TextAlignment="Right" />
+        <Canvas Canvas.Left="121" Canvas.Top="34" Width="358" Height="25">
+          <TextBox Classes="wfield" Name="EQUIPField1" Canvas.Left="0" Canvas.Top="0" Width="243" Height="25" Text="" />
+          <TextBlock Classes="wlabel" Name="textLabel16" Canvas.Left="243" Canvas.Top="0" Width="18" Height="18" Text="/" TextAlignment="Center" />
+          <TextBox Classes="wfield" Name="EQUIPField2" Canvas.Left="261" Canvas.Top="0" Width="97" Height="25" Text="" />
+        </Canvas>
+        <TextBox Classes="wfield" Name="DEPField" Canvas.Left="121" Canvas.Top="65" Width="59" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="depLabel" Canvas.Left="35" Canvas.Top="69" Width="80" Height="17" Text="起飞机场" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="ETDField" Canvas.Left="121" Canvas.Top="96" Width="59" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="desLabel" Canvas.Left="186" Canvas.Top="69" Width="96" Height="17" Text="目的机场" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="DESField" Canvas.Left="288" Canvas.Top="65" Width="59" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="alternateLabel" Canvas.Left="377" Canvas.Top="69" Width="80" Height="17" Text="备降" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="ALTNField" Canvas.Left="463" Canvas.Top="65" Width="59" Height="25" Text="" />
+        <TextBox Classes="wfield" Name="FRField" Canvas.Left="463" Canvas.Top="3" Width="26" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="frulesLabel" Canvas.Left="353" Canvas.Top="7" Width="104" Height="17" Text="飞行规则" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="EETField" Canvas.Left="463" Canvas.Top="96" Width="59" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="eetLabel" Canvas.Left="425" Canvas.Top="100" Width="32" Height="17" Text="EET" TextAlignment="Right" />
+      </Canvas>
+      <Canvas Canvas.Left="3" Canvas.Top="387" Width="576" Height="77">
+        <TextBox Classes="wfield" Name="RMKField" Canvas.Left="3" Canvas.Top="3" Width="570" Height="71" Text="" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+      </Canvas>
+      <Canvas Canvas.Left="3" Canvas.Top="201" Width="576" Height="178">
+        <TextBox Classes="wfield" Name="RTEField" Canvas.Left="3" Canvas.Top="3" Width="570" Height="172" Text="" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

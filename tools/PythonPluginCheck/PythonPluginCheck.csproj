@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/RadarClient/Extensions/CanPluginHost.cs" Link="CanPluginHost.cs" />
+    <None Include="../../src/RadarClient/PluginSdk/python/canradar.py" Link="canradar.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/RadarClient/PluginExamples/python-sample/*" Link="example/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

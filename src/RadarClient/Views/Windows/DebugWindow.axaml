@@ -1,0 +1,22 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.DebugWindow"
+        Classes="vatsys"
+        Title="调试">
+  <!-- 由 tools/gen.py 从 vatSys debugWindow.cs 的 InitializeComponent 生成：客户区 846×517，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="调试" />
+    <Canvas Width="846" Height="517">
+      <TextBox Classes="wtext" Name="richTextBox1" Canvas.Left="0" Canvas.Top="24" Width="846" Height="493" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
+      <Border Classes="menubar" Canvas.Left="0" Canvas.Top="0" Width="846" Height="24">
+        <Menu>
+          <MenuItem Header="记录" />
+          <MenuItem Header="清除" />
+          <MenuItem Header="保存" />
+          <MenuItem Header="过滤席位" />
+        </Menu>
+      </Border>
+    </Canvas>
+  </DockPanel>
+</Window>

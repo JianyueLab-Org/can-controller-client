@@ -1,0 +1,7 @@
+{
+  "id": "can.python.example",
+  "name": "Python 插件示例",
+  "runtime": "python",
+  "apiVersion": 1,
+  "entry": "plugin.py"
+}

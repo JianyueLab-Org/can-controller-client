@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.AboutWindow"
+        Classes="vatsys"
+        Title="关于">
+  <!-- 由 tools/gen.py 从 vatSys AboutWindow.cs 的 InitializeComponent 生成：客户区 203×167，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="关于" />
+    <Canvas Width="203" Height="167">
+      <Button Classes="wbutton" Name="genericButton1" Canvas.Left="65" Canvas.Top="132" Width="76" Height="28" Content="确定" />
+      <Border Classes="inset" Canvas.Left="2" Canvas.Top="2" Width="200" Height="124">
+        <Canvas>
+          <Canvas Canvas.Left="3" Canvas.Top="3" Width="194" Height="118">
+            <TextBlock Classes="wlabel" Name="versionLabel" Canvas.Left="100" Canvas.Top="6" Width="88" Height="14" Text="—" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="22" Canvas.Top="6" Width="72" Height="14" Text="版本：" TextAlignment="Right" />
+            <TextBlock Classes="wlabel" Name="buildLabel" Canvas.Left="100" Canvas.Top="26" Width="88" Height="17" Text="—" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="profileLabel" Canvas.Left="100" Canvas.Top="49" Width="88" Height="17" Text="—" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="naviLabel" Canvas.Left="100" Canvas.Top="72" Width="88" Height="17" Text="—" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="pluginsLabel" Canvas.Left="100" Canvas.Top="95" Width="56" Height="17" Text="（无）" TextAlignment="Center" />
+            <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="38" Canvas.Top="26" Width="56" Height="17" Text="构建：" TextAlignment="Right" />
+            <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="22" Canvas.Top="49" Width="72" Height="17" Text="配置包：" TextAlignment="Right" />
+            <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="6" Canvas.Top="72" Width="88" Height="17" Text="Navigraph：" TextAlignment="Right" />
+            <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="22" Canvas.Top="95" Width="72" Height="17" Text="插件：" TextAlignment="Right" />
+          </Canvas>
+        </Canvas>
+      </Border>
+    </Canvas>
+  </DockPanel>
+</Window>

@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.RestrictedAreaWindow"
+        Classes="vatsys"
+        Title="限制区设置">
+  <!-- 由 tools/gen.py 从 vatSys RestrictedAreaWindow.cs 的 InitializeComponent 生成：客户区 517×438，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="限制区设置" />
+    <Canvas Width="517" Height="438">
+      <Canvas Canvas.Left="6" Canvas.Top="3" Width="504" Height="429">
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="113" Canvas.Top="0" Width="48" Height="17" Text="区域" TextAlignment="Center" />
+        <Canvas Canvas.Left="3" Canvas.Top="49" Width="268" Height="377">
+          <Border Classes="inset" Canvas.Left="3" Canvas.Top="3" Width="240" Height="371">
+            <Canvas>
+              <ListBox Classes="wlist" Name="areaBox" Canvas.Left="2" Canvas.Top="2" Width="235" Height="364" />
+            </Canvas>
+          </Border>
+          <ScrollBar Name="scrollBar" Canvas.Left="245" Canvas.Top="3" Width="20" Height="371" Orientation="Vertical" AllowAutoHide="False" Maximum="0" ViewportSize="1" />
+        </Canvas>
+        <ComboBox Classes="wcombo" Name="filterDropDownBox" Canvas.Left="79" Canvas.Top="20" Width="116" Height="23" PlaceholderText="限制区" />
+        <ComboBox Classes="wcombo" Name="lineDropDownBox" Canvas.Left="379" Canvas.Top="152" Width="112" Height="23" PlaceholderText="" />
+        <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="301" Canvas.Top="155" Width="72" Height="17" Text="地图线型" TextAlignment="Right" />
+        <CheckBox Classes="wcheck" Name="DAIWtoggleButton" Canvas.Left="379" Canvas.Top="128" />
+        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="333" Canvas.Top="128" Width="40" Height="17" Text="DAIW" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="hiField" Canvas.Left="379" Canvas.Top="97" Width="57" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="277" Canvas.Top="101" Width="96" Height="17" Text="上限高度" TextAlignment="Right" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="277" Canvas.Top="70" Width="96" Height="17" Text="下限高度" TextAlignment="Right" />
+        <TextBox Classes="wfield" Name="lowField" Canvas.Left="379" Canvas.Top="66" Width="57" Height="25" Text="" />
+        <TextBlock Classes="wlabel" Name="areaPanelLabel" Canvas.Left="389" Canvas.Top="46" Width="1" Height="17" Text="" TextAlignment="Center" />
+        <Button Classes="wbutton" Name="cancelButton" Canvas.Left="400" Canvas.Top="372" Width="80" Height="30" Content="取消" />
+        <Border Classes="inset" Canvas.Left="277" Canvas.Top="181" Width="221" Height="161">
+          <Canvas>
+            <Canvas Canvas.Left="3" Canvas.Top="3" Width="217" Height="157">
+              <TextBlock Classes="wlabel" Name="textLabel6" Canvas.Left="4" Canvas.Top="8" Width="48" Height="17" Text="开始" TextAlignment="Right" />
+              <TextBox Classes="wfield" Name="startField" Canvas.Left="58" Canvas.Top="4" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="endField" Canvas.Left="157" Canvas.Top="4" Width="55" Height="25" Text="" />
+              <TextBlock Classes="wlabel" Name="textLabel7" Canvas.Left="119" Canvas.Top="8" Width="32" Height="17" Text="结束" TextAlignment="Right" />
+              <TextBox Classes="wfield" Name="startField2" Canvas.Left="58" Canvas.Top="35" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="startField3" Canvas.Left="58" Canvas.Top="66" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="startField4" Canvas.Left="58" Canvas.Top="97" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="startField5" Canvas.Left="58" Canvas.Top="128" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="endField2" Canvas.Left="157" Canvas.Top="35" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="endField3" Canvas.Left="157" Canvas.Top="66" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="endField4" Canvas.Left="157" Canvas.Top="97" Width="55" Height="25" Text="" />
+              <TextBox Classes="wfield" Name="endField5" Canvas.Left="157" Canvas.Top="128" Width="55" Height="25" Text="" />
+            </Canvas>
+          </Canvas>
+        </Border>
+        <Button Classes="wbutton" Name="saveButton" Canvas.Left="285" Canvas.Top="372" Width="80" Height="30" Content="应用" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

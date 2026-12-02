@@ -1,0 +1,94 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.KeyboardSettingsWindow"
+        Classes="vatsys"
+        Title="键盘设置">
+  <!-- 由 tools/gen.py 从 vatSys KeyboardSettingsWindow.cs 的 InitializeComponent 生成：客户区 608×714，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="键盘设置" />
+    <Canvas Width="608" Height="714">
+      <Button Classes="wbutton" Name="defaultButton" Canvas.Left="251" Canvas.Top="674" Width="123" Height="32" Content="恢复默认" />
+      <Canvas Canvas.Left="16" Canvas.Top="3" Width="292" Height="665">
+        <TextBlock Classes="wlabel" Name="textLabel40" Canvas.Left="0" Canvas.Top="605" Width="104" Height="17" Text="按键静音" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel39" Canvas.Left="0" Canvas.Top="571" Width="72" Height="17" Text="麦克风静音" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel38" Canvas.Left="0" Canvas.Top="537" Width="120" Height="17" Text="按键通话 4" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel37" Canvas.Left="0" Canvas.Top="503" Width="120" Height="17" Text="按键通话 3" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="ptmToggleButton" Canvas.Left="123" Canvas.Top="600" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="muteToggleButton" Canvas.Left="123" Canvas.Top="566" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="ptt4ToggleButton" Canvas.Left="123" Canvas.Top="532" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="ptt3ToggleButton" Canvas.Left="123" Canvas.Top="498" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel29" Canvas.Left="0" Canvas.Top="167" Width="72" Height="17" Text="回到中心" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel18" Canvas.Left="0" Canvas.Top="435" Width="120" Height="17" Text="按键通话 1" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel17" Canvas.Left="0" Canvas.Top="371" Width="80" Height="17" Text="范围减小" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel8" Canvas.Left="0" Canvas.Top="31" Width="64" Height="17" Text="默认" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel15" Canvas.Left="0" Canvas.Top="303" Width="80" Height="17" Text="右移" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel25" Canvas.Left="0" Canvas.Top="407" Width="48" Height="17" Text="通信" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="ptt1ToggleButton" Canvas.Left="123" Canvas.Top="430" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel26" Canvas.Left="0" Canvas.Top="469" Width="120" Height="17" Text="按键通话 2" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="ptt2ToggleButton" Canvas.Left="123" Canvas.Top="464" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="defaultToggleButton" Canvas.Left="123" Canvas.Top="26" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel7" Canvas.Left="0" Canvas.Top="3" Width="64" Height="17" Text="显示" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel9" Canvas.Left="0" Canvas.Top="65" Width="48" Height="17" Text="存储" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="storeToggleButton" Canvas.Left="123" Canvas.Top="60" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel10" Canvas.Left="0" Canvas.Top="99" Width="64" Height="17" Text="恢复" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="restoreToggleButton" Canvas.Left="123" Canvas.Top="94" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="offcenterToggleButton" Canvas.Left="123" Canvas.Top="128" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel12" Canvas.Left="0" Canvas.Top="201" Width="56" Height="17" Text="上移" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="panupToggleButton" Canvas.Left="123" Canvas.Top="196" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="rangedecToggleButton" Canvas.Left="123" Canvas.Top="366" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel13" Canvas.Left="0" Canvas.Top="235" Width="72" Height="17" Text="下移" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="pandownToggleButton" Canvas.Left="123" Canvas.Top="230" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="rangeincToggleButton" Canvas.Left="123" Canvas.Top="332" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel16" Canvas.Left="0" Canvas.Top="337" Width="80" Height="17" Text="范围增大" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="panrightToggleButton" Canvas.Left="123" Canvas.Top="298" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel14" Canvas.Left="0" Canvas.Top="269" Width="72" Height="17" Text="左移" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="panleftToggleButton" Canvas.Left="123" Canvas.Top="264" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel11" Canvas.Left="0" Canvas.Top="133" Width="80" Height="17" Text="偏心" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel28" Canvas.Left="0" Canvas.Top="639" Width="88" Height="17" Text="快速文本" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="textToggleButton" Canvas.Left="123" Canvas.Top="634" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="recenterToggleButton" Canvas.Left="123" Canvas.Top="162" Width="166" Height="28" Content="" />
+      </Canvas>
+      <Canvas Canvas.Left="318" Canvas.Top="3" Width="284" Height="665">
+        <TextBlock Classes="wlabel" Name="textLabel34" Canvas.Left="0" Canvas.Top="269" Width="32" Height="17" Text="UPR" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="uprToggleButton" Canvas.Left="115" Canvas.Top="264" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="inhibitToggleButton" Canvas.Left="115" Canvas.Top="94" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel33" Canvas.Left="0" Canvas.Top="99" Width="64" Height="17" Text="抑制" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel30" Canvas.Left="0" Canvas.Top="503" Width="88" Height="17" Text="联系我" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel23" Canvas.Left="0" Canvas.Top="469" Width="40" Height="17" Text="查找" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="topToggleButton" Canvas.Left="115" Canvas.Top="396" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel22" Canvas.Left="0" Canvas.Top="401" Width="104" Height="17" Text="最接近点" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="latcToggleButton" Canvas.Left="115" Canvas.Top="362" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel19" Canvas.Left="0" Canvas.Top="367" Width="112" Height="17" Text="冲突区域" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel21" Canvas.Left="0" Canvas.Top="305" Width="48" Height="17" Text="工具" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="acceptToggleButton" Canvas.Left="115" Canvas.Top="26" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="0" Canvas.Top="65" Width="64" Height="17" Text="移交" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="0" Canvas.Top="31" Width="56" Height="17" Text="接收" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel27" Canvas.Left="0" Canvas.Top="435" Width="96" Height="17" Text="隐藏航路" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="0" Canvas.Top="3" Width="56" Height="17" Text="航迹" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="handoffToggleButton" Canvas.Left="115" Canvas.Top="60" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="findToggleButton" Canvas.Left="115" Canvas.Top="464" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="hiderteToggleButton" Canvas.Left="115" Canvas.Top="430" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="brlToggleButton" Canvas.Left="115" Canvas.Top="328" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel20" Canvas.Left="0" Canvas.Top="333" Width="112" Height="17" Text="方位距离" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="contactMeToggleButton" Canvas.Left="115" Canvas.Top="498" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel32" Canvas.Left="0" Canvas.Top="537" Width="80" Height="17" Text="文本区" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="txaToggleButton" Canvas.Left="115" Canvas.Top="532" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel5" Canvas.Left="0" Canvas.Top="167" Width="48" Height="17" Text="航路" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel3" Canvas.Left="0" Canvas.Top="133" Width="88" Height="17" Text="快速查看" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="routeToggleButton" Canvas.Left="115" Canvas.Top="162" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="quicklookToggleButton" Canvas.Left="115" Canvas.Top="128" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="rerouteToggleButton" Canvas.Left="115" Canvas.Top="196" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="srpToggleButton" Canvas.Left="115" Canvas.Top="230" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel24" Canvas.Left="0" Canvas.Top="201" Width="64" Height="17" Text="改航" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel6" Canvas.Left="0" Canvas.Top="235" Width="32" Height="17" Text="SRP" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="latlonToggleButton" Canvas.Left="115" Canvas.Top="566" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel35" Canvas.Left="0" Canvas.Top="571" Width="88" Height="17" Text="添加经纬度" TextAlignment="Center" />
+        <ToggleButton Classes="wbutton" Name="gribToggleButton" Canvas.Left="115" Canvas.Top="634" Width="166" Height="28" Content="" />
+        <ToggleButton Classes="wbutton" Name="clearLatlonToggleButton" Canvas.Left="115" Canvas.Top="600" Width="166" Height="28" Content="" />
+        <TextBlock Classes="wlabel" Name="textLabel31" Canvas.Left="0" Canvas.Top="639" Width="40" Height="17" Text="GRIB" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel36" Canvas.Left="0" Canvas.Top="605" Width="112" Height="17" Text="清除经纬度" TextAlignment="Center" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

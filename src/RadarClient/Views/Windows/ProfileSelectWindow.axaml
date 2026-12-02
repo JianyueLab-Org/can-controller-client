@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.ProfileSelectWindow"
+        Classes="vatsys"
+        Title="选择配置包">
+  <!-- 由 tools/gen.py 从 vatSys ProfileSelectWindow.cs 的 InitializeComponent 生成：客户区 252×349，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="选择配置包" />
+    <Canvas Width="252" Height="349">
+      <Button Classes="wbutton" Name="browseButton" Canvas.Left="135" Canvas.Top="311" Width="100" Height="30" Content="浏览" />
+      <Button Classes="wbutton" Name="button1" Canvas.Left="16" Canvas.Top="311" Width="100" Height="30" Content="载入" />
+      <ListBox Classes="wlist" Name="listView1" Canvas.Left="16" Canvas.Top="16" Width="219" Height="286" />
+    </Canvas>
+  </DockPanel>
+</Window>

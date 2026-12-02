@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.SectorsWindow"
+        Classes="vatsys"
+        Title="扇区配置">
+  <!-- 由 tools/gen.py 从 vatSys SectorsWindow.cs 的 InitializeComponent 生成：客户区 714×404，控件位置与原窗口一致。 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="扇区配置" />
+    <Canvas Width="714" Height="404">
+      <Button Classes="wbutton" Name="cancelButton" Canvas.Left="624" Canvas.Top="368" Width="80" Height="30" Content="取消" />
+      <Button Classes="wbutton" Name="applyButton" Canvas.Left="538" Canvas.Top="368" Width="80" Height="30" Content="应用" />
+      <Canvas Canvas.Left="6" Canvas.Top="3" Width="704" Height="360">
+        <Canvas Canvas.Left="403" Canvas.Top="20" Width="298" Height="337">
+          <Border Classes="inset" Canvas.Left="3" Canvas.Top="3" Width="270" Height="331">
+            <Canvas>
+              <TreeView Name="availSectorsView" Canvas.Left="2" Canvas.Top="2" Width="265" Height="324" />
+            </Canvas>
+          </Border>
+          <ScrollBar Name="scrollBar2" Canvas.Left="275" Canvas.Top="3" Width="20" Height="331" Orientation="Vertical" AllowAutoHide="False" Maximum="0" ViewportSize="1" />
+        </Canvas>
+        <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="76" Canvas.Top="0" Width="152" Height="17" Text="管辖扇区" TextAlignment="Center" />
+        <Canvas Canvas.Left="3" Canvas.Top="20" Width="298" Height="337">
+          <Border Classes="inset" Canvas.Left="3" Canvas.Top="3" Width="270" Height="331">
+            <Canvas>
+              <TreeView Name="currSectorsView" Canvas.Left="2" Canvas.Top="2" Width="265" Height="324" />
+            </Canvas>
+          </Border>
+          <ScrollBar Name="scrollBar" Canvas.Left="275" Canvas.Top="3" Width="20" Height="331" Orientation="Vertical" AllowAutoHide="False" Maximum="0" ViewportSize="1" />
+        </Canvas>
+        <Button Classes="wbutton" Name="addButton" Canvas.Left="307" Canvas.Top="174" Width="90" Height="28" Content="&lt;&lt;&gt;&gt;" />
+        <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="480" Canvas.Top="0" Width="144" Height="17" Text="可用扇区" TextAlignment="Center" />
+      </Canvas>
+    </Canvas>
+  </DockPanel>
+</Window>

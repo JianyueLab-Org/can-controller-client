@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(AppTargetFramework)</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 64 位 -->
+    <PlatformTarget>x64</PlatformTarget>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>RadarClient</AssemblyName>
+    <RootNamespace>RadarClient</RootNamespace>
+    <!-- 程序图标：CAN（ceruleanavi.net）标志 -->
+    <ApplicationIcon>Assets/logo.ico</ApplicationIcon>
+    <!-- .NET Framework 编译的插件（如 OzStrips）窗口资源里的图标 / 图片是 BinaryFormatter 序列化的，
+         .NET 10 默认禁用。插件代码本来就完全信任运行，这里只是让它能读自己的嵌入资源。 -->
+    <EnableUnsafeBinaryFormatterSerialization>true</EnableUnsafeBinaryFormatterSerialization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.0" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.0" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.0" />
+    <PackageReference Include="Avalonia.Themes.Simple" Version="12.1.0" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <!-- 自包含发布默认只带 WinForms；CPDLCPlugin 等插件引用 WPF 的 PresentationCore，需要把 WPF 程序集一起发布 -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" Condition="'$(IsWindowsBuild)' == 'true'" />
+    <PackageReference Include="System.Runtime.Serialization.Formatters" Version="10.0.0" Condition="'$(IsWindowsBuild)' == 'true'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../vatSys/vatSys.csproj" />
+    <!-- 插件用到的 .NET Framework System.Web.Extensions（JavaScriptSerializer）替代实现 -->
+    <ProjectReference Include="../System.Web.Extensions/System.Web.Extensions.csproj" />
+    <!-- vatSys 自带的 WinForms 控件库，部分插件引用它（仅 Windows） -->
+    <ProjectReference Include="../VATSYSControls/VATSYSControls.csproj" Condition="'$(IsWindowsBuild)' == 'true'" />
+  </ItemGroup>
+
+  <!-- 主目录结构（仿 vatSys）：Plugins\、wav\、Files\（配置包、导航数据、默认颜色等）放在 exe 旁边；单文件发布时不打进 exe -->
+  <ItemGroup>
+    <None Include="Plugins\**\*;wav\**\*;Files\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="CanPlugins\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../docs/CAN_PYTHON_UI_API.md" Link="CanPlugins/CAN_PYTHON_UI_API.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="PluginSdk\python\*.py;PluginExamples\python-sample\*.py;PluginExamples\python-sample\plugin.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <!--
+    自带的 CAN 插件（plugins/*）：引用本程序集，所以不能做项目引用；客户端编译完后再编译它们，
+    放到输出目录的 CanPlugins\<名称>\，发布时一起复制到发布目录。
+  -->
+  <ItemGroup>
+    <CanPluginProject Include="../../plugins/CANPlugin/CANPlugin.csproj" Name="CANPlugin" />
+  </ItemGroup>
+  <PropertyGroup>
+    <_CanPluginRemove>RuntimeIdentifier;SelfContained;PublishSingleFile;IncludeNativeLibrariesForSelfExtract;OutputPath;_CommandLineDefinedOutputPath;PublishDir;DebugType</_CanPluginRemove>
+  </PropertyGroup>
+  <Target Name="BuildCanPlugins" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <MSBuild Projects="@(CanPluginProject)" Targets="Restore" RemoveProperties="$(_CanPluginRemove)"
+             Properties="TargetFramework=$(TargetFramework);Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="@(CanPluginProject)" Targets="Build" RemoveProperties="$(_CanPluginRemove)"
+             Properties="TargetFramework=$(TargetFramework);Configuration=$(Configuration);CanClientDir=$([System.IO.Path]::GetFullPath('$(OutDir)'));OutDir=$([System.IO.Path]::GetFullPath('$(OutDir)'))CanPlugins/%(CanPluginProject.Name)/" />
+  </Target>
+  <Target Name="PublishCanPlugins" AfterTargets="Publish">
+    <ItemGroup>
+      <_CanPluginFiles Include="$(OutDir)CanPlugins/**/*" Exclude="$(OutDir)CanPlugins/**/*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_CanPluginFiles)" DestinationFiles="@(_CanPluginFiles->'$(PublishDir)CanPlugins/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+
+</Project>
