@@ -88,6 +88,7 @@
                 <MenuItem Header="请求" Tag="ATISWindow" Click="OnOpenWindow" />
               </MenuItem>
               <MenuItem Header="飞行计划" Tag="FlightPlanWindow" Click="OnOpenWindow" />
+              <MenuItem Header="放行" Tag="ClearanceWindow" Click="OnOpenWindow" />
               <MenuItem Name="StripWindowsMenu" Header="进程单" />
               <Separator />
               <!-- vatSys 里这些窗口由标牌右键菜单、按键或其他窗口打开，这里集中列出便于查看 -->
@@ -111,7 +112,7 @@
               <Separator />
             </MenuItem>
 
-            <MenuItem Name="ToolsMenu" Header="工具">
+            <MenuItem Name="ToolsMenu" Header="工具" SubmenuOpened="OnToolsOpened">
               <MenuItem Name="VectorMenu" Header="速度矢量" />
               <MenuItem Header="短期航路探测" />
               <MenuItem Name="HistoryMenu" Header="历史轨迹" />
@@ -120,9 +121,9 @@
               <MenuItem Name="ExtendedMenu" Header="扩展标牌" ToggleType="CheckBox" Click="OnLabelOption" />
               <MenuItem Name="SharedMenu" Header="共享标牌" ToggleType="CheckBox" Click="OnLabelOption" />
               <MenuItem Name="SsrMenu" Header="SSR 呼号" ToggleType="CheckBox" Click="OnLabelOption" />
-              <MenuItem Header="禁用过滤" ToggleType="CheckBox" />
+              <MenuItem Name="QuicklookAllMenu" Header="禁用过滤" ToggleType="CheckBox" Click="OnLabelOption" />
               <MenuItem Header="过滤…" />
-              <MenuItem Header="抑制列表" />
+              <MenuItem Name="InhibitedMenu" Header="抑制列表" IsEnabled="False" />
               <Separator />
               <MenuItem Header="快速标记" Tag="QuickTagWindow" Click="OnOpenWindow" />
               <MenuItem Header="方位距离" />
@@ -137,13 +138,15 @@
             </MenuItem>
 
             <MenuItem Name="MessagesMenu" Header="消息">
-              <MenuItem Header="系统" Tag="CurrentMessageWindow" Click="OnOpenWindow" />
-              <MenuItem Header="管制员" Tag="ChatWindow" Click="OnOpenWindow" />
+              <MenuItem Name="SystemMessagesMenu" Header="系统" Tag="ChatWindow/System" Click="OnChatMenu" />
+              <MenuItem Name="AtcMessagesMenu" Header="管制员" Tag="ChatWindow/ATC" Click="OnChatMenu" />
               <Separator />
               <MenuItem Header="广播…" Tag="BroadcastWindow" Click="OnOpenWindow" />
               <MenuItem Header="请求监督员…" Tag="RequestHelpWindow" Click="OnOpenWindow" />
-              <Separator />
-              <MenuItem Header="发送" Tag="MessageEditorWindow" Click="OnOpenWindow" />
+              <Separator Name="PrivateMessagesSeparator" />
+              <MenuItem Name="SendMenu" Header="发送">
+                <MenuItem Header="呼号…" Click="OnNewPrivateMessage" />
+              </MenuItem>
             </MenuItem>
 
             <MenuItem Name="InfoMenu" Header="信息">

@@ -7,15 +7,21 @@
 
 以下为本轮更新，后文的历史待办如有出入以此处为准。
 
+- **未实现功能以 `docs/TODO.md` 为准**（用户要求逐项实现，做完一项更新状态）。第 9 节是旧记录。
+- **仓库已从 SHA-256 转成 SHA-1**（2026-12-03，GitHub 仓库重建）。CI 改回 `actions/checkout`。本地编译若报 SourceLink 错误，加 `-p:EnableSourceLink=false`。
+- **标牌数据同步 FSD**（`src/vatSys/LabelSharing.cs`、`CanFsdLabels.cs`），照 vatSys Network：CFL → `$CQ…:TA`（高度块 = (下限<<32)+上限，等于 RFL 时 0）、操作信息 → SC、全局操作信息 → GD、应答机 → BC、起降跑道写在航路首尾后 `$AM` 发 SERVER；新计划发 WH，持有者用 `#PC…CCP:IH/SC/BC/TA/GD` 回答。`FDR.HavePermission` = 本席跟踪或无人跟踪（联机还须非观察员）；收到非跟踪者的修改忽略；联机修改经 ping 夹住等服务器确认，被拒绝恢复原值。PRL、绕飞、SAR、目视标志与 vatSys 一样只在本席。测试：`tools/FsdCheck`（`check-can-server.ps1` 要用 pwsh 运行）、`tools/TrafficCheck`。
+
+- **本轮追加（详见 `docs/TODO.md` 末尾“清单外”）**：放行页面（自写，不碰 VATPRCPlugin 的任何文件，指令为可编辑模板）；VSCS 可自定义频率；IH 设他席归属；移交只对在线席位（列表也只列在线的）；`ModifyRoute` / `TryCreateFDR` 走 FSD。子窗口用代码建（无 NameScope）时 `OpenWindow` 不能用 `FindControl`，已改为 `NameScope.GetNameScope(window)?.Find`。
+
 - **数据全部在程序目录，不读 vatSys 的目录**（用户要求）：`Files\Profiles`、`Files\NavData`、`Files\Default*.xml`（原 ProgramData\Sawbe.com\vatSys）、`Plugins\`（原 vatSys bin\Plugins，不再查注册表）、`wav\`。从已装 vatSys 复制一次：`tools/import-vatsys-files.ps1 -Target <程序目录>`。`CAN_VATSYS_FILES` 仍可指到别处（测试用）。第 3 节的 vatSys 数据目录现在只作参考来源。
 - **默认没有模拟航班**：`Traffic.SimulationEnabled`，环境变量 `CAN_SIMULATED_TRAFFIC=1` 打开；TrafficCheck 自己打开。
 - **标牌 / 进程单的点击照 vatSys**（`Views/TagMenus.cs`，旧的 TrackMenu 已删）：呼号 → AircraftContextMenu（飞行计划、CPDLC、SELCAL、移交、接受）；移交 → `HandoffWindow`（扇区按钮、无、其他、分页）；CFL → CFLMenu 列表（VISUAL、BLK、快速高度）；PRL → LevelMenu（同 vatSys，只对未关联航迹的计划）；绕飞 → DiversionMenu；SAR → TimeMenu；跑道 → 跑道菜单；操作信息 → 就地输入框。小键盘 + 打开移交窗口，回车 = MMI.AcceptJurisdiction（接管 / 接受 / 撤回）。状态转换仍走 Traffic（EuroScope 阶段）；vatSys 菜单里没有“拒绝”，标牌上不再提供。单个 CFL 存在 `CFLUpper`（同 vatSys）。航路 / 直飞 / 改航 / 激活 / 起飞 / 结束 这些 vatSys 菜单项依赖未移植的 FDP2，暂未放入。
 - **顶部席位 / 频率照 vatSys**：席位显示永远是席位名，连线时反色（`Vm.Online`）；频率列出全部发射频率，未开频为 199.998。**上线不自动开收发**（用户要求）：`Network.FindStation` 把台站频率放进 VSCS 但不点发射，登录频率也是 199.998。
 - 第二 ASD / 地面窗口有自己的席位、地图菜单（`Views/Windows/RadarWindowMenus.cs`，同 vatSys ASDWindow / ASMGCSWindow，标题 “ASD: / Ground: 名称”）。
-- **按键**：`src/RadarClient/KeyCommands.cs`，名称和默认值同 vatSys Properties.Keys / InputMaps，用户修改存 `keys.json`；AsdView 按它分派。键盘设置窗口：左键点按钮后按键录入（可带修饰键，单独 Shift / Ctrl 松开时录入），中键清除，冲突报错，恢复默认要确认（GenericConfirmationWindow 已实现）。PTT 等语音键只保存，语音未接。
-- 已接功能的小窗口：FlightPlanWindow（呼号回车载入、STS、接受 / 移交；修改 / 新建等需 FSD $AM 发送，未做）、ProfileSelectWindow、GenericConfirmationWindow、KeyboardSettingsWindow。其余仍只有界面（`grep -l 只有界面 Views/Windows/*.cs`）。
+- **按键**：`src/RadarClient/KeyCommands.cs`，名称和默认值同 vatSys Properties.Keys / InputMaps，用户修改存 `keys.json`；AsdView 按它分派。主窗口 / 第二 ASD / 地面窗口用 `AsdView.AttachWindowKeys` 把窗口里没人处理的按键交给雷达（焦点在输入框、菜单时除外），不必先点雷达；雷达和键盘设置窗口关闭输入法，中文输入法下的 ImeProcessed 用 `KeyBinding.EffectiveKey` 按物理键位还原。键盘设置窗口：左键点按钮后按键录入（可带修饰键，单独 Shift / Ctrl 松开时录入），中键清除，冲突报错，恢复默认要确认（GenericConfirmationWindow 已实现）。PTT 等语音键只保存，语音未接。
+- 已接功能的小窗口：FlightPlanWindow（呼号回车载入，本地没有时 `$CQ…:SERVER:FP` 查询；STS、接受 / 移交；修改 / 新建以完整 `$AM` 发服务器，确认后才改本地，`FDP2.SubmitFlightPlanAsync`；系统键改 SSR / 操作信息 / PRL / CFL / 跑道；激活、起飞、关联、取消未做）、ProfileSelectWindow、GenericConfirmationWindow、KeyboardSettingsWindow。其余仍只有界面（`grep -l 只有界面 Views/Windows/*.cs`）。
 - **不用 VATPRCPlugin**（用户要求；其许可禁止反编译和衍生作品，不要反编译或照抄它）。公制高度层由自写的 CAN 插件提供：`plugins/CANPlugin`（ICanPlugin，只适配 CAN 客户端，不兼容原版 vatSys；界面用客户端样式）。它通过 `vatsys.Plugin.Plugins.RegisterHost` 提供 `LABEL_ITEM_CFL/RFL/MCL/GS_METRIC`，标牌 / 进程单公制 CFL 左键打开 S / FT 双制式菜单（位置取 `Views/LabelClick`）。客户端编译后由 `RadarClient.csproj` 的 `BuildCanPlugins` 编译并放到输出 / 发布目录的 `CanPlugins/CANPlugin`。用户要求只做基础功能。
-- **CI / 发布**：`.github/workflows/build.yml`。main 推送或 PR：Windows 编译 + win-x64 单文件发布、Linux 编译检查；main 推送通过后自动发布预发布 `v<VersionPrefix>-beta.<运行编号>`（`Directory.Build.props` 的 VersionPrefix，目前 0.1.0）；推 `v*` 标签发布正式版。`publish/`、`out/`、`dist/` 不进 git。仓库 github.com/JianyueLab-Org/can-controller-client（私有）。
+- **CI / 发布**：`.github/workflows/build.yml`。main 推送或 PR：Windows 编译 + win-x64 单文件发布、Linux 编译检查；main 推送通过后自动发布预发布 `v<VersionPrefix>-beta.<运行编号>`（`Directory.Build.props` 的 VersionPrefix，目前 0.1.0）；推 `v*` 标签发布正式版。压缩包顶层文件夹为 `can-radar`，内含空的 `Files/Profiles`、`Files/NavData`（用户放配置包和导航数据；用 ZipFile 打包，Compress-Archive 会丢空文件夹）。`publish/`、`out/`、`dist/` 不进 git。仓库 github.com/JianyueLab-Org/can-controller-client（私有）。
 - 连接窗口服务器只显示名称（CAN、CAN备用、Sweatbox 208.68.182.70）。子窗口标题栏整条可拖动。程序与窗口图标是 ceruleanavi.net 标志（`Assets/logo.png`、`logo.ico`）。
 - 插件兼容新增：SharpDX.Direct2D1（VATPRC、RDF 构造时引用）、System.Speech（ATISPlugin）、`Profile.shortName` 私有字段（CPDLCPlugin 反射读）、`Network.Me` 未连线时非空（ATOP、PACOTS）、`MET.Instance` / `RestrictedAreas.Instance` 有实例（ATISPlugin）、允许 BinaryFormatter 读插件自带资源（OzStrips 窗口）。13 个配置包逐个加载核对过：插件全部能构造；剩下的是用 Harmony 补丁 vatSys 内部类型（ASDControlDX 等，VATPRC / RDF / LiveArea）的功能，属结构性限制。
 

@@ -38,16 +38,6 @@ public static partial class FDP2
         public Airspace2.SystemRunway DepartureRunway { get; set; }
     }
     public static void LabelDataChanged(FDR fdr) { Notify(fdr); Traffic.NotifyChanged(); }
-    public static void SetArrivalRunway(FDR fdr, Airspace2.SystemRunway runway)
-    {
-        fdr.ArrivalRunway = runway;
-        LabelDataChanged(fdr);
-    }
-    public static void SetDepartureRunway(FDR fdr, Airspace2.SystemRunway runway)
-    {
-        fdr.DepartureRunway = runway;
-        LabelDataChanged(fdr);
-    }
 }
 
 public static partial class Airspace2

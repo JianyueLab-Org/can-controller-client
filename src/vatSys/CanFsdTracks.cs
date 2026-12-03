@@ -41,10 +41,10 @@ public static partial class CanFsd
         private static readonly HttpClient FeedClient = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             { Timeout = TimeSpan.FromSeconds(6), MaxResponseContentBufferSize = 16 * 1024 * 1024 };
 
-        private sealed class PendingTrack(CanTrackChange change)
+        private sealed class PendingTrack(Action success)
         {
             public readonly string Tag = Guid.NewGuid().ToString("N");
-            public readonly CanTrackChange Change = change;
+            public readonly Action Success = success;
             public readonly TaskCompletionSource Done = new(TaskCreationOptions.RunContinuationsAsynchronously);
             public bool Started;
             public string Error;
@@ -81,16 +81,23 @@ public static partial class CanFsd
             catch (TimeoutException ex) { throw new InvalidOperationException("服务器未确认航迹操作。", ex); }
         }
 
-        private async Task TrackStepAsync(string packet, CanTrackChange change)
+        private Task TrackStepAsync(string packet, CanTrackChange change) =>
+            ConfirmedStepAsync(packet, 1, () => NotifyTrack(change));
+
+        /// <summary>
+        /// 发送一条或多条报文并等服务器确认：前后各一个 SERVER ping，中间出现发给本席的 $ER 即为拒绝。
+        /// can-fsd 拒绝时不转发，所以只有成功的修改会被其他席位看到。
+        /// </summary>
+        private async Task ConfirmedStepAsync(string packet, int packetCount, Action success)
         {
-            var request = new PendingTrack(change);
+            var request = new PendingTrack(success);
             lock (trackLock) pendingTrack = request;
             try
             {
                 // can-fsd 串行处理同一连接的报文，成功只转发给其他管制席。两次 SERVER ping
                 // 将这个操作的拒绝和其他异步查询错误区分开；三条一起写，避免其他写入穿插。
                 string ping = $"$PI{Login.Callsign}:SERVER:{request.Tag}";
-                await SendAsync(ping + "b\r\n" + packet + "\r\n" + ping + "e", End.Token, packetCount: 3).ConfigureAwait(false);
+                await SendAsync(ping + "b\r\n" + packet + "\r\n" + ping + "e", End.Token, packetCount: packetCount + 2).ConfigureAwait(false);
                 await request.Done.Task.WaitAsync(TimeSpan.FromSeconds(8), End.Token).ConfigureAwait(false);
             }
             finally { lock (trackLock) pendingTrack = null; }
@@ -118,12 +125,13 @@ public static partial class CanFsd
                     else if (Stopping || End.IsCancellationRequested) request.Done.TrySetCanceled();
                     else
                     {
-                        NotifyTrack(request.Change);
+                        request.Success?.Invoke();
                         request.Done.TrySetResult();
                     }
                     return true;
                 }
             }
+            if (HandleLabelPacket(line)) return true;
             if (!(line.StartsWith("$HO", StringComparison.Ordinal) || line.StartsWith("$HA", StringComparison.Ordinal) ||
                 line.StartsWith("$CQ", StringComparison.Ordinal) || line.StartsWith("#PC", StringComparison.Ordinal))) return false;
             var f = line[3..].Split(':');

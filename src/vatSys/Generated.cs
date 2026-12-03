@@ -23,22 +23,8 @@ namespace vatsys
     }
     public static partial class Airspace2
     {
-        public static global::vatsys.Airspace2.SystemRunway GetRunway(string p0, string p1) => default;
-        public static global::System.Collections.Generic.List<global::vatsys.Airspace2.SystemRunway> GetRunways(string p0) => default;
         public partial class Approach
         {
-        }
-        public partial class SIDSTAR
-        {
-            public SIDSTAR() { }
-            public global::vatsys.Airspace2.Airport Airport;
-            public string Name = "";
-            public global::System.Collections.Generic.List<global::vatsys.Airspace2.Intersection> Route = new();
-            public global::System.Collections.Generic.Dictionary<string, global::System.Collections.Generic.List<global::vatsys.Airspace2.Intersection>> RunwaySpecificRoute = new();
-            public global::System.Collections.Generic.List<global::vatsys.Airspace2.Airport.Runway> Runways = new();
-            public global::System.Collections.Generic.Dictionary<string, global::System.Collections.Generic.List<global::vatsys.Airspace2.Intersection>> Transitions = new();
-            public global::vatsys.Airspace2.SIDSTAR.Types Type;
-            public enum Types { Fix, Navaid, Airport, Unknown }
         }
         public partial class SystemRunway
         {
@@ -109,34 +95,19 @@ namespace vatsys
         public static void EstFDR(global::vatsys.FDP2.FDR p0, global::vatsys.FDP2.FDR.ExtractedRoute.Segment p1, global::System.DateTime p2, bool p3) { }
         public static int GetFDRIndex(string p0) => default;
         public static global::System.DateTime GetSystemEstimateAtPosition(global::vatsys.FDP2.FDR p0, global::vatsys.Coordinate p1, global::vatsys.FDP2.FDR.ExtractedRoute.Segment p2) => default;
-        public static void ModifyFDR(global::vatsys.FDP2.FDR p0, string p1, string p2, string p3, string p4, string p5, string p6, string p7, string p8, string p9, string p10, string p11, string p12, string p13, string p14, string p15, string p16, string p17) { }
-        public static void ModifyRoute(global::vatsys.FDP2.FDR p0, string p1) { }
         public static int NearestPredictedPositionIndex(global::System.Collections.Generic.List<global::vatsys.FDP2.FDR.PositionPrediction> p0, global::vatsys.Coordinate p1, global::vatsys.FDP2.FDR.ExtractedRoute.Segment p2) => default;
         public static void Process(global::vatsys.FDP2.FDR p0, bool p1) { }
         public static void Process(global::vatsys.FDP2.FDR p0) { }
         public static int RVSM_BAND_LOWER;
         public static int RVSM_BAND_UPPER;
-        public static void SetASSR(global::vatsys.FDP2.FDR p0, int p1) { }
-        public static void SetCFL(global::vatsys.FDP2.FDR p0, string p1, bool p2) { }
-        public static void SetGlobalOps(global::vatsys.FDP2.FDR p0, string p1) { }
-        public static void SetLabelData(global::vatsys.FDP2.FDR p0, string p1) { }
-        public static void SetSID(global::vatsys.FDP2.FDR p0, global::vatsys.Airspace2.SIDSTAR p1) { }
-        public static global::vatsys.FDRParseException[] TryCreateFDR(string p0, string p1, string p2, string p3, string p4, string p5, string p6, string p7, string p8, string p9, string p10, string p11, string p12, string p13, string p14, string p15, string p16) => default;
         public partial class FDR
         {
             public global::vatsys.Coordinate GetLocation() => default;
             public bool ADSB { get; set; }
-            public global::System.DateTime ATD { get; set; }
-            public int AircraftCount { get; set; }
-            public string AircraftEquip { get; set; } = "";
-            public string AircraftSurvEquip { get; set; } = "";
             public global::vatsys.Performance.AircraftTypeAndWake AircraftTypeAndWake { get; set; }
             public global::System.DateTime CancellationTime { get; set; }
             public bool ESTed { get; set; }
-            public string GlobalOpData { get; set; } = "";
             public global::vatsys.NetworkATC HandoffController { get; set; }
-            public bool IsICAOFormat { get; set; }
-            public string LocalOpData { get; set; } = "";
             public char PBNCapability { get; set; }
             public bool PDCAcknowledged { get; set; }
             public bool PDCSent { get; set; }
@@ -146,10 +117,6 @@ namespace vatsys
             public bool RVSM { get; set; }
             public bool ReceiveOnly { get; set; }
             public string RouteNoParse { get; set; } = "";
-            public string RunwayString { get; set; } = "";
-            public global::vatsys.Airspace2.SIDSTAR SID { get; set; }
-            public string SIDSTARString { get; set; } = "";
-            public global::vatsys.Airspace2.SIDSTAR STAR { get; set; }
             public bool TextOnly { get; set; }
             public partial class ExtractedRoute
             {
@@ -276,7 +243,6 @@ namespace vatsys
         public static void EstFDR(global::vatsys.FDP2.FDR p0) { }
         public static global::System.DateTime GetSectorEntryTime(global::vatsys.FDP2.FDR p0) => default;
         public static void HideGraphicRoute(global::vatsys.Track p0) { }
-        public static void Inhibit(global::vatsys.FDP2.FDR p0) { }
         public static bool IsMySectorConcerned(global::vatsys.FDP2.FDR p0) => default;
         public static void OpenATISWindow(string p0) { }
         public static void OpenAircraftMenu(global::vatsys.Track p0, global::System.Drawing.Point p1, bool p2) { }
@@ -288,7 +254,6 @@ namespace vatsys
         public static void OpenCPDLCWindow(global::vatsys.FDP2.FDR p0, global::vatsys.RadioMessage p1, global::vatsys.CPDLC.MessageCategory p2) { }
         public static void OpenContactMeMenu(global::vatsys.Track p0) { }
         public static void OpenFPWindow(global::vatsys.FDP2.FDR p0) { }
-        public static void OpenPMWindow(string p0) { }
         public static void OpenRWYMenu(global::vatsys.FDP2.FDR p0, global::System.Drawing.Point p1) { }
         public static void OpenSIDSTARMenu(global::vatsys.FDP2.FDR p0, global::System.Drawing.Point p1) { }
         public static void SetGlobalShortRouteProbe(global::vatsys.MMI.SRPTypes p0, int p1, bool p2) { }
@@ -336,9 +301,7 @@ namespace vatsys
         public static string OurIP { get; set; } = "";
         public static string RealName { get; set; } = "";
         public static int[] TransmittingFrequencies { get; set; } = global::System.Array.Empty<int>();
-        public static event global::System.EventHandler<global::vatsys.Network.GenericMessageEventArgs> ATCMessagesChanged;
         public static event global::System.EventHandler<global::vatsys.Network.PilotUpdateEventArgs> OnlinePilotsChanged;
-        public static event global::System.EventHandler<global::vatsys.Network.GenericMessageEventArgs> SystemMessagesChanged;
         public partial class PilotUpdateEventArgs
         {
             public bool Removed;
@@ -445,12 +408,6 @@ namespace vatsys
         public SSRCodeFilter(string p0, string p1) { }
         public int EndCode { get; set; }
         public int StartCode { get; set; }
-    }
-    public static partial class SquawkAssignment
-    {
-        public static int AssignCode(global::vatsys.FDP2.FDR p0) => default;
-        public static bool IsCodeAvailable(int p0) => default;
-        public static bool IsCodeDiscrete(int p0) => default;
     }
     public partial class StripItem
     {

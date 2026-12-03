@@ -28,7 +28,7 @@ public partial class StripWindow : Window
     {
         Caption.Title = Title = StripBoard.Windows().FirstOrDefault(w => w.Key == _key).Title ?? "进程单";
         var next = new List<(string Group, Track? Track)>();
-        var flights = Traffic.Tracks.Where(t => !StripBoard.IsHidden(t) && t.GetFDR() != null).ToList();
+        var flights = Traffic.Tracks.Where(t => !StripBoard.IsHidden(t) && t.GetFDR() is { Inhibited: false }).ToList();
         void AddGroup(string title, IEnumerable<Track> group)
         {
             next.Add((title, null));

@@ -8,5 +8,6 @@
     <Compile Include="../../src/vatSys/CanFsd.cs" Link="CanFsd.cs" />
     <Compile Include="../../src/vatSys/CanFsdPackets.cs" Link="CanFsdPackets.cs" />
     <Compile Include="../../src/vatSys/CanFsdTracks.cs" Link="CanFsdTracks.cs" />
+    <Compile Include="../../src/vatSys/CanFsdLabels.cs" Link="CanFsdLabels.cs" />
   </ItemGroup>
 </Project>

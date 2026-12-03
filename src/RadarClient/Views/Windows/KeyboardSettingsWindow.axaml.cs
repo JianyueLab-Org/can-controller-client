@@ -9,7 +9,7 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 仿 vatSys KeyboardSettingsWindow：每个命令一个按钮，显示当前按键。
 /// 左键点按钮进入录入（按下状态），再按一个键（可带 Shift / Ctrl / Alt）即保存；单独按左 / 右 Shift、Ctrl 也可作为按键。
-/// 中键点按钮清除该命令的按键；焦点离开取消录入。已被其他命令占用时不改并报错（同 vatSys）。
+/// 中键点按钮清除该命令的按键；再点一次或窗口失去激活取消录入。已被其他命令占用时不改并报错（同 vatSys）。
 /// “恢复默认”确认后恢复 vatSys 的默认按键。设置保存在 keys.json，立即生效。
 /// </summary>
 public partial class KeyboardSettingsWindow : Window
@@ -39,7 +39,8 @@ public partial class KeyboardSettingsWindow : Window
         foreach (var (button, _) in _buttons)
         {
             button.IsCheckedChanged += (_, _) => OnCheckedChanged(button);
-            button.LostFocus += (_, _) => button.IsChecked = false;
+            // 关掉输入法，字母键才能按原键名到达（否则中文输入法下都是 ImeProcessed）
+            InputMethod.SetIsInputMethodEnabled(button, false);
             button.AddHandler(PointerReleasedEvent, (_, e) =>
             {
                 if (e.InitialPressMouseButton != MouseButton.Middle) return;
@@ -47,6 +48,9 @@ public partial class KeyboardSettingsWindow : Window
                 Assign(button, KeyBinding.None);
             }, RoutingStrategies.Tunnel, handledEventsToo: true);
         }
+        InputMethod.SetIsInputMethodEnabled(this, false);
+        // 录入状态不随焦点取消（点按钮时窗口激活会把焦点还给别的控件，录入就被立刻取消了），只在窗口失去激活时取消
+        Deactivated += (_, _) => { if (_recording is { } b) b.IsChecked = false; };
         AddHandler(KeyDownEvent, OnRecordKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnRecordKeyUp, RoutingStrategies.Tunnel);
         defaultButton.Click += async (_, _) =>
@@ -79,7 +83,9 @@ public partial class KeyboardSettingsWindow : Window
     {
         if (_recording is not { } button) return;
         e.Handled = true; // 录入时任何键（含回车、空格、Tab）都不触发按钮或切换焦点
-        switch (e.Key)
+        var pressed = KeyBinding.EffectiveKey(e);
+        if (pressed is Key.None or Key.ImeProcessed) return;
+        switch (pressed)
         {
             case Key.LWin or Key.RWin or Key.LeftAlt or Key.RightAlt:
                 Errors.Add(new Exception("不能用 " + e.Key + " 作为命令按键。"), "键盘设置");
@@ -89,7 +95,7 @@ public partial class KeyboardSettingsWindow : Window
                 return;
         }
         _pendingModifier = Key.None;
-        Assign(button, new KeyBinding(e.Key, KeyBinding.Normalize(e.Key, e.KeyModifiers)));
+        Assign(button, new KeyBinding(pressed, KeyBinding.Normalize(pressed, e.KeyModifiers)));
     }
 
     private void OnRecordKeyUp(object? sender, KeyEventArgs e)

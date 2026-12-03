@@ -9,7 +9,17 @@ public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers)
 {
     public static readonly KeyBinding None = new(Key.None, KeyModifiers.None);
 
-    public bool Matches(KeyEventArgs e) => Key != Key.None && e.Key == Key && Normalize(e.Key, e.KeyModifiers) == Modifiers;
+    public bool Matches(KeyEventArgs e)
+    {
+        var key = EffectiveKey(e);
+        return Key != Key.None && key == Key && Normalize(key, e.KeyModifiers) == Modifiers;
+    }
+
+    /// <summary>
+    /// 中文输入法打开时字母、数字等键到达时是 ImeProcessed，按物理键位换回原来的键。
+    /// </summary>
+    public static Key EffectiveKey(KeyEventArgs e) =>
+        e.Key == Key.ImeProcessed && e.PhysicalKey != PhysicalKey.None ? e.PhysicalKey.ToQwertyKey() : e.Key;
 
     /// <summary>只保留 Shift / Ctrl / Alt；修饰键本身作为命令（如左 Shift）时去掉它自己的标志。</summary>
     public static KeyModifiers Normalize(Key key, KeyModifiers modifiers) => key switch

@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AsdView.AttachWindowKeys(this, Asd);
         NiriFloating.Apply(this);
 
         Asd.RangeChanged += (_, _) => Vm.RangeText = Asd.Range.ToString();
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
         MMI.HostInvoke = action => Dispatcher.UIThread.Post(action);
         MMI.HostRedrawRequested += (_, _) => Dispatcher.UIThread.Post(RedrawAsd);
         Network.InitializeFsd();
+        InitializeMessages();
         CanFsd.StateChanged += OnConnectionChanged;
         _trafficTimer.Tick += (_, _) => UpdateTraffic();
         Windows.StripBoard.SettingsChanged += BuildStripMenu;
@@ -221,7 +223,29 @@ public partial class MainWindow : Window
         if (sender == ExtendedMenu) ExtendedMenu.IsChecked = MMI.ExtendedLabels = !MMI.ExtendedLabels;
         if (sender == SharedMenu) SharedMenu.IsChecked = MMI.SharedLabels = !MMI.SharedLabels;
         if (sender == SsrMenu) SsrMenu.IsChecked = MMI.SSRAll = !MMI.SSRAll;
+        if (sender == QuicklookAllMenu) QuicklookAllMenu.IsChecked = MMI.QuicklookAll = !MMI.QuicklookAll;
         RedrawAsd();
+    }
+
+    /// <summary>工具菜单打开时同步按键改过的开关（快速查看 → 禁用过滤）和抑制列表。</summary>
+    private void OnToolsOpened(object? sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, ToolsMenu)) return;
+        QuicklookAllMenu.IsChecked = MMI.QuicklookAll;
+        FillInhibitedMenu();
+    }
+
+    /// <summary>vatSys UpdateInhibitList：列出被抑制的航班，点击解除抑制。</summary>
+    private void FillInhibitedMenu()
+    {
+        InhibitedMenu.Items.Clear();
+        foreach (var fdr in MMI.InhibitedFlights)
+        {
+            var item = new MenuItem { Header = MenuText(fdr.Callsign) };
+            item.Click += (_, _) => { MMI.UnInhibit(fdr); RedrawAsd(); };
+            InhibitedMenu.Items.Add(item);
+        }
+        InhibitedMenu.IsEnabled = InhibitedMenu.Items.Count > 0;
     }
 
     private void AddTrackOptions(MenuItem menu, int max, int current, string unit, Action<int> select)
@@ -345,6 +369,13 @@ public partial class MainWindow : Window
         if (_openWindows.TryGetValue("FlightPlanWindow", out var w) && w is Windows.FlightPlanWindow fp) fp.LoadFDR(fdr);
     }
 
+    /// <summary>打开放行窗口并选中该航班。</summary>
+    public void OpenClearance(FDP2.FDR fdr)
+    {
+        OpenWindow("ClearanceWindow");
+        if (_openWindows.TryGetValue("ClearanceWindow", out var w) && w is Windows.ClearanceWindow c) c.Select(fdr);
+    }
+
     private void OpenWindow(string name)
     {
         if (_openWindows.TryGetValue(name, out var existing))
@@ -353,15 +384,18 @@ public partial class MainWindow : Window
             return;
         }
         var type = typeof(MainWindow).Assembly.GetType("RadarClient.Views.Windows." +
-            (name.StartsWith("StripWindow/", StringComparison.Ordinal) ? "StripWindow" : name));
+            (name.StartsWith("StripWindow/", StringComparison.Ordinal) ? "StripWindow"
+                : name.StartsWith("ChatWindow/", StringComparison.Ordinal) ? "ChatWindow" : name));
         if (type is null || Activator.CreateInstance(type) is not Window window) return;
         if (window is Windows.StripWindow strips) strips.Configure(name);
+        if (window is Windows.ChatWindow chat) { chat.Configure(name); ClearUnread(name); }
         // 第二 ASD（空中）/ 地面窗口：用当前配置包显示真实地图，窗口自己的席位 / 地图菜单（vatSys ASDWindow / ASMGCSWindow）
-        if (window.FindControl<AsdView>("Asd") is { } asd && vatsys.Profile.Loaded)
+        if (NameScope.GetNameScope(window)?.Find<AsdView>("Asd") is { } asd && vatsys.Profile.Loaded)
         {
             var ground = name == "ASMGCSWindow";
             asd.IsGround = ground;
             asd.OnProfileLoaded();
+            AsdView.AttachWindowKeys(window, asd);
             Windows.RadarWindowMenus.Build(window, asd, ground, ground ? null : Asd.DisplayPosition);
         }
 #if WINDOWS

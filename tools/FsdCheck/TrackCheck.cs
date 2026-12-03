@@ -13,6 +13,8 @@ internal static class TrackCheck
         var token = timeout.Token;
         var events = Channel.CreateUnbounded<CanTrackChange>();
         CanFsd.TrackChanged += change => events.Writer.TryWrite(change);
+        var labels = Channel.CreateUnbounded<CanLabelUpdate>();
+        CanFsd.LabelReceived += u => labels.Writer.TryWrite(u);
         var login = new CanFsdLogin("127.0.0.1", "TEST_TWR", "Test Controller", "1001", 5, 4, 50,
             31.1967, 121.335, 128.55m, "");
         await CanFsd.ConnectAsync(login, "secret", port).WaitAsync(token);
@@ -25,6 +27,10 @@ internal static class TrackCheck
         try
         {
             await CanFsd.SendTrackAsync(CanTrackAction.Assume, "CCA101").WaitAsync(token);
+            // 标牌共享经真实服务器转发给附近席位，并收到对方的修改
+            await CanFsd.SendLabelAsync("CCA101", new[] { ("TA", "35000"), ("SC", "H270") }).WaitAsync(token);
+            var label = await labels.Reader.ReadAsync(token);
+            Assert(label == new CanLabelUpdate("OTHER_TWR", "CCA101", "SC", "ABC"), "收到其他席位的 SC");
             await CanFsd.SendTrackAsync(CanTrackAction.Offer, "CCA101", "OTHER_TWR").WaitAsync(token);
             await Receive(CanTrackAction.Accept, "OTHER_TWR");
             await ExpectFailure(CanFsd.SendTrackAsync(CanTrackAction.Release, "CCA101").WaitAsync(token));
@@ -80,6 +86,18 @@ internal static class TrackCheck
                 if (refuse) await tx.WriteLineAsync("$ERserver:TEST_TWR:14::You are not tracking CCA101");
                 await tx.WriteLineAsync("$POSERVER:TEST_TWR:" + ping + "e");
             }
+            async Task ConfirmMany(string[] expected, bool refuse = false)
+            {
+                string begin = (await rx.ReadLineAsync(token))!;
+                Assert(begin.StartsWith("$PITEST_TWR:SERVER:") && begin.EndsWith('b'), "开始确认序列");
+                foreach (var line in expected) Assert(await rx.ReadLineAsync(token) == line, "标牌报文 " + line);
+                string end = (await rx.ReadLineAsync(token))!;
+                Assert(end == begin[..^1] + "e", "结束确认序列");
+                string ping = begin.Split(':')[2][..^1];
+                await tx.WriteLineAsync("$POSERVER:TEST_TWR:" + ping + "b");
+                if (refuse) await tx.WriteLineAsync("$ERserver:TEST_TWR:14::Active controller required");
+                await tx.WriteLineAsync("$POSERVER:TEST_TWR:" + ping + "e");
+            }
             var assume = CanFsd.SendTrackAsync(CanTrackAction.Assume, plane);
             await Confirm("$CQTEST_TWR:@94835:IT:CCA101");
             await assume.WaitAsync(token); await Change(CanTrackAction.Assume, mine, "");
@@ -111,6 +129,7 @@ internal static class TrackCheck
             await Confirm("$CQTEST_TWR:@94835:DR:CCA101"); await release; await Change(CanTrackAction.Release, mine, "");
             await tx.WriteLineAsync("$CQOTHER_TWR:@94835:IT:CCA101"); await Change(CanTrackAction.Assume, other, "");
             await tx.WriteLineAsync("$CQOTHER_TWR:@94835:DR:CCA101"); await Change(CanTrackAction.Release, other, "");
+            await LabelChecks(rx, tx, ConfirmMany, token);
             CanFsd.UpdateFrequencies(new[] { 118.125m, 125.55m });
             Assert((await rx.ReadLineAsync(token))!.StartsWith("%TEST_TWR:18125&25550:"), "多发射频率");
 
@@ -125,6 +144,88 @@ internal static class TrackCheck
             await CanFsd.DisconnectAsync();
             CanFsd.TrackChanged -= Receive; CanFsd.TracksSnapshot -= Snapshot;
         }
+    }
+
+    /// <summary>标牌共享，照 vatSys Network：TA / SC / GD / BC、#PC CCP 共享状态、WhoHas / IH、$AM 改航路。</summary>
+    private static async Task LabelChecks(StreamReader rx, StreamWriter tx, Func<string[], bool, Task> confirm, CancellationToken token)
+    {
+        const string plane = "CCA101";
+        var labels = Channel.CreateUnbounded<CanLabelUpdate>();
+        var whoHas = Channel.CreateUnbounded<(string, string)>();
+        var plan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Label(CanLabelUpdate u) => labels.Writer.TryWrite(u);
+        void WhoHas(string from, string aircraft) => whoHas.Writer.TryWrite((from, aircraft));
+        var iHave = Channel.CreateUnbounded<(string, string)>();
+        void IHave(string from, string aircraft) => iHave.Writer.TryWrite((from, aircraft));
+        CanFsd.IHaveReceived += IHave;
+        CanFsdPlan received = null;
+        void Plan(CanFsdPlan p) { if (p.Callsign == plane) { received = p; plan.TrySetResult(); } }
+        CanFsd.LabelReceived += Label; CanFsd.WhoHasReceived += WhoHas; CanFsd.FlightPlanReceived += Plan;
+        try
+        {
+            string block = ((29000L << 32) + 31000).ToString();
+            var send = CanFsd.SendLabelAsync(plane, new[] { ("TA", block), ("SC", "H270") });
+            await confirm(new[] { $"$CQTEST_TWR:@94835:TA:{plane}:{block}", $"$CQTEST_TWR:@94835:SC:{plane}:H270" }, false);
+            await send.WaitAsync(token);
+
+            var refused = CanFsd.SendLabelAsync(plane, new[] { ("GD", "X") });
+            await confirm(new[] { $"$CQTEST_TWR:@94835:GD:{plane}:X" }, true);
+            await ExpectFailure(refused);
+
+            await tx.WriteLineAsync($"$CQOTHER_TWR:@94835:TA:{plane}:35000");
+            Assert(await labels.Reader.ReadAsync(token) == new CanLabelUpdate("OTHER_TWR", plane, "TA", "35000"), "收到 $CQ TA");
+            await tx.WriteLineAsync($"#PCOTHER_TWR:TEST_TWR:CCP:IH:{plane}");
+            await tx.WriteLineAsync($"#PCOTHER_TWR:TEST_TWR:CCP:SC:{plane}:A:B");
+            Assert(await labels.Reader.ReadAsync(token) == new CanLabelUpdate("OTHER_TWR", plane, "SC", "A:B"), "收到 #PC SC，IH 不产生标牌事件");
+            Assert(await iHave.Reader.ReadAsync(token) == ("OTHER_TWR", plane), "收到 IH 归属声明");
+            await tx.WriteLineAsync($"#PCOTHER_TWR:THIRD_TWR:CCP:SC:{plane}:NOTME");
+            await tx.WriteLineAsync($"$CQOTHER_TWR:@94835:WH:{plane}");
+            Assert(await whoHas.Reader.ReadAsync(token) == ("OTHER_TWR", plane), "收到 WhoHas");
+            Assert(!labels.Reader.TryPeek(out _), "发给其他席位的 #PC 不处理");
+
+            await CanFsd.ReplyWhoHasAsync("OTHER_TWR", plane, true, new[] { ("SC", "X"), ("BC", "4321") });
+            Assert(await rx.ReadLineAsync(token) == $"#PCTEST_TWR:OTHER_TWR:CCP:IH:{plane}", "回答 IH");
+            Assert(await rx.ReadLineAsync(token) == $"#PCTEST_TWR:OTHER_TWR:CCP:SC:{plane}:X", "回答 SC");
+            Assert(await rx.ReadLineAsync(token) == $"#PCTEST_TWR:OTHER_TWR:CCP:BC:{plane}:4321", "回答 BC");
+            await CanFsd.SendWhoHasAsync(plane);
+            Assert(await rx.ReadLineAsync(token) == $"$CQTEST_TWR:@94835:WH:{plane}", "发出 WhoHas");
+
+            var metar = new TaskCompletionSource<(string, string)>(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Metar(string icao, string report) => metar.TrySetResult((icao, report));
+            CanFsd.MetarReceived += Metar;
+            try
+            {
+                await CanFsd.RequestMetarAsync("zbaa");
+                Assert(await rx.ReadLineAsync(token) == "$AXTEST_TWR:SERVER:METAR:ZBAA", "请求 METAR");
+                await tx.WriteLineAsync("$ARserver:TEST_TWR:METAR:ZBAA 040300Z 01004MPS 9999 Q1014 NOSIG");
+                Assert(await metar.Task.WaitAsync(token) == ("ZBAA", "ZBAA 040300Z 01004MPS 9999 Q1014 NOSIG"), "收到 METAR");
+            }
+            finally { CanFsd.MetarReceived -= Metar; }
+
+            await tx.WriteLineAsync($"$FP{plane}:*A:I:A320:460:ZBAA:1100:1105:30100:ZSSS:2:3:4:5:ZSPD:RMK:FIX1 FIX2");
+            await plan.Task.WaitAsync(token);
+            var amend = CanFsd.AmendRouteAsync(plane, "ZBAA/36L FIX1 FIX2 ZSSS/34L");
+            await confirm(new[] { $"$AMTEST_TWR:SERVER:{plane}:I:A320:460:ZBAA:1100:1105:30100:ZSSS:2:3:4:5:ZSPD:RMK:ZBAA/36L FIX1 FIX2 ZSSS/34L" }, false);
+            await amend.WaitAsync(token);
+            var refusedAmend = CanFsd.AmendRouteAsync(plane, "FIX1");
+            await confirm(new[] { $"$AMTEST_TWR:SERVER:{plane}:I:A320:460:ZBAA:1100:1105:30100:ZSSS:2:3:4:5:ZSPD:RMK:FIX1" }, true);
+            await ExpectFailure(refusedAmend);
+            var again = CanFsd.AmendRouteAsync(plane, "FIX2");
+            await confirm(new[] { $"$AMTEST_TWR:SERVER:{plane}:I:A320:460:ZBAA:1100:1105:30100:ZSSS:2:3:4:5:ZSPD:RMK:FIX2" }, false);
+            await again.WaitAsync(token);
+            Assert(received is { DepartureTime: "1100", ActualDepartureTime: "1105", EnrouteHours: "2", EnrouteMinutes: "3" }, "$FP 起飞时间与航程时间");
+
+            // vatSys SendFlightPlanChange：完整计划，油量（null）沿用服务器原值
+            var full = CanFsd.AmendPlanAsync(plane, new[] { "I", "B738/M-SDE3FGHIRWY/LB1", "450", "ZBAA", "1200", null, "33100", "ZSSS", "1", "45", null, null, "ZSPD", "NEW RMK", "FIX3" });
+            await confirm(new[] { $"$AMTEST_TWR:SERVER:{plane}:I:B738/M-SDE3FGHIRWY/LB1:450:ZBAA:1200:1105:33100:ZSSS:1:45:4:5:ZSPD:NEW RMK:FIX3" }, false);
+            await full.WaitAsync(token);
+            var refusedPlan = CanFsd.AmendPlanAsync(plane, new[] { "I", "A320", "450", "ZBAA", "", null, "33100", "ZSSS", "1", "0", null, null, "", "", "X" });
+            await confirm(new[] { $"$AMTEST_TWR:SERVER:{plane}:I:A320:450:ZBAA::1105:33100:ZSSS:1:0:4:5:::X" }, true);
+            await ExpectFailure(refusedPlan);
+            await CanFsd.RequestFlightPlanAsync("CES202");
+            Assert(await rx.ReadLineAsync(token) == "$CQTEST_TWR:SERVER:FP:CES202", "查询飞行计划");
+        }
+        finally { CanFsd.LabelReceived -= Label; CanFsd.WhoHasReceived -= WhoHas; CanFsd.FlightPlanReceived -= Plan; CanFsd.IHaveReceived -= IHave; }
     }
 
     private static async Task ExpectFailure(Task task)

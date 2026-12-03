@@ -7,7 +7,7 @@ using vatsys;
 namespace RadarClient.Views.Windows;
 
 /// <summary>
-/// 仿 vatSys HandoffWindow：列出可移交的扇区（在线的排前、未在线的灰字），点击即向该席位提出移交；
+/// 仿 vatSys HandoffWindow：只列出在线的可移交扇区（用户要求：只能移交给在线席位），点击即向该席位提出移交；
 /// “无”释放航班，“其他”切换到不在扇区列表里的在线管制员；超过 88 个按钮时分页。
 /// 移交的阶段（提出 → 对方接受 / 拒绝 / 撤回）按 EuroScope，由 Traffic 处理。
 /// </summary>
@@ -29,15 +29,13 @@ public partial class HandoffWindow : Window
         Title = titleBar.Title = track.Callsign;
         var online = Network.GetOnlineATCs;
         _sectors.AddRange(SectorsVolumes.Sectors
-            .Where(s => s.HandoffEligible && s.Callsign.Length > 0 && !Traffic.IsLocalController(s.Callsign))
-            .OrderByDescending(s => IsOnline(s.Callsign))
-            .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .Where(s => s.HandoffEligible && s.Callsign.Length > 0 && !Traffic.IsLocalController(s.Callsign) && IsOnline(s.Callsign))
+            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .Select(s => (s.Name, s.Callsign)));
         Load();
     }
 
-    private static bool IsOnline(string callsign) =>
-        Network.GetOnlineATCs.Any(a => string.Equals(a.Callsign, callsign, StringComparison.OrdinalIgnoreCase));
+    private static bool IsOnline(string callsign) => Network.IsControllerOnline(callsign);
 
     private void Load()
     {
@@ -51,8 +49,6 @@ public partial class HandoffWindow : Window
         foreach (var (name, callsign) in entries.Skip(_page * perPage).Take(perPage))
         {
             var button = Make(name.ToUpperInvariant(), _onlineOnly ? 120 : 60);
-            if (!IsOnline(callsign) && Application.Current?.TryFindResource("Brush.Text.Dim", out var dim) == true && dim is IBrush brush)
-                button.Foreground = brush;
             button.Click += (_, _) => Submit(CanTrackAction.Offer, callsign);
             flowLayoutPanel1.Children.Add(button);
         }

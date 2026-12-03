@@ -29,6 +29,9 @@ func TestCanRadarClientTransfer(t *testing.T) {
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil { t.Fatal(err) }
+	other.expectWithin("$CQTEST_TWR:@94835:TA:CCA101:35000", 10*time.Second)
+	other.expect("$CQTEST_TWR:@94835:SC:CCA101:H270")
+	other.send("$CQOTHER_TWR:@94835:SC:CCA101:ABC")
 	other.expectWithin("$HOTEST_TWR:OTHER_TWR:CCA101", 10*time.Second)
 	if h.server.TrackOwners()["CCA101"] != "TEST_TWR" { t.Fatal("origin does not own aircraft") }
 	other.send("$HAOTHER_TWR:TEST_TWR:CCA101")

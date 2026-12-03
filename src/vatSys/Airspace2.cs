@@ -71,7 +71,7 @@ public static partial class Airspace2
 
     private static readonly Dictionary<string, Airway> navigraphAirways = new();
     private static readonly Dictionary<string, List<Intersection>> navigraphIntersections = new();
-    private static readonly Dictionary<string, Airport> Airports = new();
+    internal static readonly Dictionary<string, Airport> Airports = new();
     private static readonly Dictionary<string, Airway> Airways = new();
     private static readonly Dictionary<string, List<Intersection>> Intersections = new();
 

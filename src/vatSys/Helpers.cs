@@ -69,6 +69,7 @@ public static partial class Profile
         DisplayMaps.LoadMaps();
         SectorsVolumes.LoadSectorsAndVolumes();
         LogicalPositions.Load();
+        SquawkAssignment.LoadCodes();
         loaded = true;
     }
 }

@@ -33,6 +33,7 @@ public static partial class Traffic
     static Traffic()
     {
         ListenForHandoffs();
+        ListenForLabels();
         CanFsd.StateChanged += () =>
         {
             bool connected = CanFsd.State == CanFsdState.Connected;
@@ -48,9 +49,15 @@ public static partial class Traffic
         CanFsd.FlightPlanReceived += p => MMI.HostInvoke(() =>
         {
             if (!online) return;
+            // vatSys ProcessFlightPlan：本席跟踪的航班以本席的计划为准，不被网络上的计划覆盖。
+            if (flights.TryGetValue(p.Callsign, out var tracked) && tracked.FlightPlan is { IsTrackedByMe: true }) return;
             string alt = new((p.RequestedAltitude ?? "").Where(char.IsAsciiDigit).ToArray());
             int rfl = int.TryParse(alt, out var level) && alt.Length <= 5 ? level * (alt.Length <= 3 ? 100 : 1) : -1;
-            UpdatePlan(p.Callsign, p.Aircraft, p.Departure, p.Arrival, p.Route, rfl, p.Rules, p.TAS, p.Remarks, p.Alternate);
+            var etd = FDP2.ParseTime(p.DepartureTime);
+            TimeSpan? eet = int.TryParse(p.EnrouteHours, out var h) && int.TryParse(p.EnrouteMinutes, out var m) && h is >= 0 and < 100 && m is >= 0 and < 60
+                ? new TimeSpan(h, m, 0) : null;
+            UpdatePlan(p.Callsign, p.Aircraft, p.Departure, p.Arrival, p.Route, rfl, p.Rules, p.TAS, p.Remarks, p.Alternate,
+                etd == DateTime.MinValue ? null : etd, eet);
         });
         online = CanFsd.State == CanFsdState.Connected;
     }
@@ -177,13 +184,22 @@ public static partial class Traffic
     }
 
     public static void UpdatePlan(string callsign, string aircraftType, string departure, string destination, string route,
-        int requestedAltitudeFeet, string rules = "I", int tas = 0, string remarks = "", string alternate = "")
+        int requestedAltitudeFeet, string rules = "I", int tas = 0, string remarks = "", string alternate = "",
+        DateTime? etd = null, TimeSpan? eet = null)
     {
         if (string.IsNullOrWhiteSpace(callsign)) return;
         var track = GetOrCreate(callsign);
         bool firstPlan = track.FlightPlan == null;
         var fdr = track.FlightPlan ??= new FDP2.FDR { Callsign = callsign };
-        fdr.AircraftType = aircraftType ?? "";
+        var equipment = FDP2.ParseEquipment(aircraftType);
+        fdr.AircraftType = equipment.Type;
+        fdr.AircraftCount = equipment.Count;
+        if (equipment.Wake != "") fdr.AircraftWake = equipment.Wake;
+        fdr.AircraftEquip = equipment.Equip;
+        fdr.AircraftSurvEquip = equipment.Surv;
+        fdr.IsICAOFormat = equipment.Icao;
+        if (etd is { } departureTime) fdr.ETD = departureTime;
+        if (eet is { } enroute) fdr.EET = enroute;
         fdr.DepAirport = departure ?? "";
         fdr.DesAirport = destination ?? "";
         fdr.AltAirport = alternate ?? "";
@@ -192,6 +208,7 @@ public static partial class Traffic
         fdr.FlightRules = rules ?? "";
         fdr.Remarks = remarks ?? "";
         fdr.TAS = tas;
+        FDP2.ParseRunways(fdr);
         if (firstPlan && track.State == MMI.HMIStates.NonJurisdiction && track.TrackingController == "")
             track.State = track.Radar == null ? MMI.HMIStates.Preactive : MMI.HMIStates.Announced;
         if (track.Radar != null)
@@ -204,6 +221,8 @@ public static partial class Traffic
         UpdateFlightCoordination(track, fdr);
         FDP2.Notify(fdr);
         NotifyChanged();
+        // vatSys：新收到计划后发 WhoHas，持有者回答操作信息、CFL 等共享状态。
+        if (firstPlan && online) _ = CanFsd.SendWhoHasAsync(callsign);
     }
 
     public static void UpdatePilot(string callsign, Coordinate location, int altitudeFeet, double speedKnots,
@@ -246,7 +265,7 @@ public static partial class Traffic
             radar.ASMGCSCoupledFDR = onGround ? fdr : null;
             radar.ActualAircraft.AircraftType = fdr.AircraftType;
             if (first && track.State == MMI.HMIStates.Preactive) track.State = MMI.HMIStates.Announced;
-            fdr.State = FlightState(track.State);
+            fdr.State = fdr.Inhibited ? FDP2.FDR.FDRStates.STATE_INHIBITED : FlightState(track.State);
             if (first) FDP2.Notify(fdr);
         }
         Plugins.OnRadarTrackUpdate(radar);
@@ -265,6 +284,7 @@ public static partial class Traffic
         track.HandoffTarget = state == MMI.HMIStates.HandoverIn ? LocalController : state == MMI.HMIStates.HandoverOut ? target : "";
         track.HandoffFrom = track.HandoffTarget == "" ? "" : track.TrackingController;
         track.SimulatedAcceptance = DateTime.MaxValue;
+        ApplyInhibit(track);
         if (track.FlightPlan is { } fdr)
         {
             UpdateFlightCoordination(track, fdr);

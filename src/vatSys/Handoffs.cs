@@ -60,6 +60,7 @@ public static partial class Traffic
             t.State = MMI.HMIStates.PostJurisdiction;
         else if (owner != "" || t.GetFDR() == null) t.State = MMI.HMIStates.NonJurisdiction;
         else t.State = t.GetRadarTrack() == null ? MMI.HMIStates.Preactive : MMI.HMIStates.Announced;
+        ApplyInhibit(t);
         if (t.GetFDR() is { } fdr)
         {
             UpdateFlightCoordination(t, fdr);
@@ -68,9 +69,26 @@ public static partial class Traffic
         NotifyChanged();
     }
 
+    /// <summary>
+    /// 抑制的航班（vatSys STATE_INHIBITED）在本席显示为非管辖；一旦本席接管或有移交给本席，自动解除抑制。
+    /// </summary>
+    private static void ApplyInhibit(Track t)
+    {
+        if (t.GetFDR() is not { Inhibited: true } fdr) return;
+        if (t.State is MMI.HMIStates.Jurisdiction or MMI.HMIStates.HandoverIn or MMI.HMIStates.HandoverOut)
+        {
+            fdr.Inhibited = false;
+            MMI.RaiseInhibitedChanged();
+        }
+        else t.State = MMI.HMIStates.NonJurisdiction;
+    }
+
+    /// <summary>按当前协调重新计算航迹状态（抑制 / 解除抑制后用）。</summary>
+    internal static void Restate(Track t) => ApplyCoordination(t, t.TrackingController, t.HandoffTarget, t.HandoffFrom);
+
     private static void UpdateFlightCoordination(Track t, FDP2.FDR fdr)
     {
-        fdr.State = FlightState(t.State);
+        fdr.State = fdr.Inhibited ? FDP2.FDR.FDRStates.STATE_INHIBITED : FlightState(t.State);
         fdr.ControllerTracking = t.TrackingController == "" ? null :
             Network.GetOnlineATCs.FirstOrDefault(a => a.Callsign == t.TrackingController) ??
             new NetworkATC { Callsign = t.TrackingController, ValidATC = true, IsRealATC = true };
@@ -106,6 +124,8 @@ public static partial class Traffic
         if (action == CanTrackAction.Offer && (peer.Length is < 2 or > 12 || IsLocal(peer) ||
             peer.Any(c => !(char.IsAsciiLetterOrDigit(c) || c == '_' || c == '-'))))
             throw new ArgumentException("请输入其他席位的有效呼号。");
+        if (action == CanTrackAction.Offer && !Network.IsControllerOnline(peer))
+            throw new InvalidOperationException($"{peer} 不在线，只能移交给在线的管制席位。");
         if (online)
         {
             t.ActionPending = true;

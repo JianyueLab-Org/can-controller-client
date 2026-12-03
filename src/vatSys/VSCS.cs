@@ -216,14 +216,52 @@ public static partial class Audio
     /// <summary>FSD 文字席位使用配置包定义的扇区频率。</summary>
     public static void LoadFrequency(string stationName, bool searchGroup)
     {
-        var station = SectorsVolumes.Sectors.FirstOrDefault(s => string.Equals(s.Callsign, stationName, StringComparison.OrdinalIgnoreCase));
-        if (Network.IsConnected && station != null && station.Frequency > 0)
-        {
-            AddVSCSFrequency(new VSCSFrequency(station.Callsign, station.Frequency));
-            return;
-        }
-        Errors.Add(new Exception("无法加载频率，请检查网络连接及配置包中的台站呼号。"), "VSCS");
+        if (!TryLoadFrequency(stationName, "", out var error)) Errors.Add(new Exception(error), "VSCS");
     }
+
+    /// <summary>
+    /// 加频率：先找配置包里同呼号的台站，再找在线管制员（用他的主频率）；都没有时用自定义频率（118.000~136.990）。
+    /// 填了自定义频率时以它为准（名称仍为输入的呼号）。须已连线 FSD。
+    /// </summary>
+    public static bool TryLoadFrequency(string stationName, string customFrequency, out string error)
+    {
+        error = "";
+        var name = (stationName ?? "").Trim().ToUpperInvariant();
+        var custom = (customFrequency ?? "").Trim();
+        if (!Network.IsConnected) { error = "尚未连接网络。"; return false; }
+        if (name.Length == 0 && custom.Length == 0) { error = "请输入席位呼号或频率。"; return false; }
+        uint hz = 0;
+        if (custom.Length > 0)
+        {
+            if (!TryParseVhf(custom, out hz)) { error = "频率无效，应为 118.000~136.990。"; return false; }
+            if (name.Length == 0) name = Conversions.FrequencyToString(hz);
+        }
+        else if (SectorsVolumes.Sectors.FirstOrDefault(s => string.Equals(s.Callsign, name, StringComparison.OrdinalIgnoreCase) && s.Frequency > 0) is { } station)
+            hz = station.Frequency;
+        else if (Network.GetOnlineATCs.FirstOrDefault(a => string.Equals(a.Callsign, name, StringComparison.OrdinalIgnoreCase)) is { } atc &&
+                 atc.Frequencies.FirstOrDefault(f => f is > 0 and < 99998) is var fsd && fsd > 0)
+            hz = (uint)(100000 + fsd) * 1000u;
+        else { error = $"找不到席位 {name}，请填写频率。"; return false; }
+        lock (vscsLock)
+        {
+            if (vscsFrequencies.Any(f => f.Name == name)) { error = $"{name} 已在频率列表里。"; return false; }
+        }
+        AddVSCSFrequency(new VSCSFrequency(name, hz));
+        return true;
+    }
+
+    /// <summary>解析 VHF 航空频率（MHz，如 118.1、121.725）。</summary>
+    public static bool TryParseVhf(string text, out uint hz)
+    {
+        hz = 0;
+        if (!decimal.TryParse((text ?? "").Trim(), System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out var mhz) || mhz < 118m || mhz > 136.99m) return false;
+        hz = (uint)Math.Round(mhz * 1000000m);
+        return true;
+    }
+
+    /// <summary>把刚移除的频率放回（VSCS 修改频率失败时用）。</summary>
+    public static void RestoreFrequency(VSCSFrequency freq) => AddVSCSFrequency(freq);
 
     internal static void AddVSCSFrequency(VSCSFrequency freq)
     {
