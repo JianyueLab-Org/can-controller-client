@@ -39,6 +39,7 @@ public static partial class MMI
 public partial class NetworkPilot
 {
     public string Callsign = "";
+    public string RealName = "";
     public string AircraftType = "";
     public int Heading;
     public int TransponderCode;

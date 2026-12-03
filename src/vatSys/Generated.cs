@@ -318,7 +318,6 @@ namespace vatsys
         public int GroundSpeed;
         public global::vatsys.Coordinate Position;
         public int PressureAltitude;
-        public string RealName = "";
         public int TrueAltitude;
     }
     public static partial class Performance
