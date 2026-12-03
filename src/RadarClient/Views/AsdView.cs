@@ -2,7 +2,9 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using vatsys;
 using static vatsys.DisplayMaps;
 using Position = vatsys.LogicalPositions.Position;
@@ -92,6 +94,8 @@ public partial class AsdView : Control
     {
         ClipToBounds = true;
         Focusable = true;
+        // 中文输入法会把字母键变成 ImeProcessed，雷达上不需要输入法
+        InputMethod.SetIsInputMethodEnabled(this, false);
         var family = Application.Current?.TryFindResource("Font.Mono", out var f) == true && f is FontFamily mono
             ? new FontFamily("Terminus (TTF), " + mono)
             : new FontFamily("Terminus (TTF)");
@@ -391,6 +395,23 @@ public partial class AsdView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (!e.Handled) HandleKeyCommand(e);
+    }
+
+    /// <summary>
+    /// 把雷达所在窗口里没人处理的按键交给雷达（同 vatSys 主窗体收键）：不用先点一下雷达，
+    /// 焦点在菜单栏、按钮上或没有焦点时按键命令也有效；焦点在输入框里时不接管。
+    /// </summary>
+    public static void AttachWindowKeys(Window window, AsdView asd) =>
+        window.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Handled || e.Source is TextBox || ReferenceEquals(e.Source, asd)) return;
+            if (e.Source is Visual v && (v.FindAncestorOfType<MenuBase>(includeSelf: true) is not null || v.FindAncestorOfType<MenuItem>(includeSelf: true) is not null)) return;
+            asd.HandleKeyCommand(e);
+        }, RoutingStrategies.Bubble);
+
+    public void HandleKeyCommand(KeyEventArgs e)
+    {
         // 按键命令读 KeyCommands（vatSys Properties.Keys，可在 设置 → 键盘 修改）；Recenter 默认 Shift+Del 要先于 Restore（Del）判断
         e.Handled = true;
         bool Is(string name) => KeyCommands.Is(name, e);
@@ -403,6 +424,26 @@ public partial class AsdView : Control
         {
             if ((IsGround ? MMI.SelectedGroundTrack : MMI.SelectedTrack) is { } handoff)
                 TagMenus.OpenHandoff(this, handoff);
+        }
+        else if (Is("Inhibit"))
+        {
+            // vatSys Inhibit 键：选中航迹的计划抑制（快速标记的去掉标记）
+            if (MMI.SelectedTrack is { } inhibit)
+            {
+                if (inhibit.GetFDR() is { } plan) MMI.Inhibit(plan);
+#if WINDOWS
+                else if (inhibit.GetQuickTag() is { } tag) { RDP.RemoveQuickTag(tag); }
+#endif
+                else Errors.Add(new Exception("选中的航迹没有关联的飞行计划或快速标记。"), "抑制");
+                InvalidateVisual();
+            }
+        }
+        else if (Is("QuickLook"))
+        {
+            // vatSys QuickLook 键：有选中航迹时切换它的 IQL，否则切换全部（禁用过滤）
+            if (MMI.SelectedTrack is { } look) look.IQL = !look.IQL;
+            else MMI.QuicklookAll = !MMI.QuicklookAll;
+            InvalidateVisual();
         }
         else if (Is("Recenter"))
         {

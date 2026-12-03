@@ -20,6 +20,7 @@ namespace RadarClient.Views;
 /// 标牌和进程单的点击操作，照 vatSys：呼号 → AircraftContextMenu（移交 / 接受…），
 /// CFL → CFLMenu，PRL → LevelMenu，绕飞 → DiversionMenu，SAR → TimeMenu，跑道 → 跑道菜单，操作信息 → 就地输入框。
 /// 接管和移交的状态转换仍走 Traffic（EuroScope 的阶段）。
+/// 所有修改都要 fdr.HavePermission（本席跟踪或无人跟踪）；CFL、操作信息、跑道经 FDP2 同步到 FSD（见 vatSys LabelSharing.cs）。
 /// </summary>
 internal static class TagMenus
 {
@@ -37,6 +38,16 @@ internal static class TagMenus
             case Spot.Label_SAR_Popup: OpenSAR(anchor, at, fdr); return true;
             case Spot.Label_Runway: OpenRunways(anchor, t, fdr); return true;
             case Spot.Label_OpData_Popup: if (field is { } r) EditOpData(anchor, r, fdr); return true;
+            // vatSys StripPanelDX：全局操作信息（发 GD）、本地操作信息（只在本席）就地输入，最多 15 字；指配编码 → 自动分配菜单。
+            case Spot.Strip_GlobalOps:
+                if (field is { } g && fdr is { HavePermission: true })
+                    EditText(anchor, g, fdr.GlobalOpData, 15, text => FDP2.SetGlobalOps(fdr, text));
+                return true;
+            case Spot.Strip_LocalOps:
+                if (field is { } l && fdr != null) EditText(anchor, l, fdr.LocalOpData, 15, text => FDP2.SetLocalOps(fdr, text));
+                return true;
+            case Spot.Strip_ASSR: OpenAssignCode(anchor, fdr); return true;
+            case Spot.Strip_SIDSTAR: OpenSIDSTAR(anchor, fdr); return true;
             case Spot.Label_CPDLC_Editor or Spot.Label_CPDLC_Menu: if (fdr != null) Host(anchor)?.OpenWindowByName("MessageEditorWindow"); return true;
             case Spot.Label_Field18_Popup when !fromAsd: if (fdr != null) Host(anchor)?.OpenFlightPlan(fdr); return true;
             default: return false;
@@ -67,6 +78,7 @@ internal static class TagMenus
         }
         var state = t.State;
         Add("飞行计划", () => Host(anchor)?.OpenFlightPlan(fdr));
+        if (t.GetRadarTrack() is not { OnGround: false }) Add("放行…", () => Host(anchor)?.OpenClearance(fdr));
         bool active = state is MMI.HMIStates.Announced or MMI.HMIStates.GhostJurisdiction or MMI.HMIStates.Jurisdiction;
         if (active && !ground)
         {
@@ -154,7 +166,7 @@ internal static class TagMenus
         return list;
     }
 
-    private static FontFamily MonoFont => Application.Current?.TryFindResource("Font.Mono", out var f) == true && f is FontFamily mono
+    internal static FontFamily MonoFont => Application.Current?.TryFindResource("Font.Mono", out var f) == true && f is FontFamily mono
         ? mono : FontFamily.Default;
 
     private static int IndexOf(ListBox list, string text)
@@ -280,7 +292,7 @@ internal static class TagMenus
     /// <summary>vatSys OpenPRLMenu：只对没有关联雷达航迹的计划可用。</summary>
     public static void OpenPRL(Control anchor, PixelPoint at, FDP2.FDR? fdr)
     {
-        if (fdr == null || fdr.CoupledTrack != null || TopLevel.GetTopLevel(anchor) is not Window owner) return;
+        if (fdr == null || fdr.CoupledTrack != null || !fdr.HavePermission || TopLevel.GetTopLevel(anchor) is not Window owner) return;
         var list = LevelList(Levels().Select(l => l.ToString("D3", CultureInfo.InvariantCulture)).Append("NONE"));
         var window = MenuWindow(fdr.Callsign, list);
         int top = IndexOf(list, "180") - 3;
@@ -301,7 +313,7 @@ internal static class TagMenus
 
     public static void OpenOTD(Control anchor, PixelPoint at, FDP2.FDR? fdr, bool left)
     {
-        if (fdr == null || TopLevel.GetTopLevel(anchor) is not Window owner) return;
+        if (fdr == null || !fdr.HavePermission || TopLevel.GetTopLevel(anchor) is not Window owner) return;
         var values = new List<string>();
         for (int n = 500; n > 200; n -= 50) values.Add(n.ToString(CultureInfo.InvariantCulture));
         for (int n = 200; n > 60; n -= 20) values.Add(n.ToString(CultureInfo.InvariantCulture));
@@ -335,7 +347,7 @@ internal static class TagMenus
     /// <summary>vatSys OpenSARTimer + TimeMenu：输入 HHmm 或从 ±90 分钟列表选择；取消按钮清除。</summary>
     public static void OpenSAR(Control anchor, PixelPoint at, FDP2.FDR? fdr)
     {
-        if (fdr == null || TopLevel.GetTopLevel(anchor) is not Window owner) return;
+        if (fdr == null || !fdr.HavePermission || TopLevel.GetTopLevel(anchor) is not Window owner) return;
         bool selected = fdr.SarTime != DateTime.MaxValue;
         var seed = selected ? fdr.SarTime : DateTime.UtcNow;
         seed = seed.AddSeconds(-seed.Second).AddTicks(-(seed.Ticks % TimeSpan.TicksPerSecond));
@@ -378,7 +390,7 @@ internal static class TagMenus
     public static void OpenRunways(Control anchor, Track t, FDP2.FDR? fdr)
     {
         if (fdr == null || !fdr.HavePermission) return;
-        bool departed = t.GetRadarTrack() is { OnGround: false };
+        bool departed = FDP2.IsDeparted(fdr);
         var airport = Airspace2.GetAirport(departed ? fdr.DesAirport : fdr.DepAirport);
         var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         menu.Items.Add(new MenuItem { Header = fdr.Callsign.Replace("_", "__"), IsEnabled = false });
@@ -395,15 +407,69 @@ internal static class TagMenus
         menu.Open(anchor);
     }
 
+    /// <summary>
+    /// vatSys MMI.OpenSIDSTARMenu：起飞前列出离场跑道可用的 SID，起飞后列出进场跑道可用的 STAR，末项 None；
+    /// 须先有跑道。选中后航路首 / 尾写成 “程序/跑道” 并同步 FSD。
+    /// </summary>
+    public static void OpenSIDSTAR(Control anchor, FDP2.FDR? fdr)
+    {
+        if (fdr == null || !fdr.HavePermission) return;
+        bool arrival = FDP2.IsDeparted(fdr);
+        var runway = arrival ? fdr.ArrivalRunway : fdr.DepartureRunway;
+        if (runway == null) return;
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
+        menu.Items.Add(new MenuItem { Header = fdr.Callsign.Replace("_", "__"), IsEnabled = false });
+        string current = fdr.SIDSTARString;
+        void Add(string title, string? name)
+        {
+            var item = new MenuItem { Header = title, ToggleType = MenuItemToggleType.CheckBox, IsChecked = name != null && name == current };
+            var proc = name == null ? null : new Airspace2.SIDSTAR { Name = name };
+            item.Click += (_, _) => { if (arrival) FDP2.SetSTAR(fdr, proc); else FDP2.SetSID(fdr, proc); };
+            menu.Items.Add(item);
+        }
+        foreach (var name in FDP2.ProceduresFor(fdr, arrival, runway.Name)) Add(name, name);
+        Add("None", null);
+        menu.Open(anchor);
+    }
+
+    /// <summary>vatSys GenericContextMenu 只读提示（Expand 类点击区域）：标题 + 一行不可点的内容。</summary>
+    public static void ShowInfo(Control anchor, string? title, string text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
+        if (!string.IsNullOrEmpty(title)) menu.Items.Add(new MenuItem { Header = title.Replace("_", "__"), IsEnabled = false });
+        menu.Items.Add(new MenuItem { Header = text.Replace("_", "__"), IsEnabled = false });
+        menu.Open(anchor);
+    }
+
     // ---------------------------------------------------------------- 操作信息（就地输入框）
 
     /// <summary>vatSys Label_OpData_Popup：在字段位置放一个输入框，最多 11 个字符、大写；回车确认，Esc / 中键 / 失焦取消。</summary>
     public static void EditOpData(Control anchor, Rect field, FDP2.FDR? fdr)
     {
-        if (fdr == null || !fdr.HavePermission || TopLevel.GetTopLevel(anchor) is not Window owner) return;
+        if (fdr == null || !fdr.HavePermission) return;
+        EditText(anchor, field, fdr.LabelOpData, 11, text => FDP2.SetLabelData(fdr, text));
+    }
+
+    /// <summary>vatSys MMI.OpenAssignCodeMenu：标题为当前编码，唯一一项“自动分配”。</summary>
+    public static void OpenAssignCode(Control anchor, FDP2.FDR? fdr)
+    {
+        if (fdr == null || !fdr.HavePermission) return;
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
+        menu.Items.Add(new MenuItem { Header = fdr.AssignedSSRCode <= 0 ? "SSR 编码" : "编码 " + Convert.ToString(fdr.AssignedSSRCode, 8).PadLeft(4, '0'), IsEnabled = false });
+        var auto = new MenuItem { Header = "自动分配" };
+        auto.Click += (_, _) => FDP2.SetASSR(fdr);
+        menu.Items.Add(auto);
+        menu.Open(anchor);
+    }
+
+    /// <summary>就地输入框（标牌操作信息、进程单全局 / 本地操作信息）：大写，回车提交，ESC / 中键 / 失焦取消。</summary>
+    private static void EditText(Control anchor, Rect field, string initial, int maxLength, Action<string> apply)
+    {
+        if (TopLevel.GetTopLevel(anchor) is not Window owner) return;
         var box = new TextBox
         {
-            Text = fdr.LabelOpData, MaxLength = 11, MinWidth = Math.Max(60, field.Width), MinHeight = 0, Height = Math.Max(20, field.Height + 6),
+            Text = initial, MaxLength = maxLength, MinWidth = Math.Max(60, field.Width), MinHeight = 0, Height = Math.Max(20, field.Height + 6),
             Padding = new Thickness(2, 0), FontFamily = MonoFont, VerticalContentAlignment = VerticalAlignment.Center
         };
         var window = new Window
@@ -419,7 +485,7 @@ internal static class TagMenus
         };
         box.KeyDown += (_, e) =>
         {
-            if (e.Key == Key.Enter) { fdr.LabelOpData = (box.Text ?? "").Trim().ToUpperInvariant(); FDP2.LabelDataChanged(fdr); window.Close(); e.Handled = true; }
+            if (e.Key == Key.Enter) { apply((box.Text ?? "").Trim().ToUpperInvariant()); window.Close(); e.Handled = true; }
             else if (e.Key == Key.Escape) { window.Close(); e.Handled = true; }
         };
         window.AddHandler(InputElement.PointerPressedEvent, (_, e) =>

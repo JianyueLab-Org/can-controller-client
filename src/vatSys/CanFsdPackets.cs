@@ -62,6 +62,7 @@ public static partial class CanFsd
             string type = line[..3];
             if (type == "$FP" || type == "$AM")
             {
+                RememberPlan(line, type == "$AM");
                 var plan = ParsePlan(line, type == "$AM");
                 if (plan != null)
                 {
@@ -90,6 +91,9 @@ public static partial class CanFsd
                 case "$PI" when fields.Length == 3 && fields[1] == Login.Callsign && ValidSource(from):
                     if (fields[2].Length <= 128 && ValidField(fields[2]))
                         await SendAsync($"$PO{Login.Callsign}:{from}:{fields[2]}", token).ConfigureAwait(false);
+                    break;
+                case "$AR" when fields.Length == 3 && fields[1] == Login.Callsign && fields[2].StartsWith("METAR:", StringComparison.Ordinal):
+                    ReceiveMetar(fields[2][6..]);
                     break;
                 case "$CQ" when fields.Length == 3 && fields[1] == Login.Callsign && ValidSource(from):
                     await AnswerQueryAsync(from, fields[2], token).ConfigureAwait(false);
@@ -130,7 +134,10 @@ public static partial class CanFsd
             string callsign = amended ? f[2] : f[0];
             if (!ValidCallsign(callsign)) return null;
             int.TryParse(f[4+n], NumberStyles.Integer, CultureInfo.InvariantCulture, out int tas);
-            return new(callsign, f[3+n], f[5+n], f[9+n], f[16+n], f[8+n], f[2+n], tas, f[15+n], f[14+n]);
+            return new(callsign, f[3+n], f[5+n], f[9+n], f[16+n], f[8+n], f[2+n], tas, f[15+n], f[14+n])
+            {
+                DepartureTime = f[6+n], ActualDepartureTime = f[7+n], EnrouteHours = f[10+n], EnrouteMinutes = f[11+n]
+            };
         }
 
         private static CanFsdPilot ParsePilot(string line)

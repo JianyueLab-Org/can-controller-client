@@ -21,7 +21,14 @@ public sealed record CanFsdLogin(string Host, string Callsign, string RealName, 
 public sealed record CanFsdPilot(string Callsign, double Latitude, double Longitude, int Altitude,
     int GroundSpeed, double Heading, string Squawk, bool OnGround, bool ModeC = true, bool Ident = false);
 public sealed record CanFsdPlan(string Callsign, string Aircraft, string Departure, string Arrival,
-    string Route, string RequestedAltitude, string Rules, int TAS, string Remarks, string Alternate);
+    string Route, string RequestedAltitude, string Rules, int TAS, string Remarks, string Alternate)
+{
+    /// <summary>预计 / 实际起飞时间（HHmm）、预计航程时间的小时与分钟，原样保留 FSD 字段。</summary>
+    public string DepartureTime { get; init; } = "";
+    public string ActualDepartureTime { get; init; } = "";
+    public string EnrouteHours { get; init; } = "";
+    public string EnrouteMinutes { get; init; } = "";
+}
 public sealed record CanFsdController(string Callsign, int Facility, int Range, int Rating,
     double Latitude, double Longitude, decimal Frequency)
 {
@@ -217,7 +224,7 @@ public static partial class CanFsd
             await finished.Task.ConfigureAwait(false);
         }
 
-        private static bool IsTransportError(Exception ex) =>
+        internal static bool IsTransportError(Exception ex) =>
             ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException;
 
         public async Task SendAsync(string line, CancellationToken cancel, int packetCount = 1)

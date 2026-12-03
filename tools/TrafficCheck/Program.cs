@@ -20,6 +20,12 @@ Check(Traffic.CanCoordinate(inbound, CanTrackAction.Accept) && !Traffic.CanCoord
 await Traffic.CoordinateAsync(inbound, CanTrackAction.Refuse);
 Check(inbound.TrackingController == "SIM_CTR" && inbound.HandoffTarget == "" && !inbound.GetFDR().IsTrackedByMe, "拒绝后原管制员继续跟踪");
 await Traffic.CoordinateAsync(inbound, CanTrackAction.Assume);
+// 只能移交给在线的管制席位（用户要求）
+var offlineOffer = false;
+try { await Traffic.CoordinateAsync(inbound, CanTrackAction.Offer, "TEST_TWR"); } catch (InvalidOperationException) { offlineOffer = true; }
+Check(offlineOffer && inbound.HandoffTarget == "", "不在线的席位不能移交");
+var testTwr = new NetworkATC { Callsign = "TEST_TWR", ValidATC = true, IsRealATC = true };
+Network.SetControllerOnline(testTwr, true);
 await Traffic.CoordinateAsync(inbound, CanTrackAction.Offer, "TEST_TWR");
 Check(inbound.GetFDR().IsTrackedByMe && inbound.HandoffTarget == "TEST_TWR", "提出移交后保留当前管制员");
 await Traffic.CoordinateAsync(inbound, CanTrackAction.Cancel);
@@ -30,6 +36,20 @@ Check(inbound.State == MMI.HMIStates.PostJurisdiction && inbound.TrackingControl
 await Traffic.CoordinateAsync(inbound, CanTrackAction.Assume);
 await Traffic.CoordinateAsync(inbound, CanTrackAction.Release);
 Check(inbound.TrackingController == "" && !inbound.GetFDR().IsTracked, "释放后应清除跟踪席位");
+// 抑制（vatSys Inhibit）：本席管辖的先释放，航迹转非管辖，进抑制列表；解除后恢复；接管时自动解除
+await Traffic.CoordinateAsync(inbound, CanTrackAction.Assume);
+FDP2.SetCFL(inbound.GetFDR(), -1, 9000, false);
+MMI.Inhibit(inbound.GetFDR());
+Check(inbound.GetFDR().Inhibited && inbound.State == MMI.HMIStates.NonJurisdiction && inbound.TrackingController == ""
+    && inbound.GetFDR().State == FDP2.FDR.FDRStates.STATE_INHIBITED && inbound.GetFDR().CFLUpper != 9000
+    && MMI.InhibitedFlights.Contains(inbound.GetFDR()), "抑制后释放、非管辖、清 CFL、进抑制列表");
+MMI.UnInhibit(inbound.GetFDR());
+Check(!inbound.GetFDR().Inhibited && inbound.State != MMI.HMIStates.NonJurisdiction && MMI.InhibitedFlights.Count == 0, "解除抑制后恢复");
+MMI.Inhibit(inbound.GetFDR());
+await Traffic.CoordinateAsync(inbound, CanTrackAction.Assume);
+Check(!inbound.GetFDR().Inhibited && inbound.State == MMI.HMIStates.Jurisdiction, "接管时自动解除抑制");
+await Traffic.CoordinateAsync(inbound, CanTrackAction.Release);
+Network.SetControllerOnline(testTwr, false);
 Traffic.SetOnline(true);
 Check(Traffic.Tracks.Count == 0 && FDP2.GetFDRs.Count == 0, "上线后应移除模拟数据");
 
@@ -39,6 +59,42 @@ Check(planFirst.GetRadarTrack() == null && planFirst.State == MMI.HMIStates.Prea
 int squawk = Convert.ToInt32("0765", 8);
 Traffic.UpdatePilot("TEST1", new(30, 110), 25000, 420, 95, squawk);
 Check(planFirst.State == MMI.HMIStates.Announced && planFirst.GetRadarTrack().CoupledFDR == planFirst.GetFDR(), "位置应与已有计划关联");
+
+// 共享标牌数据（vatSys Network 的 TA / SC / BC 收发）：只接受跟踪者或无人跟踪时的修改
+var shared = planFirst.GetFDR();
+Traffic.ReceiveLabel(new CanLabelUpdate("OTHER_CTR", "TEST1", "TA", ((29000L << 32) + 31000).ToString()));
+Check(shared.CFLLower == 29000 && shared.CFLUpper == 31000, "TA 高度块应按 vatSys 编码解出");
+Traffic.ReceiveLabel(new CanLabelUpdate("OTHER_CTR", "TEST1", "TA", "0"));
+Check(shared.CFLLower == -1 && shared.CFLUpper == 29000, "TA 0 应恢复为 RFL");
+Traffic.ReceiveLabel(new CanLabelUpdate("OTHER_CTR", "TEST1", "SC", "H270"));
+Traffic.ReceiveLabel(new CanLabelUpdate("OTHER_CTR", "TEST1", "BC", "4321"));
+Check(shared.LabelOpData == "H270" && shared.AssignedSSRCode == Convert.ToInt32("4321", 8), "SC / BC 应写入操作信息和指配应答机");
+Check(FDP2.TempAltitude(shared) == "0", "单个高度等于 RFL 时发送 0");
+Traffic.SetState(planFirst, MMI.HMIStates.HandoverIn, "OWNER_CTR");
+Traffic.ReceiveLabel(new CanLabelUpdate("OTHER_CTR", "TEST1", "SC", "IGNORED"));
+Check(shared.LabelOpData == "H270", "非跟踪席位的修改应忽略");
+Traffic.ReceiveLabel(new CanLabelUpdate("OWNER_CTR", "TEST1", "SC", "OWNER"));
+Check(shared.LabelOpData == "OWNER", "跟踪席位的修改应接受");
+Check(!shared.HavePermission, "他席跟踪的航班本席不能修改");
+int errors = Errors.Current.Count;
+FDP2.SetCFL(shared, -1, 12000, false);
+FDP2.SetLabelData(shared, "MINE");
+Check(shared.CFLUpper == 29000 && shared.LabelOpData == "OWNER" && Errors.Current.Count > errors, "无权限时修改应被拒绝并提示");
+var routeBefore = shared.Route;
+FDP2.ModifyRoute(shared, "DCT XYZ");
+Check(shared.Route == routeBefore, "无权限时不能改航路");
+Traffic.SetState(planFirst, MMI.HMIStates.NonJurisdiction);
+// 上线前已被他席接管的航班：服务器不补发跟踪，靠 WhoHas 的 IH 回答得知归属（vatSys IHaveTargetReceived）
+Traffic.UpdatePlan("TEST3", "A320", "ZZAA", "ZZBB", "FIX", 29000);
+var ihTrack = Traffic.Tracks.Single(t => t.Callsign == "TEST3");
+Check(ihTrack.TrackingController == "", "新计划起初不知道归属");
+Traffic.ReceiveIHave("OWNER2_CTR", "TEST3");
+Check(ihTrack.TrackingController == "OWNER2_CTR" && ihTrack.GetFDR().IsTracked && ihTrack.State == MMI.HMIStates.NonJurisdiction, "IH 应设为他席跟踪");
+Traffic.ReceiveIHave("THIRD_CTR", "TEST3");
+Check(ihTrack.TrackingController == "OWNER2_CTR", "已知归属时不被另一个 IH 改掉");
+Traffic.ReceiveLabel(new CanLabelUpdate("THIRD_CTR", "TEST3", "SC", "NOPE"));
+Check(ihTrack.GetFDR().LabelOpData == "", "IH 之后非跟踪席位的修改应忽略");
+Traffic.Remove("TEST3");
 Traffic.UpdatePilot("TEST2", new(31, 112), 12000, 300, 200, squawk, true, false, true);
 var pilotFirst = Traffic.Tracks.Single(t => t.Callsign == "TEST2");
 Check(pilotFirst.GetFDR() == null && pilotFirst.GetRadarTrack().Identing && !pilotFirst.GetPilot().TransponderModeC, "应保留未关联的航迹和应答机状态");
@@ -46,7 +102,7 @@ Traffic.UpdatePlan("test2", "B738", "ZZCC", "ZZAA", "DCT", 31000);
 Check(RDP.RadarTracks.Count == 2 && pilotFirst.GetRadarTrack().ASMGCSCoupledFDR == pilotFirst.GetFDR(true), "后到的计划应关联同一地面航迹");
 var fdr = pilotFirst.GetFDR();
 Traffic.SetState(pilotFirst, MMI.HMIStates.HandoverOut, "TEST_CTR");
-FDP2.SetCFL(fdr, -1, 8500, false);
+FDP2.SetCFL(fdr, -1, 8500, false, sendMessage: false);
 Traffic.UpdatePlan("TEST2", "B738", "ZZCC", "ZZAA", "DCT FIX", 33000);
 Check(pilotFirst.HandoffTarget == "TEST_CTR" && fdr.IsHandoff && fdr.CFLString == "085" && fdr.RFL == 33000, "计划更新应保留移交和人工许可高度");
 Traffic.SetState(pilotFirst, MMI.HMIStates.Jurisdiction);
@@ -62,4 +118,158 @@ Traffic.Remove("test2");
 Check(Traffic.Tracks.Count == 1 && fdr.State == FDP2.FDR.FDRStates.STATE_FINISHED, "登出应结束并移除航班");
 Traffic.SetOnline(false);
 Check(Traffic.Tracks.All(t => t.Callsign.StartsWith("SIM")) && Traffic.Tracks.Count >= 4, "断开后应恢复本地模拟");
-Console.WriteLine("航班模拟、在线关联、移交、许可高度、过期回波和断开均通过。");
+
+// 离线：本席跟踪或无人跟踪才能改；跑道照 vatSys 写在航路首尾
+var foreign = Traffic.Tracks.First(t => t.State == MMI.HMIStates.HandoverIn).GetFDR();
+Check(!foreign.HavePermission, "模拟他席移交来的航班未接受前不能修改");
+var free = Traffic.Tracks.First(t => t.TrackingController == "").GetFDR();
+Check(free.HavePermission, "无人跟踪的航班可以修改");
+FDP2.SetCFL(free, 31000, 29000, true);
+Check(free.CFLLower == 29000 && free.CFLUpper == 31000 && free.CFLVisual && free.CFLString == "290B310", "高度块应按上下限排序");
+FDP2.SetLabelData(free, "TEST");
+Check(free.LabelOpData == "TEST", "离线时操作信息直接修改");
+free.DepAirport = "ZZAA"; free.DesAirport = "ZZBB";
+string baseRoute = free.Route;
+var rwy = new Airspace2.SystemRunway { Name = "36L" };
+FDP2.SetDepartureRunway(free, rwy);
+FDP2.SetArrivalRunway(free, new Airspace2.SystemRunway { Name = "18R" });
+Check(free.Route == $"{free.DepAirport}/36L {string.Join(" ", baseRoute.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(s => s != "DCT"))} {free.DesAirport}/18R",
+    "起降跑道应写在航路首尾：" + free.Route);
+FDP2.SetDepartureRunway(free, null);
+Check(!free.Route.StartsWith(free.DepAirport + "/"), "清除离场跑道应去掉航路开头的 机场/跑道");
+
+// 飞行计划：机型设备拆分（同 vatSys ProcessFlightPlan）、窗口字段校验、离线提交
+Check(FDP2.ParseEquipment("2/B738/M-SDE3/LB1") == (2, "B738", "M", "SDE3", "LB1", true), "ICAO 机型设备");
+Check(FDP2.ParseEquipment("H/B744/L") == (1, "B744", "", "L", "", false), "FAA 三段写法");
+Check(FDP2.ParseEquipment("A320") == (1, "A320", "", "", "", false), "只有机型");
+Check(FDP2.EquipmentString(1, "B738", "M", "SDE3", "LB1", true) == "B738/M-SDE3/LB1", "机型设备回写");
+static bool Rejects(Action a) { try { a(); return false; } catch (FDRParseException) { return true; } }
+Check(Rejects(() => FDP2.ParseFlightPlan("X", "ZBAA", "ZSSS", "", "", "1", "A320", "M", "", "", "450", "330", "", "", "")), "飞行规则校验");
+Check(Rejects(() => FDP2.ParseFlightPlan("I", "ZBAA", "ZSSS", "", "", "1", "A320", "M", "", "", "450", "33000", "", "", "")), "巡航高度须为三位");
+Check(Rejects(() => FDP2.ParseFlightPlan("I", "ZBAA", "ZSSS", "A:B", "", "1", "A320", "M", "", "", "450", "330", "", "", "")), "航路不能含冒号");
+Check(Rejects(() => FDP2.ParseFlightPlan("I", "ZBAA", "ZSSS", "", "", "1", "A320", "M", "", "", "450", "330", "2460", "", "")), "起飞时间校验");
+var input = FDP2.ParseFlightPlan("i", "zbaa", "zsss", "dct abc", "rmk", "1", "b738", "m", "sde3", "lb1", "450", "331", "1230", "0215", "zspd");
+FDP2.SubmitFlightPlanAsync(free.Callsign, input).GetAwaiter().GetResult();
+Check(free.AircraftType == "B738" && free.AircraftEquip == "SDE3" && free.AircraftSurvEquip == "LB1" && free.RFL == 33100 &&
+      free.Route == "DCT ABC" && free.AltAirport == "ZSPD" && free.ETD.ToString("HHmm") == "1230" && free.EET == new TimeSpan(2, 15, 0),
+    "离线修改计划应直接更新本地");
+bool denied = false;
+try { FDP2.SubmitFlightPlanAsync(foreign.Callsign, input).GetAwaiter().GetResult(); } catch (FDRParseException) { denied = true; }
+Check(denied, "他席移交来的航班不能修改计划");
+
+// 应答机自动分配（vatSys SquawkAssignment）：规则按顺序匹配，排除组不分配，已占用的不再分配
+var ssrXml = Path.Combine(Path.GetTempPath(), "can-ssr-check.xml");
+File.WriteAllText(ssrXml, """
+<SSRAssignment>
+  <Bin><Codes>2101</Codes><Rule Excluded="true"/></Bin>
+  <Bin><Codes Start="2100" End="2102"/><Rule Callsign="^ZZZ"/></Bin>
+  <Bin><Codes>3301</Codes><Rule Destination="^ZSSS$"/></Bin>
+</SSRAssignment>
+""");
+SquawkAssignment.LoadCodes(ssrXml);
+File.Delete(ssrXml);
+Check(!SquawkAssignment.IsCodeDiscrete(Convert.ToInt32("2100", 8)) && SquawkAssignment.IsCodeDiscrete(Convert.ToInt32("2101", 8)), "离散码判断");
+Check(!SquawkAssignment.IsCodeAvailable(Convert.ToInt32("2101", 8)), "排除组的编码不可用");
+foreach (var other in FDP2.GetFDRs) if (other != free && other.AssignedSSRCode == Convert.ToInt32("3301", 8)) other.AssignedSSRCode = -1;
+FDP2.SetASSR(free);
+Check(free.AssignedSSRCode == Convert.ToInt32("3301", 8), "按目的地规则自动分配：" + Convert.ToString(free.AssignedSSRCode, 8));
+Check(!SquawkAssignment.IsCodeAvailable(free.AssignedSSRCode), "已分配的编码不再可用");
+var second = FDP2.GetFDRs.First(f => f != free && f.HavePermission);
+bool taken = false;
+try { FDP2.SetASSR(second, free.AssignedSSRCode); } catch (ArgumentException) { taken = true; }
+Check(taken, "指定已占用的编码应报错");
+
+// 文字消息分流（vatSys：SERVER / * / *S → 系统，@49999 → 管制员，呼号 → 私聊，其他 @ → 频率）
+int sys = 0, atc = 0, pm = 0;
+Network.SystemMessagesChanged += (_, _) => sys++;
+Network.ATCMessagesChanged += (_, _) => atc++;
+Network.PrivateMessagesChanged += (_, _) => pm++;
+Check(Network.ReceiveChat("SERVER", "ME", "hello") && Network.ReceiveChat("SUP1", "*", "all") && Network.ReceiveChat("SUP1", "*S", "help"), "系统消息");
+Check(Network.ReceiveChat("ZBAA_APP", "@49999", "hi") && Network.ReceiveChat("ZBAA_APP", "ME", "pm"), "管制员频道与私聊");
+Check(!Network.ReceiveChat("CCA101", "@22800", "radio"), "频率消息不进聊天");
+Check(sys == 3 && atc == 1 && pm == 1, $"分流计数 {sys}/{atc}/{pm}");
+Check(Network.GetSystemMessages.Count(m => m is BroadcastMessage) == 1 && Network.GetPrivateMessages.Single().Address == "ZBAA_APP", "广播标记与私聊对象");
+
+// 放行（CAN 自己的逻辑）：公制高度层方向、离场程序选择、航路改写、离线放行
+Check(CanClearance.IsEastboundLevel(8900) && !CanClearance.IsEastboundLevel(9200) && CanClearance.IsEastboundLevel(900) && !CanClearance.IsEastboundLevel(600), "公制高度层东单西双");
+Check(CanClearance.ToMetricLevel(29100) == 8900 && CanClearance.ToMetricLevel(33000) == -1 && CanClearance.MetricToFeet(9800) == 32100, "英尺与公制高度层换算");
+Check(CanClearance.SuggestLevels(9200, true).SequenceEqual(new[] { 8900, 9500 }), "建议高度层");
+var sidFile = Path.Combine(Path.GetTempPath(), "can-sid-check.txt");
+File.WriteAllLines(sidFile, new[]
+{
+    ";test", "[ZZAA]", "T    EXIT1A       EXIT1A       36L,36R ; PBN", "T    EXIT2B       EXIT2B       18 ; PBN", "T    OTHR1A       OTHR1A       36L ; PBN",
+    "EXIT1A          DE36L                 ---    36L          30.0   112.0   FO", "EXIT1A                /T001/UA        500+   36L          ---    ---",
+    "EXIT1A          EXITP                 ---    ---          30.5   112.5", "EXIT2B          EXITP                 ---    18           30.5   112.5",
+    "OTHR1A          OTHRP                 ---    36L          30.5   111.5", "", "[ZZBB]", "T    XX1A       XX1A       09 ; PBN", "XX1A   XXP   ---  09  1  1",
+});
+CanClearance.UseSidFile(sidFile);
+File.Delete(sidFile);
+Check(CanClearance.GetSids("ZZAA").Count == 3 && CanClearance.GetSids("ZZAA")[0].ExitFix == "EXITP" && CanClearance.GetSids("ZZBB").Count == 1, "读取离场程序与出口点");
+Airspace2.Airports["ZZAA"] = new Airspace2.Airport { ICAOName = "ZZAA", LatLong = new Coordinate(30, 112),
+    Runways = { new Airspace2.Airport.Runway("36L", new Coordinate(30, 112)), new Airspace2.Airport.Runway("18", new Coordinate(30, 112)) } };
+Airspace2.Airports["ZZBB"] = new Airspace2.Airport { ICAOName = "ZZBB", LatLong = new Coordinate(30, 118) }; // 正东
+CanClearance.SettingsPath = Path.Combine(Path.GetTempPath(), "can-clearance-check.json");
+CanClearance.Settings("ZZAA").InitialClimb["36L"] = 1200;
+var clr = FDP2.GetFDRs.First(f => f != free && f.HavePermission && f != second);
+clr.DepAirport = "ZZAA"; clr.DesAirport = "ZZBB"; clr.Route = "ZZAA/18 OTHR1A DCT EXITP W1 ABC"; clr.RFL = 30100; clr.AssignedSSRCode = -1;
+Check(CanClearance.FirstFix(clr) == "EXITP" && CanClearance.RouteSid(clr) == "OTHR1A", "航路首点与航路里的程序");
+var prop = CanClearance.Propose(clr, "36L");
+Check(prop.Sid?.Name == "EXIT1A" && prop.InitialClimbMetres == 1200, "按跑道与首点选程序、跑道起始高度：" + prop.Sid?.Name);
+Check(prop.Checks.Any(c => c.Error && c.Message.Contains("9200")) && prop.SuggestedLevels.SequenceEqual(new[] { 8900, 9500 }), "东向用双数高度层应报错并建议");
+Check(CanClearance.BuildRoute(clr, "36L", "EXIT1A") == "EXIT1A/36L EXITP W1 ABC", "航路改写为 SID/跑道：" + CanClearance.BuildRoute(clr, "36L", "EXIT1A"));
+Check(CanClearance.BuildRoute(clr, "36L", null) == "ZZAA/36L EXITP W1 ABC", "没有程序时 机场/跑道");
+Check(CanClearance.Propose(clr, "18").Sid?.Name == "EXIT2B", "换跑道换程序");
+clr.Route = "OTHRP W1"; 
+Check(CanClearance.Propose(clr, "18").Checks.Any(c => c.Error && c.Message.Contains("36L")), "首点的程序不适用所选跑道");
+clr.Route = "ZZAA/18 OTHR1A DCT EXITP W1 ABC";
+CanClearance.SetRflAsync(clr, CanClearance.MetricToFeet(8900)).GetAwaiter().GetResult();
+CanClearance.IssueAsync(CanClearance.Propose(clr, "36L"), 1200).GetAwaiter().GetResult();
+Check(clr.RFL == 29100 && clr.Route == "EXIT1A/36L EXITP W1 ABC" && clr.SID?.Name == "EXIT1A" && clr.DepartureRunway?.Name == "36L" && clr.CFLUpper == CanClearance.MetricToFeet(1200) &&
+      clr.AssignedSSRCode > 0 && CanClearance.IsCleared(clr) && !CanClearance.Propose(clr).HasErrors, "离线放行：航路、起始高度、应答机、标记");
+Check(CanClearance.Phraseology(CanClearance.Propose(clr), 1200, clr.AssignedSSRCode, false).Contains("使用跑道36L，EXITP-1A离场，起始上修正海压1200m，"), "中文放行指令");
+CanClearance.StoreMetar("ZZAA", "ZZAA 040300Z 01004MPS 9999 FEW030 05/M10 Q1014 NOSIG");
+var zzaa = CanClearance.Settings("ZZAA");
+zzaa.NextZh = "北京进近"; zzaa.NextEn = "Beijing Approach"; zzaa.NextFreq = "120.6";
+Check(CanClearance.Phraseology(CanClearance.Propose(clr), 1500, Convert.ToInt32("5102", 8), false)
+        == clr.Callsign + "，可以按计划航路放行去ZZBB，使用跑道36L，EXITP-1A离场，起始上修正海压1500m，修正海压1014，离地120.6，应答机5102。",
+    "中文指令与用户给的格式一致");
+Check(CanClearance.Phraseology(CanClearance.Propose(clr), 1500, Convert.ToInt32("5102", 8), true).EndsWith("flight plan route, departure runway 36L, EXITP-1A departure, initial climb 1500 meters, QNH1014, dep120.6. squawk 5102."), "英文指令");
+Check(CanClearance.ParseQnh("KJFK 041251Z 00000KT 10SM A2992") == 1013 && CanClearance.ParseQnh("ZBAA 1234Z NOSIG") == null, "QNH 解析");
+CanClearance.SetQnh("ZZAA", 1020);
+Check(CanClearance.Qnh("ZZAA") == 1020, "手动 QNH 优先");
+CanClearance.SetQnh("ZZAA", null);
+zzaa.NextZh = zzaa.NextEn = zzaa.NextFreq = "";
+var clrProposal = CanClearance.Propose(clr);
+Check(CanClearance.FillTemplate("{CALLSIGN} [{SID} 离场 ]跑道 {RWY}", clrProposal with { Sid = null }, 900, -1) == clr.Callsign + " 跑道 36L"
+    && CanClearance.FillTemplate("[应答机 {SQUAWK}]{UNKNOWN}", clrProposal, 900, -1) == "{UNKNOWN}", "模板可选段与未知占位符");
+File.Delete(CanClearance.SettingsPath);
+
+// 进程单的 SID / STAR（vatSys SetSID / SetSTAR，航路首尾 “程序/跑道”）
+var starFile = Path.Combine(Path.GetTempPath(), "can-star-check.txt");
+File.WriteAllLines(starFile, new[] { "[ZZBB]", "T    ABC1A       ABC1A       09 ; PBN", "ABC1A   ABC   ---  ---  1  1", "ABC1A   IF09   ---  09  1  1",
+    "T    OTH2B       OTH2B       09,27 ; PBN", "OTH2B   OTHX   ---  ---  1  1" });
+CanClearance.UseStarFile(starFile);
+File.Delete(starFile);
+Check(CanClearance.GetStars("ZZBB")[0].ExitFix == "ABC", "STAR 进场点取第一个航路点");
+Airspace2.Airports["ZZBB"].Runways.Add(new Airspace2.Airport.Runway("09", new Coordinate(30, 118)));
+Airspace2.Airports["ZZBB"].Runways.Add(new Airspace2.Airport.Runway("27", new Coordinate(30, 118)));
+FDP2.SetArrivalRunway(clr, Airspace2.GetRunway("ZZBB", "09"));
+Check(clr.Route == "EXIT1A/36L EXITP W1 ABC ABC1A/09" && clr.STAR?.Name == "ABC1A" && clr.ArrivalRunway?.Name == "09", "进场跑道自动选进场点在航路里的 STAR：" + clr.Route);
+FDP2.SetSTAR(clr, new Airspace2.SIDSTAR { Name = "OTH2B" });
+Check(clr.Route.EndsWith(" ABC OTH2B/09") && clr.STAR?.Name == "OTH2B", "选 STAR");
+FDP2.SetArrivalRunway(clr, Airspace2.GetRunway("ZZBB", "27"));
+Check(clr.Route.EndsWith(" ABC OTH2B/27"), "STAR 适用新跑道时保留");
+FDP2.SetSTAR(clr, null);
+Check(clr.Route.EndsWith(" ABC ZZBB/27") && clr.STAR == null, "STAR 选 None 时为 目的地/跑道");
+FDP2.SetSID(clr, null);
+Check(clr.Route.StartsWith("ZZAA/36L EXITP") && clr.SID == null, "SID 选 None");
+FDP2.SetSID(clr, new Airspace2.SIDSTAR { Name = "EXIT1A" });
+Check(clr.Route.StartsWith("EXIT1A/36L EXITP") && clr.SID?.Name == "EXIT1A" && clr.DepartureRunway?.Name == "36L" && clr.SIDSTARString == (FDP2.IsDeparted(clr) ? "" : "EXIT1A"), "选 SID");
+FDP2.SetDepartureRunway(clr, Airspace2.GetRunway("ZZAA", "18"));
+Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用的 SID：" + clr.Route);
+
+// VSCS 自定义频率
+Check(Audio.TryParseVhf("118.1", out var hz1) && hz1 == 118100000 && Audio.TryParseVhf("136.975", out _), "VHF 频率解析");
+Check(!Audio.TryParseVhf("117.9", out _) && !Audio.TryParseVhf("137.0", out _) && !Audio.TryParseVhf("abc", out _), "频率范围");
+Check(!Audio.TryLoadFrequency("XXXX_CTR", "118.1", out var freqError) && freqError.Contains("连接"), "未连线不能加频率");
+Console.WriteLine("航班模拟、在线关联、移交、许可高度、标牌共享与权限、跑道、飞行计划、应答机分配、文字消息、放行、VSCS 频率、过期回波和断开均通过。");

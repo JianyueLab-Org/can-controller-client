@@ -29,6 +29,22 @@ public static partial class Network
     public static decimal PrimaryMHz => primaryMHz;
     public static bool PrimaryFrequencySet => primaryMHz != NoFrequency;
     public static List<NetworkATC> GetOnlineATCs { get { lock (controllers) return controllers.Values.ToList(); } }
+    /// <summary>该呼号是否为在线的管制席（观察员不算）。移交只能交给这样的席位（用户要求）。</summary>
+    public static bool IsControllerOnline(string callsign)
+    {
+        if (string.IsNullOrEmpty(callsign)) return false;
+        lock (controllers)
+            return controllers.Values.Any(a => a.IsRealATC && string.Equals(a.Callsign, callsign, StringComparison.OrdinalIgnoreCase));
+    }
+    /// <summary>测试用：直接加入 / 移除在线管制员。</summary>
+    internal static void SetControllerOnline(NetworkATC atc, bool online)
+    {
+        lock (controllers)
+        {
+            if (online) controllers[atc.Callsign] = atc;
+            else controllers.Remove(atc.Callsign);
+        }
+    }
     public static List<NetworkPilot> GetOnlinePilots => IsConnected
         ? Traffic.Tracks.Select(t => t.GetPilot()).Where(p => p != null).ToList() : new();
     public static List<RadioMessage> GetRadioMessages { get { lock (messages) return messages.ToList(); } }
@@ -134,11 +150,7 @@ public static partial class Network
 
     private static void ReceiveText(string from, string to, string body)
     {
-        if (!to.StartsWith('@'))
-        {
-            PrivateMessagesChanged?.Invoke(null, new GenericMessageEventArgs { Message = new GenericMessage { Address = from, Message = body, TimeStamp = DateTime.UtcNow } });
-            return;
-        }
+        if (ReceiveChat(from, to, body)) return;
         var tuned = Audio.VSCSFrequencies.Where(f => f.Transmit || f.Receive).Select(f => f.GetFSDFrequency()).ToHashSet();
         var received = to.Split('&').Select(s => int.TryParse(s.TrimStart('@'), out var code) ? code : -1).Where(tuned.Contains).ToList();
         if (received.Count > 0) StoreRadio(new RadioMessage { Address = from, Message = body, TimeStamp = DateTime.UtcNow, FSDFrequencies = received });

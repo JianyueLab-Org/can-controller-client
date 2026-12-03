@@ -31,18 +31,8 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      # 仓库是 SHA-256 格式，actions/checkout 只支持 SHA-1，所以手动检出当前提交
       - name: 检出
-        shell: bash
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
-          git log -1 --format='%H %s'
+        uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -72,11 +62,16 @@ jobs:
           $version = '${{ steps.version.outputs.version }}'
           dotnet publish src/RadarClient -c Release -r win-x64 --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none `
-            -p:Version=$version -o out/CanRadar
+            -p:Version=$version -o out/can-radar
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Get-ChildItem out/CanRadar -Recurse -Filter *.pdb | Remove-Item
-          if (-not (Test-Path out/CanRadar/CanPlugins/CANPlugin/CANPlugin.dll)) { throw '发布目录缺少 CANPlugin' }
-          Compress-Archive -Path out/CanRadar -DestinationPath "out/CanRadar-$version-win-x64.zip"
+          Get-ChildItem out/can-radar -Recurse -Filter *.pdb | Remove-Item
+          if (-not (Test-Path out/can-radar/CanPlugins/CANPlugin/CANPlugin.dll)) { throw '发布目录缺少 CANPlugin' }
+          # 数据目录（同 vatSys Files）：配置包与导航数据由用户放入，发布时为空文件夹
+          New-Item -ItemType Directory -Force out/can-radar/Files/Profiles, out/can-radar/Files/NavData | Out-Null
+          # Compress-Archive 会丢掉空文件夹，用 ZipFile；压缩包里的顶层文件夹为 can-radar
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path out/can-radar).Path, "$PWD/out/CanRadar-$version-win-x64.zip",
+            [IO.Compression.CompressionLevel]::Optimal, $true)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -88,18 +83,8 @@ jobs:
     name: Linux 编译检查
     runs-on: ubuntu-latest
     steps:
-      # 仓库是 SHA-256 格式，actions/checkout 只支持 SHA-1，所以手动检出当前提交
       - name: 检出
-        shell: bash
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          git -c http.extraheader="$auth" fetch -q --depth 1 origin "$GITHUB_REF"
-          git checkout -q FETCH_HEAD
-          git log -1 --format='%H %s'
+        uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:

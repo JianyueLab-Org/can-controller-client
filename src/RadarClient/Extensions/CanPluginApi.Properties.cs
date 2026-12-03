@@ -113,6 +113,7 @@ public sealed partial class CanPluginApi
             case "release": return Traffic.CoordinateAsync(t, CanTrackAction.Release);
             case "cfl":
                 if (t.GetFDR() is not { } fdr) throw new ArgumentException("该航迹没有飞行计划。");
+                if (!fdr.HavePermission) throw new InvalidOperationException("只有本席已接管或无人接管的航班才能修改标牌。");
                 int feet = (int)N(a, "feet", -1, -1, 99900);
                 FDP2.SetCFL(fdr, -1, feet, feet == 2);
                 break;

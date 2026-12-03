@@ -69,6 +69,8 @@ public class VscsView : Panel
     private readonly Grid _addFreqPanel;
     private readonly ComboBox _addFreqName;
     private readonly CheckBox _addFreqGroup;
+    private readonly TextBox _addFreqValue;
+    private readonly TextBlock _addFreqError;
     private readonly Button _addFreqConfirm;
     private int _addPanelStartCol = -1;
 
@@ -108,6 +110,14 @@ public class VscsView : Panel
 
         _addFreqName = new ComboBox { Classes = { "wcombo" }, Width = 150, Height = 25, IsEditable = true, VerticalAlignment = VerticalAlignment.Center };
         _addFreqGroup = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+        // 配置包和在线管制员里都找不到的席位，填频率即可自定义（如 118.100）。
+        _addFreqValue = new TextBox { Classes = { "wfield" }, Width = 150, Height = 25, PlaceholderText = "自动（席位频率）", VerticalAlignment = VerticalAlignment.Center };
+        _addFreqError = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 240, IsVisible = false };
+        _addFreqError.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Brush.Danger"));
+        _addFreqName.SelectionChanged += (_, _) => ShowKnownFrequency();
+        _addFreqName.KeyUp += (_, _) => ShowKnownFrequency();
+        _addFreqValue.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddFreqConfirm(); } };
+        _addFreqName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddFreqConfirm(); } };
         _addFreqConfirm = new Button { Content = "添加", Classes = { "wbutton" }, Width = 80, Height = 28, HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = new Button { Content = "取消", Classes = { "wbutton" }, Width = 80, Height = 28 };
         _addFreqConfirm.Click += (_, _) => AddFreqConfirm();
@@ -115,15 +125,18 @@ public class VscsView : Panel
         _addFreqPanel = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto"),
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"),
             ColumnSpacing = 6, RowSpacing = 6, IsVisible = false,
         };
         AddCell(_addFreqPanel, new TextBlock { Text = "呼号", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 0, 0);
         AddCell(_addFreqPanel, _addFreqName, 0, 1);
-        AddCell(_addFreqPanel, new TextBlock { Text = "合并？", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 1, 0);
-        AddCell(_addFreqPanel, _addFreqGroup, 1, 1);
-        AddCell(_addFreqPanel, _addFreqConfirm, 2, 0);
-        AddCell(_addFreqPanel, cancel, 2, 1);
+        AddCell(_addFreqPanel, new TextBlock { Text = "频率", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 1, 0);
+        AddCell(_addFreqPanel, _addFreqValue, 1, 1);
+        AddCell(_addFreqPanel, new TextBlock { Text = "合并？", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 2, 0);
+        AddCell(_addFreqPanel, _addFreqGroup, 2, 1);
+        AddCell(_addFreqPanel, _addFreqConfirm, 3, 0);
+        AddCell(_addFreqPanel, cancel, 3, 1);
+        AddCell(_addFreqPanel, _addFreqError, 4, 1);
 
         _surface = new Surface(this);
         Children.Add(_surface);
@@ -202,17 +215,33 @@ public class VscsView : Panel
             _surface.InvalidateVisual();
     });
 
-    /// <summary>加频率的呼号候选：当前席位的扇区呼号 + 管制员信息里的呼号（vatSys LoadAddFreqOptions）。</summary>
+    /// <summary>
+    /// 加频率的呼号候选：当前席位的扇区呼号 + 管制员信息里的呼号（vatSys LoadAddFreqOptions），
+    /// 再加上在线的其他管制员（ATIS 除外）。
+    /// </summary>
     private void LoadAddFreqOptions()
     {
         _addFreqName.Items.Clear();
-        if (MMI.PrimePosition is not { } pos || pos.Sectors.Count == 0) return;
-        var names = pos.Sectors.Select(s => s.Callsign)
-            .Union((pos.ControllerInfo ?? []).Select(c => c.Callsign))
-            .Where(n => !string.IsNullOrEmpty(n));
-        foreach (var n in names) _addFreqName.Items.Add(n);
-        if (!string.IsNullOrEmpty(Network.Callsign) && !_addFreqName.Items.Contains(Network.Callsign))
-            _addFreqName.Items.Add(Network.Callsign);
+        var names = new List<string>();
+        if (MMI.PrimePosition is { } pos)
+            names.AddRange(pos.Sectors.Select(s => s.Callsign).Union((pos.ControllerInfo ?? []).Select(c => c.Callsign)));
+        if (!string.IsNullOrEmpty(Network.Callsign)) names.Add(Network.Callsign);
+        names.AddRange(Network.GetOnlineATCs.Select(a => a.Callsign).Where(c => !c.EndsWith("_ATIS", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(c => c, StringComparer.Ordinal));
+        foreach (var n in names.Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase)) _addFreqName.Items.Add(n);
+    }
+
+    /// <summary>输入的呼号能找到频率时在频率框里提示；找不到时提示需要自定义。</summary>
+    private void ShowKnownFrequency()
+    {
+        var name = (_addFreqName.SelectedItem as string ?? _addFreqName.Text ?? "").Trim();
+        uint hz = SectorsVolumes.Sectors.FirstOrDefault(s => string.Equals(s.Callsign, name, StringComparison.OrdinalIgnoreCase))?.Frequency ?? 0;
+        if (hz == 0 && Network.GetOnlineATCs.FirstOrDefault(a => string.Equals(a.Callsign, name, StringComparison.OrdinalIgnoreCase)) is { } atc &&
+            atc.Frequencies.FirstOrDefault(f => f is > 0 and < 99998) is var fsd && fsd > 0)
+            hz = (uint)(100000 + fsd) * 1000u;
+        _addFreqValue.PlaceholderText = name.Length == 0 ? "自动（席位频率）"
+            : hz > 0 ? Conversions.FrequencyToString(hz) + "（自动）" : "找不到该席位，请填写";
+        _addFreqError.IsVisible = false;
     }
 
     // =====================================================================
@@ -235,6 +264,10 @@ public class VscsView : Panel
                 ShowTextPanel(false);
                 _addFreqPanel.IsVisible = true;
                 _addFreqName.Text = "";
+                _addFreqValue.Text = "";
+                _addFreqError.IsVisible = false;
+                LoadAddFreqOptions();
+                ShowKnownFrequency();
                 _addFreqConfirm.Content = "添加";
                 _addFreqName.Focus();
                 break;
@@ -242,7 +275,12 @@ public class VscsView : Panel
                 ShowTextPanel(false);
                 _addFreqPanel.IsVisible = true;
                 _addFreqConfirm.Content = "修改";
-                if (_selectedFrequency != null) _addFreqName.Text = _selectedFrequency.Name;
+                if (_selectedFrequency != null)
+                {
+                    _addFreqName.Text = _selectedFrequency.Name;
+                    _addFreqValue.Text = Conversions.FrequencyToString(_selectedFrequency.Frequency);
+                }
+                _addFreqError.IsVisible = false;
                 break;
             case PageTypes.DirectText:
                 ShowTextPanel(true);
@@ -573,7 +611,7 @@ public class VscsView : Panel
                 _clickspots.Add(new Clickspot(r, Action.SetupDevices));
                 r = PaintButton(ctx, col, 1, ButtonBrush, DepressedBrush, "扬声器\n全部", "", Audio.VSCSAllToSpeaker, _controlLockout);
                 _clickspots.Add(new Clickspot(r, Action.SpeakerAll));
-                r = PaintButton(ctx, col, 2, ButtonBrush, DepressedBrush, "添加频率", "", depressed: false, !AFV.IsConnected || _controlLockout);
+                r = PaintButton(ctx, col, 2, ButtonBrush, DepressedBrush, "添加频率", "", depressed: false, !Network.IsConnected || _controlLockout);
                 _clickspots.Add(new Clickspot(r, Action.Setup, PageTypes.SetupAddFreq));
                 r = PaintButton(ctx, col, 3, ButtonBrush, DepressedBrush, "监听\nATIS", "", Audio.VSCSATISMonitor is { Receive: true },
                     Audio.VSCSATISMonitor == null || _controlLockout);
@@ -760,7 +798,7 @@ public class VscsView : Panel
                 }
                 break;
             case Action.Setup:
-                if ((PageTypes)spot.Id! != PageTypes.SetupAddFreq || (AFV.IsConnected && !_controlLockout))
+                if ((PageTypes)spot.Id! != PageTypes.SetupAddFreq || (Network.IsConnected && !_controlLockout))
                     Page = (PageTypes)spot.Id!;
                 break;
             case Action.Group:
@@ -852,9 +890,18 @@ public class VscsView : Panel
 
     private void AddFreqConfirm()
     {
-        var name = _addFreqName.Text?.Trim() ?? "";
-        if (name.Length == 0) return;
-        Audio.LoadFrequency(name.ToUpperInvariant(), _addFreqGroup.IsChecked == true);
+        var name = (_addFreqName.Text ?? "").Trim();
+        var custom = (_addFreqValue.Text ?? "").Trim();
+        // 修改：先去掉原来的频率，失败时放回去。
+        var old = _page == PageTypes.SetupEditFreq ? _selectedFrequency : null;
+        if (old != null) Audio.RemoveFrequency(old);
+        if (!Audio.TryLoadFrequency(name, custom, out var error))
+        {
+            if (old != null) Audio.RestoreFrequency(old);
+            _addFreqError.Text = error;
+            _addFreqError.IsVisible = true;
+            return;
+        }
         Page = PageTypes.Setup;
     }
 }

@@ -8,7 +8,8 @@ namespace RadarClient.Views.Windows;
 /// <summary>将 vatSys 的嵌套分栏、跨行和定宽字段计算成可重复使用的进程单几何。</summary>
 internal sealed class StripLayoutTemplate
 {
-    internal sealed record Cell(XElement Item, Rect Bounds, XElement? Colours);
+    /// <summary>ItemColours：字段自己的 Colours（vatSys 里 State / Default 都按进程单文字色）；SectionColours：所在分栏的。</summary>
+    internal sealed record Cell(XElement Item, Rect Bounds, XElement? ItemColours, XElement? SectionColours);
     internal sealed record Section(Rect Bounds, BorderFlags Border, XElement? Colours);
     internal List<Cell> Cells { get; } = [];
     internal List<Section> Sections { get; } = [];
@@ -72,7 +73,7 @@ internal sealed class StripLayoutTemplate
             foreach (var item in line.Element("StripItems")?.Elements() ?? [])
             {
                 var w = Math.Max(1, Number(item, "MinLength", 1)) * ((string?)item.Attribute("FontSize") is "Large" or "XtraLarge" ? 8 : 7) + 2;
-                Cells.Add(new(item, new Rect(origin.X + x, origin.Y + height, w, h), item.Element("Colours") ?? colours));
+                Cells.Add(new(item, new Rect(origin.X + x, origin.Y + height, w, h), item.Element("Colours"), colours));
                 x += w;
             }
             height += h;

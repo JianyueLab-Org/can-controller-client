@@ -1,0 +1,67 @@
+# 未实现功能清单（逐项实现）
+
+对照 vatSys 源码（`G:\vatSys\source-code\vatSys\vatsys`）逐项核对，2026-12-03 建立。做完一项就把 ⬜ 改成 ✅ 并写一句验证方式。
+顺序按依赖和对实际管制的影响排：先联网共享、管制必需，再显示工具，最后辅助窗口。
+
+## 第一组：联网与标牌（管制必需）
+
+| # | 功能 | vatSys 来源 | 状态 |
+|---|---|---|---|
+| 1 | 标牌数据同步 FSD：CFL（TA，高度块编码）、操作信息（SC）、全局操作信息（GD）、指配应答机（BC）、起降跑道（航路首尾 + $AM）；WhoHas / IH 给后上线的席位补数据；只有本席跟踪或无人跟踪才能改，收到非跟踪者的修改忽略；服务器拒绝时恢复原值 | `FDP2.SetCFL/SetLabelData/SetGlobalOps/SetASSR/SetArrivalRunway`、`Network.SendCFL/SendScratchpad/SendGlobalOps/SendASSR/SendWhoHas`、WhoHas 分支 | ✅ FsdCheck（模拟服务器 + 真实 can-fsd）、TrafficCheck |
+| 2 | 飞行计划窗口：修改 / 新建计划（$AM 发 SERVER），RFL、航路、备降、备注等字段 | `FlightPlanWindow`、`Network.SendFlightPlanChange/SendNewFlightPlan` | ✅ MOD / CREATE / 系统键（SSR、操作信息、PRL、CFL、跑道）、联机查询（$CQ FP）；机型设备按 vatSys 拆分；FsdCheck、TrafficCheck。激活 / 起飞 / 关联 / 取消依赖未移植的 FDP2 状态机，留到后面 |
+| 3 | 指配应答机：自动分配（SSRAssignment.xml）、飞行计划窗口 SSR 字段 | `SquawkAssignment`、`FDP2.SetASSR` | ✅ 规则匹配、排除组、占用检查同 vatSys；飞行计划窗口 SSR 留空 = 自动分配；进程单 ASSR 点击 → 自动分配菜单；顺带补了进程单全局 / 本地操作信息（显示与就地输入）和 ATD 项。TrafficCheck |
+| 4 | 管制员消息 / 私聊（ChatWindow、呼号输入框）、系统消息 | `ChatWindow`、`MainForm.pmCallsignTextField_OnReturn` | ✅ 三种聊天窗口（系统 / 管制员 @49999 / 私聊），未读数、私聊列表（中键删除）、发送 → 呼号与在线管制员；分流照 vatSys。TrafficCheck + 截图 |
+| 5 | 广播（BroadcastWindow）、请求监督员（RequestHelpWindow） | `Network.SendBroadcast/SendSupervisorMessage` | ✅ 广播须监督员等级；请求监督员发 Wallop（*S），空内容同 vatSys |
+| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/vatSys/Inhibit.cs`）；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 禁用过滤。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测；快速标记的抑制等快速标记（第 24 项） |
+| 7 | 查找呼号 / 航路点（菜单输入框 + Find 键，`PaintFoundLocation`） | `MainForm.findTextField`、`ASDControlDX.ShowFoundItem` | ⬜ |
+| 8 | 航路显示 / 隐藏 / 改航（Route、HideRoutes、Reroute 键） | `ASDControlDX.PaintRoutes` | ⬜ |
+| 9 | 列表 → 隐藏未知航班 | `hideUnknownFlights` | ⬜ |
+
+## 第二组：雷达显示工具
+
+| # | 功能 | vatSys 来源 | 状态 |
+|---|---|---|---|
+| 10 | 短期航路探测 SRP（时间 / 距离 / 默认 / 复位、SRP 键） | `ASDControlDX` SRP | ⬜ |
+| 11 | 方位距离线 BRL（菜单与 BRL 键） | `PaintBRLs` | ⬜ |
+| 12 | 冲突区域 LATC、最接近点 TOP | `PaintLATCs`、`PaintTOPs` | ⬜ |
+| 13 | 文本区、经纬度点（添加 / 全部删除） | `PaintTextAreas`、`PaintLatLonPoints` | ⬜ |
+| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | ⬜ |
+| 15 | 管制员列表（ATC List，可移动） | `PaintATCList` | ⬜ |
+| 16 | 可见中心：手动设置（VisCenterWindow）、显示 | `PaintVisRange` | ⬜ |
+| 17 | 限制区（RestrictedAreas.xml、RestrictedAreaWindow、动态限制区地图） | `RestrictedAreas`、`DisplayMaps.UpdateDynamicRMaps` | ⬜ |
+| 18 | 高度过滤 / SSR 过滤、禁用过滤、抑制列表、FPASD | `FiltersMenuControl` | ⬜ |
+| 19 | 显示设置：亮度 7 项、字号、引线长度 | `DisplaySettingsWindow` | ⬜ |
+| 20 | 闪烁（移交、告警，600 ms） | `FlashShareTimer` | ⬜ |
+| 21 | 地形高度 | `DEM`、`PaintTerrainHeights` | ⬜ |
+
+## 第三组：设置与辅助窗口
+
+| # | 功能 | vatSys 来源 | 状态 |
+|---|---|---|---|
+| 22 | 设置持久化（席位、亮度、字号、SRP / 矢量 / 历史点、窗口位置…） | `Properties.Settings` | ⬜ |
+| 23 | 风分量计算 | `CrosswindCalculatorWindow` | ⬜ |
+| 24 | 快速标记（QuickTagWindow） | `QuickTag` | ⬜ |
+| 25 | 发送“联系我”、请求休息 | `Network.SendContactMe` | ⬜ |
+| 26 | SELCAL | `SELCALWindow`、`Network.SendSELCAL` | ⬜ |
+| 27 | 通播编辑器 / 请求（ATIS）、AIS 请求与显示（METAR） | `ATISEditorWindow`、`METWindow`、`MET` | ⬜ |
+| 28 | 预计（ESTWindow）与 EST 报文 | `Network.SendEST` | ⬜ |
+| 29 | 踢出（KillWindow，监督员）、调试窗口 | `Network.SendKillRequest` | ⬜ |
+| 30 | 浏览器窗口（配置包网页） | `BrowserWindow` | ⬜ |
+| 31 | 进场列表 / 进场管理（AMAN） | `SequenceWindow`、SequenceLadder | ⬜ |
+| 32 | GRIB 高空风 | `GRIB` | ⬜ |
+| 33 | CPDLC | `CPDLC`、`MessageEditorWindow` | ⬜ |
+| 34 | 音频设置、语音 / 内话（AFV） | `AudioSettingsWindow`、`AFV` | ⬜（独立大项，需先定语音方案） |
+
+## 清单外（用户追加）
+
+| 项 | 状态 |
+|---|---|
+| 放行页面（窗口 → 放行；航班菜单“放行…”）：`src/vatSys/Clearance.cs` + `Views/Windows/ClearanceWindow.cs` | ✅ 逻辑类似 VATPRC CLR 插件但全部自写（**不读、不用该插件及其数据文件**，许可禁止）。离场程序取 NavData `sids.txt`，起始高度按机场 / 跑道在页面里设（默认 900 米），检查跑道、SID 与首点、公制高度层与东西向、应答机；放行写航路首段（DEP/RWY SID）、SSR、CFL 并同步 FSD。“已放行”只在本席。指令用模板（`clearance.json` 的 "*" 项，页面“模板…”编辑，`[ ]` 可选段）。无翼展检查（没有可用数据源）。默认指令按用户给的格式：“…可以按计划航路放行去{目的地}，跑道…，…离场，起始高度修正海压…m，修正海压…，离地后联系…，应答机…”，英文同构。QNH 联机时向服务器要 METAR（`$AX…:SERVER:METAR:机场` → `$AR`），可手填；离地后联系的席位按机场设置（选扇区自动填英文名与频率，中文名手填） |
+| VSCS 加频率：配置包扇区、在线管制员，找不到的席位可自定义频率（118–136.975） | ✅ 连上 FSD 即可加（原来要 AFV，从未可用）；语音仍未接，频率只用于文字和主频率 |
+| 标牌归属：后上线时由 WhoHas 的 IH 回答得知他席已接管的航班（vatSys IHaveTargetReceived），不再显示为无人跟踪而可修改 | ✅ TrafficCheck、FsdCheck |
+| 只能移交给在线的管制席：移交列表只列在线席位，`Traffic.CoordinateAsync` 也拒绝不在线的对象（离线模拟同样） | ✅ TrafficCheck |
+| 放行航路用 Navigraph / vatSys 写法：开头 “SID/跑道”（无程序时 “机场/跑道”）再接航路；指令按用户给的中英文原文（SID 读作 出口点-编号，如 AVBOX-9X） | ✅ TrafficCheck |
+| 进程单按 vatSys StripPanelDX：分栏颜色（边框用前景色）、字段颜色（有自己 Colours 时 State/Default = 进程单文字色，否则呼号 / CFL / 指示箭头用状态色）、外框 2 像素（选中为状态色）、箭头图形、CFL 块显示 BLK、跑道 / 程序起飞前离场起飞后进场、管制扇区显示名称；点击区域补上 Strip_SIDSTAR（选 SID / STAR）、Strip_Controller（左键移交、右键扇区）、Strip_SIDSTAR_Expand / CFL_Expand / Point_Expand、Label_NewCFL_Toggle、Strip_Delete 先确认 | ✅ 截图；⬜ Strip_State / ATD / Point / ETO / MPR 依赖未移植的 FDP2 |
+| 应答机与指配编码不符：进程单呼号上方加一行“应答机应为 xxxx（现 yyyy）” | ✅ |
+| 进程单选进场程序与跑道：`FDP2.SetSID/SetSTAR/SetArrivalRunway/SetDepartureRunway`，航路首尾 “程序/跑道”，换跑道时保留仍适用的程序或按进出场点自动选；STAR 来自 NavData stars.txt | ✅ TrafficCheck |
+| 修改计划全部同步 FSD：`FDP2.ModifyRoute`（须权限，$AM，被拒恢复）、`FDP2.TryCreateFDR`（同完整 $AM） | ✅；PRL、绕飞、SAR、本地操作信息仍只在本席（vatSys 同样不发） |

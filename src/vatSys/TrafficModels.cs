@@ -98,17 +98,6 @@ public static partial class FDP2
         Plugin.Plugins.OnUpdateFDR(fdr);
     }
 
-    public static void SetCFL(FDR fdr, int lowerLevel, int upperLevel, bool visual, bool sendMessage = true)
-    {
-        if (fdr == null) return;
-        if (upperLevel >= 0 && lowerLevel > upperLevel) (lowerLevel, upperLevel) = (upperLevel, lowerLevel);
-        fdr.CFLLower = lowerLevel;
-        fdr.CFLUpper = upperLevel;
-        fdr.CFLVisual = visual;
-        Notify(fdr);
-        Traffic.NotifyChanged();
-    }
-
     public partial class FDR : INotifyPropertyChanged
     {
         public enum FDRStates { STATE_NULL, STATE_FINISHED, STATE_SUSPENDED, STATE_INACTIVE, STATE_PREACTIVE, STATE_COORDINATED, STATE_UNCONTROLLED, STATE_HANDOVER_FIRST, STATE_CONTROLLED, STATE_HANDOVER, STATE_INHIBITED }
@@ -133,7 +122,6 @@ public static partial class FDP2
         public TimeSpan EET { get; set; }
         public RDP.RadarTrack CoupledTrack { get; internal set; }
         public FDRStates State { get; internal set; }
-        public bool HavePermission => true;
         public bool IsHandoff => State is FDRStates.STATE_HANDOVER_FIRST or FDRStates.STATE_HANDOVER;
         public bool IsTrackedByMe => State is FDRStates.STATE_CONTROLLED or FDRStates.STATE_HANDOVER;
         public bool IsTracked => ControllerTracking != null || IsTrackedByMe || IsHandoff;
