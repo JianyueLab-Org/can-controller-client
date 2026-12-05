@@ -28,6 +28,8 @@ public partial class ConnectWindow : Window
     private bool _showSessionStatus;
     private bool _saveFailed;
     private string? _credentialProblem;
+    // 系统凭据库读失败后本进程不再重试（Linux 上每次可能卡到 10 秒超时）；保存成功后清除
+    private static bool _credentialReadFailed;
 
     public ConnectWindow()
     {
@@ -272,16 +274,18 @@ public partial class ConnectWindow : Window
 
     private void LoadRememberedPassword()
     {
-        try
+        if (!_credentialReadFailed)
         {
-            if (CredentialStore.Read() is { } password) PasswordField.Text = password;
-            else RememberPasswordBox.IsChecked = false; // 没存过，或是别的电脑 / 别的用户存的，已作废
+            try
+            {
+                if (CredentialStore.Read() is { } password) PasswordField.Text = password;
+                else RememberPasswordBox.IsChecked = false; // 没存过，或是别的电脑 / 别的用户存的，已作废
+                return;
+            }
+            catch (IOException) { _credentialReadFailed = true; }
         }
-        catch (IOException)
-        {
-            RememberPasswordBox.IsChecked = false;
-            _credentialProblem = "系统凭据库不可用，请重新输入密码";
-        }
+        RememberPasswordBox.IsChecked = false;
+        _credentialProblem = "系统凭据库不可用，请重新输入密码";
     }
 
     /// <summary>null 表示删除。凭据库不可用时不保存，也不退回明文。</summary>
@@ -291,6 +295,7 @@ public partial class ConnectWindow : Window
         {
             CredentialStore.Save(password);
             _credentialProblem = null;
+            _credentialReadFailed = false;
         }
         catch (IOException)
         {
