@@ -125,7 +125,7 @@ public partial class MainWindow : Window
         Asd.LoadPosition(position);
         MMI.MainASDCentre = Asd.DisplayCentre;
         Traffic.SetPosition(position);
-        Vm.PositionName = position?.Name ?? "Position"; // vatSys SetPosition：positionToolStripDisplay.Text = position.Name
+        Vm.PositionName = PositionText();
         Vm.RangeText = Asd.Range.ToString();
     }
 
@@ -141,6 +141,7 @@ public partial class MainWindow : Window
                 CanFsd.UpdatePosition(session.Range, centre.Latitude, centre.Longitude, frequency);
         }
         Vm.Frequency = FrequencyText();
+        CheckEmergencies();
     }
 
     /// <summary>
@@ -160,6 +161,11 @@ public partial class MainWindow : Window
         return list.Count == 0 ? "199.998" : string.Join("  ", list);
     }
 
+    /// <summary>左上角：连线后显示登录呼号（用户要求），未连线时显示席位名（vatSys positionToolStripDisplay）。</summary>
+    private string PositionText() =>
+        CanFsd.State == CanFsdState.Connected && CanFsd.Current is { Callsign.Length: > 0 } login ? login.Callsign
+            : Asd.DisplayPosition?.Name ?? "Position";
+
     private void OnConnectionChanged() => Dispatcher.UIThread.Post(() =>
     {
         ConnectionMenu.Header = CanFsd.State switch
@@ -169,7 +175,7 @@ public partial class MainWindow : Window
             _ => "连接…"
         };
         ConnectionMenu.SetValue(ToolTip.TipProperty, CanFsd.Status);
-        Vm.PositionName = Asd.DisplayPosition?.Name ?? "Position";
+        Vm.PositionName = PositionText();
         Vm.Online = CanFsd.State == CanFsdState.Connected; // vatSys SetPositionNetworkCheck
         Vm.Frequency = FrequencyText();
     });
@@ -339,7 +345,7 @@ public partial class MainWindow : Window
     {
         Asd.InvalidateVisual();
         foreach (var w in _openWindows.Values)
-            w.FindControl<AsdView>("Asd")?.InvalidateVisual();
+            NameScope.GetNameScope(w)?.Find<AsdView>("Asd")?.InvalidateVisual();
     }
 
     private void OnDynamicInfillClick(object? sender, RoutedEventArgs e)
@@ -384,11 +390,9 @@ public partial class MainWindow : Window
             return;
         }
         var type = typeof(MainWindow).Assembly.GetType("RadarClient.Views.Windows." +
-            (name.StartsWith("StripWindow/", StringComparison.Ordinal) ? "StripWindow"
-                : name.StartsWith("ChatWindow/", StringComparison.Ordinal) ? "ChatWindow" : name));
+            (name.StartsWith("StripWindow/", StringComparison.Ordinal) ? "StripWindow" : name));
         if (type is null || Activator.CreateInstance(type) is not Window window) return;
         if (window is Windows.StripWindow strips) strips.Configure(name);
-        if (window is Windows.ChatWindow chat) { chat.Configure(name); ClearUnread(name); }
         // 第二 ASD（空中）/ 地面窗口：用当前配置包显示真实地图，窗口自己的席位 / 地图菜单（vatSys ASDWindow / ASMGCSWindow）
         if (NameScope.GetNameScope(window)?.Find<AsdView>("Asd") is { } asd && vatsys.Profile.Loaded)
         {

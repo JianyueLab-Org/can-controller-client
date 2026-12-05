@@ -32,7 +32,7 @@ public partial class RequestHelpWindow : Window
             try
             {
                 await Network.SendWallopAsync(textField.Text ?? "");
-                MMI.HostInvoke(() => (Owner as MainWindow)?.OpenWindowByName("ChatWindow/System"));
+                MMI.HostInvoke(() => (Owner as MainWindow)?.ShowMessages(null));
                 Close();
             }
             catch (Exception ex) { Errors.Add(new Exception("请求监督员失败：" + ex.Message), "FSD"); }

@@ -5,7 +5,7 @@ namespace RadarClient.Views.Windows;
 // 仅记住表单的非密码字段。密码由本次打开的连接窗口持有。
 internal sealed record ConnectPreferences(string Host = "", string Callsign = "", string RealName = "",
     string Cid = "", int Rating = 1, int Facility = 0, int Range = 200, string ControllerInfo = "",
-    string? Profile = null, string? Position = null)
+    string? Profile = null, string? Position = null, int Port = 6809)
 {
     private static string FilePath => Path.Combine(vatsys.Helpers.GetClientDataFolder(), "connection.json");
 

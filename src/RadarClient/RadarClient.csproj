@@ -44,18 +44,21 @@
 
   <!-- 主目录结构（仿 vatSys）：Plugins\、wav\、Files\（配置包、导航数据、默认颜色等）放在 exe 旁边；单文件发布时不打进 exe -->
   <ItemGroup>
-    <None Include="Plugins\**\*;wav\**\*;Files\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- Aliases\：快捷短语（CRC 格式），程序读 Alias.txt，Alias.example.txt 是说明 -->
+    <None Include="Plugins\**\*;wav\**\*;Files\**\*;Aliases\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="CanPlugins\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../../docs/CAN_PYTHON_UI_API.md" Link="CanPlugins/CAN_PYTHON_UI_API.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="PluginSdk\python\*.py;PluginExamples\python-sample\*.py;PluginExamples\python-sample\plugin.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <!--
-    自带的 CAN 插件（plugins/*）：引用本程序集，所以不能做项目引用；客户端编译完后再编译它们，
-    放到输出目录的 CanPlugins\<名称>\，发布时一起复制到发布目录。
+    自带的插件（plugins/*）：引用本程序集 / 兼容层，所以不能做项目引用；客户端编译完后再编译它们，
+    放到输出目录的 Folder（CAN 插件在 CanPlugins\<名称>\，vatSys 插件 VCH 在 Plugins\VCH\），发布时一起复制到发布目录。
   -->
   <ItemGroup>
-    <CanPluginProject Include="../../plugins/CANPlugin/CANPlugin.csproj" Name="CANPlugin" />
+    <CanPluginProject Include="../../plugins/CANPlugin/CANPlugin.csproj" Name="CANPlugin" Folder="CanPlugins/CANPlugin/" />
+    <!-- VCH（地面请求 / 待命 / CTL / CFT / 提醒 / 地面列表，GPL v3）：vatSys 插件，只在 Windows 加载 -->
+    <CanPluginProject Include="../../plugins/VCH/VCH.csproj" Name="VCH" Folder="Plugins/VCH/" Condition="'$(IsWindowsBuild)' == 'true'" />
   </ItemGroup>
   <PropertyGroup>
     <_CanPluginRemove>RuntimeIdentifier;SelfContained;PublishSingleFile;IncludeNativeLibrariesForSelfExtract;OutputPath;_CommandLineDefinedOutputPath;PublishDir;DebugType</_CanPluginRemove>
@@ -64,13 +67,15 @@
     <MSBuild Projects="@(CanPluginProject)" Targets="Restore" RemoveProperties="$(_CanPluginRemove)"
              Properties="TargetFramework=$(TargetFramework);Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
     <MSBuild Projects="@(CanPluginProject)" Targets="Build" RemoveProperties="$(_CanPluginRemove)"
-             Properties="TargetFramework=$(TargetFramework);Configuration=$(Configuration);CanClientDir=$([System.IO.Path]::GetFullPath('$(OutDir)'));OutDir=$([System.IO.Path]::GetFullPath('$(OutDir)'))CanPlugins/%(CanPluginProject.Name)/" />
+             Properties="TargetFramework=$(TargetFramework);Configuration=$(Configuration);CanClientDir=$([System.IO.Path]::GetFullPath('$(OutDir)'));OutDir=$([System.IO.Path]::GetFullPath('$(OutDir)'))%(CanPluginProject.Folder)" />
   </Target>
   <Target Name="PublishCanPlugins" AfterTargets="Publish">
     <ItemGroup>
       <_CanPluginFiles Include="$(OutDir)CanPlugins/**/*" Exclude="$(OutDir)CanPlugins/**/*.pdb" />
+      <_VchPluginFiles Include="$(OutDir)Plugins/VCH/**/*" Exclude="$(OutDir)Plugins/VCH/**/*.pdb" />
     </ItemGroup>
     <Copy SourceFiles="@(_CanPluginFiles)" DestinationFiles="@(_CanPluginFiles->'$(PublishDir)CanPlugins/%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(_VchPluginFiles)" DestinationFiles="@(_VchPluginFiles->'$(PublishDir)Plugins/VCH/%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
 
 </Project>

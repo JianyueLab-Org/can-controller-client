@@ -12,6 +12,23 @@ public static partial class Traffic
     public static bool IsLocalController(string callsign) => IsLocal(callsign);
     private static bool IsLocal(string callsign) => callsign.Length != 0 && string.Equals(callsign, LocalController, StringComparison.OrdinalIgnoreCase);
     public static bool IsNetworkTraffic => online;
+
+    /// <summary>有移交给本席（进入移交入）。界面用来播放提示音。</summary>
+    public static event Action<Track> HandoffRequested;
+
+    /// <summary>本席移交出的航班被对方接受。</summary>
+    public static event Action<Track> HandoffAccepted;
+
+    /// <summary>后管辖到期的航班按当前协调重新定状态（vatSys PostJurisdictionTimeout_Elapsed）。</summary>
+    internal static void ExpirePostJurisdiction(DateTime now)
+    {
+        foreach (var t in snapshot)
+            if (t.State == MMI.HMIStates.PostJurisdiction && now >= t.PostJurisdictionUntil)
+            {
+                t.PostJurisdictionUntil = DateTime.MinValue;
+                Restate(t);
+            }
+    }
     private static void ListenForHandoffs()
     {
         CanFsd.TrackChanged += change => MMI.HostInvoke(() =>
@@ -56,11 +73,20 @@ public static partial class Traffic
         t.SimulatedAcceptance = DateTime.MaxValue;
         if (IsLocal(peer)) t.State = MMI.HMIStates.HandoverIn;
         else if (IsLocal(owner)) t.State = peer == "" ? MMI.HMIStates.Jurisdiction : MMI.HMIStates.HandoverOut;
-        else if (previous is MMI.HMIStates.HandoverOut or MMI.HMIStates.Jurisdiction or MMI.HMIStates.PostJurisdiction)
+        else if (previous is MMI.HMIStates.HandoverOut or MMI.HMIStates.Jurisdiction ||
+                 (previous == MMI.HMIStates.PostJurisdiction && DateTime.UtcNow < t.PostJurisdictionUntil))
             t.State = MMI.HMIStates.PostJurisdiction;
         else if (owner != "" || t.GetFDR() == null) t.State = MMI.HMIStates.NonJurisdiction;
         else t.State = t.GetRadarTrack() == null ? MMI.HMIStates.Preactive : MMI.HMIStates.Announced;
         ApplyInhibit(t);
+        if (t.State != previous)
+        {
+            // vatSys MMI.SetTrackState：后管辖 20 秒后自动转为非管辖（Tick 里检查）。新的移交 / 后管辖重新闪烁。
+            if (t.State == MMI.HMIStates.PostJurisdiction) t.PostJurisdictionUntil = DateTime.UtcNow.AddSeconds(20);
+            if (t.State is MMI.HMIStates.PostJurisdiction or MMI.HMIStates.HandoverIn) t.FlashAcknowledged = false;
+            if (t.State == MMI.HMIStates.HandoverIn) HandoffRequested?.Invoke(t);
+            else if (previous == MMI.HMIStates.HandoverOut && t.State == MMI.HMIStates.PostJurisdiction) HandoffAccepted?.Invoke(t);
+        }
         if (t.GetFDR() is { } fdr)
         {
             UpdateFlightCoordination(t, fdr);

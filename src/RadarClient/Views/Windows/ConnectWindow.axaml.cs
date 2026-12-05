@@ -1,3 +1,4 @@
+using RadarClient.Extensions;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using vatsys;
@@ -6,14 +7,8 @@ namespace RadarClient.Views.Windows;
 
 public partial class ConnectWindow : Window
 {
-    private sealed record Server(string Name, string Host)
-    {
-        public override string ToString() => Name;
-    }
-
-    private static readonly Server[] Servers = [
-        new("CAN", "fsd.ceruleanavi.net"), new("CAN备用", "208.68.182.8"), new("Sweatbox", "208.68.182.70")
-    ];
+    // 服务器列表从 CAN API 取（ServerDirectory），取到前和取不到时用内置列表；上次用的服务器不在列表里时保留在末尾。
+    private static IReadOnlyList<FsdServer>? _directory;
     // 顺序对应 FSD 的席位类型 0～6、等级 1～12。
     private static readonly string[] Facilities = [
         "观察员（OBS）", "飞行服务（FSS）", "放行（DEL）", "地面（GND）",
@@ -36,7 +31,6 @@ public partial class ConnectWindow : Window
     public ConnectWindow()
     {
         InitializeComponent();
-        serverDropDown.ItemsSource = Servers;
         positionDropDown.ItemsSource = Facilities;
         ratingDropDown.ItemsSource = Ratings;
 
@@ -45,7 +39,8 @@ public partial class ConnectWindow : Window
         RealNameField.Text = session?.RealName ?? _saved.RealName;
         IDField.Text = session?.Cid ?? _saved.Cid;
         ratingDropDown.SelectedIndex = Math.Clamp((session?.Rating ?? _saved.Rating) - 1, 0, Ratings.Length - 1);
-        serverDropDown.SelectedItem = Servers.FirstOrDefault(s => s.Host == (session?.Host ?? _saved.Host)) ?? Servers[0];
+        SetServers(_directory ?? ServerDirectory.Fallback, session?.Host ?? _saved.Host, session != null ? null : _saved.Port);
+        _ = LoadServersAsync();
         ConfigureCallsigns(session, opening: true);
         _configuring = false;
 
@@ -162,11 +157,43 @@ public partial class ConnectWindow : Window
         return definition == null ? "" : string.Join(Environment.NewLine, definition.Lines);
     }
 
+    private async Task LoadServersAsync()
+    {
+        var list = await ServerDirectory.FetchFsdAsync();
+        if (list == null) return;
+        _directory = list;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_closed) return;
+            var current = serverDropDown.SelectedItem as FsdServer;
+            bool was = _configuring;
+            _configuring = true;
+            SetServers(list, current?.Host ?? _saved.Host, current?.Port ?? _saved.Port);
+            _configuring = was;
+        });
+    }
+
+    private void SetServers(IReadOnlyList<FsdServer> list, string host, int? port)
+    {
+        var items = list.ToList();
+        FsdServer? Match() => items.FirstOrDefault(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && (port == null || s.Port == port))
+            ?? items.FirstOrDefault(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase));
+        var selected = Match();
+        if (selected == null && !string.IsNullOrEmpty(host))
+        {
+            selected = ServerDirectory.Fallback.FirstOrDefault(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase))
+                ?? new FsdServer("上次使用的服务器", host, port ?? 6809);
+            items.Add(selected);
+        }
+        serverDropDown.ItemsSource = items;
+        serverDropDown.SelectedItem = selected ?? items.FirstOrDefault();
+    }
+
     private CanFsdLogin ReadLogin()
     {
         var centre = MMI.MainASDCentre;
         var frequency = 199.998m; // 上线时未开频（vatSys 同样显示 199.998），在 VSCS 上点“发射”后才有主频率
-        return new CanFsdLogin(((Server?)serverDropDown.SelectedItem)?.Host ?? "", Callsign,
+        return new CanFsdLogin((serverDropDown.SelectedItem as FsdServer)?.Host ?? "", Callsign,
             RealNameField.Text?.Trim() ?? "", IDField.Text?.Trim() ?? "", ratingDropDown.SelectedIndex + 1,
             positionDropDown.SelectedIndex, rangeDropDown.SelectedItem as int? ?? 0, centre.Latitude,
             centre.Longitude, frequency, CNTInfo.Text ?? "");
@@ -216,14 +243,15 @@ public partial class ConnectWindow : Window
         CallsignComboField.Text = login.Callsign;
         _configuring = false;
         Save(login);
-        try { await CanFsd.ConnectAsync(login, password); }
+        try { await CanFsd.ConnectAsync(login, password, (serverDropDown.SelectedItem as FsdServer)?.Port ?? 6809); }
         catch (InvalidOperationException) { RefreshState(); }
     }
 
     private void Save(CanFsdLogin login)
     {
         _saved = new ConnectPreferences(login.Host, login.Callsign, login.RealName, login.Cid, login.Rating,
-            login.Facility, login.Range, login.ControllerInfo, vatsys.Profile.DatasetPath, MMI.PrimePosition?.Name);
+            login.Facility, login.Range, login.ControllerInfo, vatsys.Profile.DatasetPath, MMI.PrimePosition?.Name,
+            serverDropDown.SelectedItem is FsdServer server && server.Host == login.Host ? server.Port : _saved.Port);
         _saveFailed = !_saved.TrySave();
     }
 

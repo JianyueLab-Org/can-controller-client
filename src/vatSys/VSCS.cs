@@ -46,11 +46,13 @@ public sealed partial class VSCSFrequency
     public event EventHandler ReceiveChanged;
     public event EventHandler ReceivingChanged;
 
+    // 语音开关（CRC Voice Switch）的规则，所有界面共用：发射必然接收；关接收同时关发射；耦合只在发射时有效。
     public bool Receive
     {
         get => receive;
         set
         {
+            if (!value && transmit) Transmit = false;
             receive = value;
             if (!receive) receiving = false;
             if (receive && IsHF && !AFV.UseHfSquelch) receiving = true;
@@ -64,9 +66,49 @@ public sealed partial class VSCSFrequency
         set
         {
             transmit = value;
+            if (value && !receive) Receive = true;
+            if (!value && (crossCouple || crossCoupleAcross)) { crossCouple = crossCoupleAcross = false; SpeakerChanged?.Invoke(this, EventArgs.Empty); }
             TransmitChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+
+    private bool speaker, crossCouple, crossCoupleAcross;
+
+    /// <summary>跨频率交叉耦合（CRC XCA）：打开时同时算作耦合（XC 也亮），须在发射。</summary>
+    public bool CrossCoupleAcross
+    {
+        get => crossCoupleAcross;
+        set
+        {
+            if (value && !transmit) Transmit = true;
+            crossCoupleAcross = value;
+            if (value) crossCouple = true;
+            SpeakerChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>声音走扬声器（否则走耳机），CRC SPKR。语音尚未接入，只保存选择。</summary>
+    public bool Speaker
+    {
+        get => speaker;
+        set { speaker = value; SpeakerChanged?.Invoke(this, EventArgs.Empty); }
+    }
+
+    /// <summary>交叉耦合（CRC XC）：须在发射。</summary>
+    public bool CrossCouple
+    {
+        get => crossCouple;
+        set
+        {
+            if (value && !transmit) Transmit = true;
+            crossCouple = value;
+            if (!value) crossCoupleAcross = false;
+            SpeakerChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>扬声器或耦合变化。</summary>
+    public event EventHandler SpeakerChanged;
 
     public bool Receiving
     {

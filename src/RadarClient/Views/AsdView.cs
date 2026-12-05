@@ -351,7 +351,10 @@ public partial class AsdView : Control
         else if (e.InitialPressMouseButton == MouseButton.Middle && _quickPan) EndQuickPan();
     }
 
-    /// <summary>滚轮缩放（ZoomWithWheel）：向上范围 ×0.8，向下 ×1.25，四舍五入到整数海里。</summary>
+    /// <summary>
+    /// 滚轮缩放（ZoomWithWheel）：向上范围 ×0.8，向下 ×1.25，四舍五入到整数海里。
+    /// 以鼠标所在位置为中心缩放（用户要求）：缩放后平移，使鼠标下的经纬度仍在鼠标下。
+    /// </summary>
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
@@ -360,8 +363,28 @@ public partial class AsdView : Control
         var next = e.Delta.Y > 0
             ? Math.Round(current * 0.8, MidpointRounding.AwayFromZero)
             : Math.Round(current * 1.25, MidpointRounding.AwayFromZero);
+        var cursor = e.GetPosition(this);
+        var anchor = ConvertScreenToLL(cursor);
+        var zoom = _zoom;
         SetZoom(next, setExact: true);
+        if (_zoom != zoom && !_quickPan) KeepUnderCursor(anchor, cursor);
         e.Handled = true;
+    }
+
+    /// <summary>平移画面使 <paramref name="anchor"/> 落在屏幕点 <paramref name="cursor"/>（投影以中心为切点，迭代两次收敛）。</summary>
+    private void KeepUnderCursor(Coordinate anchor, Point cursor)
+    {
+        var half = new Point(Bounds.Width / 2, Bounds.Height / 2);
+        if (Point.Distance(cursor, half) < 1) return;
+        for (int i = 0; i < 3; i++)
+        {
+            var now = ConvertLLToScreen(anchor) + half;
+            var error = now - cursor;
+            if (Math.Abs(error.X) < 0.5 && Math.Abs(error.Y) < 0.5) break;
+            _screenCentre = Conversions.CheckLLExtents(ConvertScreenToLL(half + error));
+        }
+        InvalidateVisual();
+        Status("OFC");
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
@@ -402,6 +425,9 @@ public partial class AsdView : Control
     /// 把雷达所在窗口里没人处理的按键交给雷达（同 vatSys 主窗体收键）：不用先点一下雷达，
     /// 焦点在菜单栏、按钮上或没有焦点时按键命令也有效；焦点在输入框里时不接管。
     /// </summary>
+    /// <summary>Quicktext 键（vatSys ShowQuickText）：主窗口设为打开消息区并聚焦输入框。</summary>
+    public static Action? QuickTextRequested { get; set; }
+
     public static void AttachWindowKeys(Window window, AsdView asd) =>
         window.AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -502,6 +528,7 @@ public partial class AsdView : Control
         else if (Is("PanDown")) { if (!_quickPan) PanDisplay(180); }
         else if (Is("PanLeft")) { if (!_quickPan) PanDisplay(270); }
         else if (Is("PanRight")) { if (!_quickPan) PanDisplay(90); }
+        else if (Is("Quicktext") && QuickTextRequested is { } quickText) quickText();
         else e.Handled = false;
     }
 

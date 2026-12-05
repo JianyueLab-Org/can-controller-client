@@ -469,9 +469,6 @@ public class VscsView : Panel
             _page == PageTypes.Coord, disabled: false, Audio.MuteInput ? WarnBrush : null);
         _clickspots.Add(new Clickspot(r, Action.PageCoord));
 
-        r = PaintButton(ctx, startCol, row++, ButtonBrush, DepressedBrush, "文字", "", _page == PageTypes.DirectText);
-        _clickspots.Add(new Clickspot(r, Action.PageDirectText));
-
         r = PaintButton(ctx, startCol, row++, ButtonBrush, DepressedBrush, "合并", "", Audio.GroupFrequencies && Network.IsRealATC, !Network.IsRealATC || _controlLockout);
         _clickspots.Add(new Clickspot(r, Action.Group));
     }
@@ -776,7 +773,6 @@ public class VscsView : Panel
         {
             case Action.PageSetup: Page = PageTypes.Setup; break;
             case Action.PageCoord: Page = PageTypes.Coord; break;
-            case Action.PageDirectText: Page = PageTypes.DirectText; break;
             case Action.PageMonitor: Page = PageTypes.Monitor; break;
             case Action.Freq:
                 _selectedFrequency = (VSCSFrequency)spot.Id!;

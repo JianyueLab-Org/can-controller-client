@@ -65,3 +65,13 @@
 | 应答机与指配编码不符：进程单呼号上方加一行“应答机应为 xxxx（现 yyyy）” | ✅ |
 | 进程单选进场程序与跑道：`FDP2.SetSID/SetSTAR/SetArrivalRunway/SetDepartureRunway`，航路首尾 “程序/跑道”，换跑道时保留仍适用的程序或按进出场点自动选；STAR 来自 NavData stars.txt | ✅ TrafficCheck |
 | 修改计划全部同步 FSD：`FDP2.ModifyRoute`（须权限，$AM，被拒恢复）、`FDP2.TryCreateFDR`（同完整 $AM） | ✅；PRL、绕飞、SAR、本地操作信息仍只在本席（vatSys 同样不发） |
+| 移交后闪烁可抑制：移交出被接受后的 PostJurisdiction 按 vatSys 20 秒结束（原来一直闪），点一下标牌即确认不再闪，工具 → 移交后闪烁 可整体关闭（存 client-settings.json） | ✅ TrafficCheck |
+| CRC 音效：`Sounds.cs`（winmm，异步，同一声音 400 ms 内只响一次），收到频率文字 / 管制员频道 / 私聊 / 广播 / 移交请求 / 移交被接受 / 错误 / 紧急应答机时响；设置 → 声音 开关。wav 不进 git，用 `tools/import-crc-sounds.ps1` 从本机 CRC 复制到 `src/RadarClient/wav` | ✅ 手动听 |
+| CRC 同款工具窗口（`CrcToolWindow`：黑底、16 像素标题栏）：消息（Ctrl+M，`MessagesWindow` + `MessageCenter`，主页 + 私聊页、按类型着色、命令行、已选航空器框、Tab / Ctrl+Tab / Ctrl+W / Esc）、管制员列表（Ctrl+L，按设施分组可折叠、双击私聊）、语音开关（Ctrl+I，卡片 TX/RX/SPKR/XC/XCA/删除，添加次要频率对话框）。原 ChatWindow 与停靠消息区已删 | ✅ 截图；语音未接，SPKR / XC / XCA 只保存选择，“扩展主频率”不可用 |
+| 消息菜单未读只亮对应项（原来子项继承父菜单前景色全亮） | ✅ |
+| VSCS 从顶部频率点开；VSCS 菜单列去掉“文字”按钮 | ✅ |
+| 雷达滚轮以鼠标位置为中心缩放 | ✅ 手动 |
+| 服务器列表从 `https://api.ceruleanavi.net/api/v1/servers` 取（`Extensions/ServerDirectory.cs`，失败用内置 CAN / CAN备用 / Sweatbox），连接时用服务器给的端口 | ✅ |
+| 左上角连线后显示登录呼号，未连线显示席位名 | ✅ |
+| 快捷短语（alias，格式同 CRC `%LOCALAPPDATA%\CRC\Aliases\*.txt`）：程序目录 `Aliases\Alias.txt`（自带默认，`Alias.example.txt` 是格式说明），启动时读，`.reloadaliases` 重读；`$1…`参数、嵌套、展开成命令，$变量 / $函数见 `src/RadarClient/Aliases.cs` | ✅ 截图（.cm / .zsq 展开） |
+| VCH（地面请求 / 待命点 / CTL / CFT / 提醒 / 地面状态 / 地面列表）：用户的 vatSys 插件 VCH 1.0.6 源码放在 `plugins/VCH`（GPL v3），按兼容层编译成 `CanVCH.dll` 放到 `Plugins\VCH\`（仅 Windows），数据存 CAN 数据目录 `VCH\`；原版 VCH 仍按冲突跳过 | ✅ 加载、菜单、地面列表截图；标牌项要在配置包 Labels.xml 里加 VCH_* |
