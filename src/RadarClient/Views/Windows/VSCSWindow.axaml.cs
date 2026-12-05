@@ -6,7 +6,7 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 仿 vatSys VSCSWindow：VSCS 面板 + 底部横向滚动条（页面超出宽度时出现，滚轮每次 40）。
 /// 与 vatSys 一样可调整大小（最小 610×318）。外观用 can-client-ui 主题（用户要求），不用配置包的 VSCS 颜色。
-/// 生成的布局里只有占位区，这里换成真正的面板。目前不连接任何服务器。
+/// 生成的布局里只有占位区，这里换成真正的面板。点顶部频率打开；“文字”按钮已去掉：频率文字在消息窗口（CRC 样式），频率收发另见语音开关。
 /// </summary>
 public partial class VSCSWindow : Window, IHostWindow
 {
@@ -66,13 +66,5 @@ public partial class VSCSWindow : Window, IHostWindow
         _pageScroll.Maximum = Math.Max(0, preferred - actual);
         _pageScroll.ViewportSize = Math.Max(1, actual);
         _pageScroll.Value = Math.Min(_vscs.ScrollPage, _pageScroll.Maximum);
-    }
-
-    /// <summary>快速文字（vatSys ShowQuickText，按键 Quicktext）：切到直接文字页。</summary>
-    public void ShowQuickText()
-    {
-        _vscs.SetPage(VscsView.PageTypes.DirectText);
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-        _vscs.Focus();
     }
 }

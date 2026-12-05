@@ -1,0 +1,224 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using vatsys;
+
+namespace RadarClient.Views.Windows;
+
+/// <summary>
+/// 消息窗口，照 CRC Messages Area（MessagesAreaContent / MainTabView / ChatTabView）：
+/// 上方一排标签（黑底、#333 边框，选中浅灰、有新消息青色、私聊页带关闭 ×），下方消息（“[HH:mm:ss] 内容”，按类型着色），
+/// 最下面命令行（黑底 Courier New）；主页命令行左边是已选航空器框。Ctrl+Tab / Ctrl+Shift+Tab 切换，Ctrl+W 关闭私聊页。
+/// 标题同 CRC：“消息 - 已连线：呼号” / “消息 - 未连线”。数据在 <see cref="MessageCenter"/>，关掉窗口不丢。
+/// </summary>
+public sealed class MessagesWindow : CrcToolWindow, IHostWindow
+{
+    private readonly WrapPanel _tabStrip = new() { Orientation = Orientation.Horizontal };
+    private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 2), FontSize = 12 };
+    private readonly ScrollViewer _scroll;
+    private readonly TextBox _commandLine = new();
+    private readonly Border _aircraftBox;
+    private readonly TextBlock _aircraft = new()
+    {
+        Foreground = LightGray, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 6, 4, 3)
+    };
+    private CrcTab? _shown;
+
+    public MessagesWindow() : base("消息", 640, 220, 200, 90)
+    {
+        var tabs = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = _tabStrip };
+        DockPanel.SetDock(tabs, Dock.Top);
+
+        _scroll = new ScrollViewer { Content = _text, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        _commandLine.Classes.Add("crc");
+        _commandLine.Background = Black;
+        _commandLine.Foreground = LightGray;
+        _commandLine.CaretBrush = LightGray;
+        _commandLine.FontFamily = Mono;
+        _commandLine.BorderThickness = new Thickness(0);
+        _commandLine.CornerRadius = new CornerRadius(0);
+        _commandLine.Padding = new Thickness(4, 6, 4, 3);
+        _commandLine.MinHeight = 20;
+        _commandLine.AddHandler(KeyDownEvent, OnCommandKey, RoutingStrategies.Tunnel);
+
+        _aircraftBox = new Border
+        {
+            BorderBrush = Line, MinWidth = 70, BorderThickness = new Thickness(0, 1, 1, 0), Child = _aircraft
+        };
+        DockPanel.SetDock(_aircraftBox, Dock.Left);
+        var line = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = _commandLine };
+        var bottom = new DockPanel { Children = { _aircraftBox, line } };
+        DockPanel.SetDock(bottom, Dock.Bottom);
+
+        SetBody(new DockPanel { Children = { tabs, bottom, _scroll } });
+
+        MessageCenter.TabsChanged += OnTabsChanged;
+        MessageCenter.EntryAdded += OnEntryAdded;
+        MessageCenter.TabReset += OnTabReset;
+        MessageCenter.SelectedAircraftChanged += OnAircraftChanged;
+        CanFsd.StateChanged += OnConnection;
+        Opened += (_, _) => { MessageCenter.WindowShown(); FocusCommandLine(); };
+        Activated += (_, _) => FocusCommandLine();
+        Closed += (_, _) =>
+        {
+            MessageCenter.WindowVisible = false;
+            MessageCenter.TabsChanged -= OnTabsChanged;
+            MessageCenter.EntryAdded -= OnEntryAdded;
+            MessageCenter.TabReset -= OnTabReset;
+            MessageCenter.SelectedAircraftChanged -= OnAircraftChanged;
+            CanFsd.StateChanged -= OnConnection;
+        };
+        UpdateTitle();
+        OnAircraftChanged();
+        OnTabsChanged();
+    }
+
+    public void Load(MainWindow owner) { }
+
+    public void FocusCommandLine() => Dispatcher.UIThread.Post(() => _commandLine.Focus(), DispatcherPriority.Input);
+
+    private void OnConnection() => Dispatcher.UIThread.Post(UpdateTitle);
+
+    /// <summary>CRC SetTitle。</summary>
+    private void UpdateTitle() => SetTitle(CanFsd.State == CanFsdState.Connected
+        ? "消息 - 已连线：" + (CanFsd.Current?.Callsign ?? "")
+        : "消息 - 未连线");
+
+    // ---------- 标签 ----------
+
+    private void OnTabsChanged()
+    {
+        _tabStrip.Children.Clear();
+        foreach (var tab in MessageCenter.Tabs) _tabStrip.Children.Add(TabHeader(tab));
+        var selected = MessageCenter.Selected;
+        _aircraftBox.IsVisible = selected.IsMain;
+        if (selected != _shown)
+        {
+            _shown = selected;
+            Render(selected);
+        }
+    }
+
+    private Control TabHeader(CrcTab tab)
+    {
+        bool selected = tab == MessageCenter.Selected;
+        var header = new TextBlock
+        {
+            Text = tab.Header,
+            Padding = tab.IsMain ? new Thickness(12, 2, 12, 2) : new Thickness(12, 2, 5, 2),
+            Foreground = tab.Waiting ? Brushes.Cyan : selected ? LightGray : Gray,
+            Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand)
+        };
+        header.PointerPressed += (_, e) =>
+        {
+            var p = e.GetCurrentPoint(header).Properties;
+            if (p.IsMiddleButtonPressed && !tab.IsMain) MessageCenter.Close(tab);
+            else if (p.IsLeftButtonPressed) { MessageCenter.Select(tab); FocusCommandLine(); }
+            e.Handled = true;
+        };
+        var dock = new DockPanel();
+        if (!tab.IsMain)
+        {
+            var close = new TextBlock
+            {
+                Text = "✕", FontSize = 8, Foreground = Gray, Padding = new Thickness(2, 1, 2, 0), Margin = new Thickness(3, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            close.PointerEntered += (_, _) => close.Foreground = Brushes.White;
+            close.PointerExited += (_, _) => close.Foreground = Gray;
+            close.PointerPressed += (_, e) => { MessageCenter.Close(tab); e.Handled = true; };
+            DockPanel.SetDock(close, Dock.Right);
+            dock.Children.Add(close);
+        }
+        dock.Children.Add(header);
+        return new Border
+        {
+            BorderThickness = new Thickness(0, 1, 1, 1), BorderBrush = Line, Margin = new Thickness(0, 0, 0, -1),
+            Background = Black, Child = dock
+        };
+    }
+
+    // ---------- 消息 ----------
+
+    private void OnEntryAdded(CrcTab tab, CrcMessage entry)
+    {
+        if (tab != _shown) return;
+        Append(entry);
+        ScrollToEnd();
+    }
+
+    private void OnTabReset(CrcTab tab)
+    {
+        if (tab == _shown) Render(tab);
+    }
+
+    private void Render(CrcTab tab)
+    {
+        _text.Inlines!.Clear();
+        foreach (var e in tab.Entries) Append(e);
+        ScrollToEnd();
+    }
+
+    private void Append(CrcMessage e)
+    {
+        var inlines = _text.Inlines!;
+        if (inlines.Count > 0) inlines.Add(new LineBreak());
+        inlines.Add(new Run($"[{e.Time:HH:mm:ss}] {e.Text}") { Foreground = e.Brush });
+    }
+
+    private void ScrollToEnd() => Dispatcher.UIThread.Post(() => _scroll.ScrollToEnd(), DispatcherPriority.Background);
+
+    // ---------- 命令行 ----------
+
+    private void OnAircraftChanged() => _aircraft.Text = MessageCenter.SelectedAircraft;
+
+    private void OnCommandKey(object? sender, KeyEventArgs e)
+    {
+        var tab = MessageCenter.Selected;
+        switch (e.Key)
+        {
+            case Key.Enter:
+                e.Handled = true;
+                var text = _commandLine.Text ?? "";
+                _commandLine.Text = "";
+                MessageCenter.Process(tab, text);
+                break;
+            case Key.Tab when e.KeyModifiers == KeyModifiers.Control:
+                e.Handled = true;
+                MessageCenter.SelectNext(1);
+                break;
+            case Key.Tab when e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift):
+                e.Handled = true;
+                MessageCenter.SelectNext(-1);
+                break;
+            case Key.Tab when e.KeyModifiers == KeyModifiers.None:
+                // CRC 航空器选择键（默认 Tab），只在主页
+                e.Handled = true;
+                if ((_commandLine.Text ?? "").TrimStart().StartsWith('.'))
+                {
+                    var command = _commandLine.Text ?? "";
+                    _commandLine.Text = "";
+                    MessageCenter.ProcessWithAircraft(tab, command);
+                }
+                else if (tab.IsMain && MessageCenter.SelectAircraft(_commandLine.Text ?? "")) _commandLine.Text = "";
+                break;
+            case Key.W when e.KeyModifiers == KeyModifiers.Control:
+                e.Handled = true;
+                MessageCenter.Close(tab);
+                break;
+            case Key.Escape:
+                // CRC HandleClearKey：先清命令行，再清已选航空器
+                e.Handled = true;
+                if (!string.IsNullOrEmpty(_commandLine.Text)) _commandLine.Text = "";
+                else if (MessageCenter.SelectedAircraft.Length > 0) MessageCenter.SetSelectedAircraft("");
+                break;
+        }
+    }
+}

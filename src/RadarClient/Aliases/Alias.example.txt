@@ -1,0 +1,57 @@
+; ============================================================================
+;  快捷短语（alias）格式说明与范例 —— 与 CRC 的 Aliases 文件格式相同
+;  （CRC：%LOCALAPPDATA%\CRC\Aliases\*.txt，可以直接把那里的行复制过来用）
+;
+;  程序只读取同目录的 Alias.txt；本文件只是说明，不会被读取。
+;  把需要的行复制到 Alias.txt，保存后在消息窗口输入 .reloadaliases 生效。
+; ============================================================================
+;
+; 【基本格式】
+;   .名称 替换文字
+;   - 名称以“.”开头，后面是字母、数字或下划线，不区分大小写。
+;   - 不以“.”开头的行全部忽略，习惯上用“;”写注释。
+;   - 同名的以后出现的为准。
+;
+; 【参数】$1 $2 … 依次取名称后面的词，没给的为空：
+.cm climb and maintain $1.
+;   输入：.cm FL310        发出：climb and maintain FL310.
+.tl turn left heading $1, descend and maintain $2.
+;   输入：.tl 270 6000     发出：turn left heading 270, descend and maintain 6000.
+;
+; 【嵌套】替换文字里可以再用别的快捷短语：
+.cmct .cm $1 .ct $2
+;   输入：.cmct 9200 ZSSS_APP   → climb and maintain 9200. contact …
+;
+; 【命令】展开结果以“.”开头时当作命令执行（.msg / .chat / .wallop 等）：
+.thx .msg $1 Thanks for the handoff!
+;
+; 【选中的航空器】消息窗口主页：输入呼号的一部分按 Tab 选中（显示在左下框，Esc 取消）。
+;   选中后，频率文字自动加“呼号, ”前缀，航班相关的 $变量取这架飞机。
+;   命令行是“.”命令时按 Tab = 在命令后加上已选呼号再执行。
+;
+; 【$变量】取不到时为 ----
+;   $callsign     本席登录呼号             $com1       本席主频率
+;   $myrealname   登录姓名                 $time       UTC 时间 HH:mm
+;   $aircraft     已选航空器呼号           $type       机型
+;   $squawk       指配应答机               $dep / $arr 起飞 / 目的机场
+;   $cruise       计划巡航高度             $calt       当前高度
+;   $alt          许可高度（无则巡航高度） $temp       许可高度
+;   $route        航路                     $fullroute  起飞 航路 目的
+;   $sid / $star  离场 / 进场程序
+;
+; 【$函数】括号里写参数：
+;   $metar(ZSSS)        METAR 原文（联机后自动请求过的机场）
+;   $altim(ZSSS)        QNH（百帕；放行页面手填的优先）
+;   $wind(ZSSS)         METAR 风
+;   $freq(呼号)         配置包扇区或在线管制员的频率，不写呼号 = 本席
+;   $radioname(呼号)    配置包扇区全名，不写 = 本席
+;   $dist(点)           已选航空器到该点 / 机场的距离（海里）
+;   $bear(点)           已选航空器到该点的方位
+;   $oclock(点)         该点在已选航空器的几点钟方向
+;   $uc(文字) $lc(文字) 转大写 / 小写    $urlescape(文字) 网址转义
+;
+; 【范例】
+.rafield $arr is at your $oclock($arr) o'clock, $dist($arr) miles, report in sight.
+.expils expect ILS approach runway $1, QNH $altim($arr).
+.welcome Welcome to $dep, $callsign is online on $com1.
+.zclr $aircraft，可以按计划航路放行到 $arr，应答机 $squawk。

@@ -34,10 +34,13 @@
           <StackPanel Orientation="Horizontal">
             <TextBlock Classes="status clock" Text="{Binding Clock}" ToolTip.Tip="UTC 时间" />
             <Rectangle Classes="vsep" />
-            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" ToolTip.Tip="席位（连线时反色）">
+            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" ToolTip.Tip="连线时为登录呼号（反色），未连线时为席位">
               <TextBlock Classes="status" Text="{Binding PositionName}" />
             </Border>
-            <TextBlock Classes="status frequency" Text="{Binding Frequency}" ToolTip.Tip="发射频率" />
+            <Border Background="Transparent" Cursor="Hand" PointerPressed="OnFrequencyPressed"
+                    ToolTip.Tip="发射频率。点击打开 VSCS（协调 / 监听 / 设置）；频率收发在 窗口 → 语音开关（Ctrl+I）">
+              <TextBlock Classes="status frequency" Text="{Binding Frequency}" />
+            </Border>
             <TextBox Name="RangeBox" Classes="range" Text="{Binding RangeText}"
                      ToolTip.Tip="显示范围（海里），回车生效" KeyDown="OnRangeKeyDown" LostFocus="OnRangeLostFocus" />
             <TextBlock Classes="status muted" Text="{Binding StatusText}" MinWidth="28" />
@@ -59,6 +62,11 @@
               <MenuItem Header="显示…" Tag="DisplaySettingsWindow" Click="OnOpenWindow" />
               <MenuItem Header="音频…" Tag="AudioSettingsWindow" Click="OnOpenWindow" />
               <MenuItem Header="键盘…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="声音">
+                <MenuItem Name="SoundsMenu" Header="播放提示音" ToggleType="CheckBox" Click="OnSoundOption" />
+                <MenuItem Name="HandoffSoundsMenu" Header="移交提示音" ToggleType="CheckBox" Click="OnSoundOption" />
+                <MenuItem Name="AtcChatSoundMenu" Header="管制员频道提示音" ToggleType="CheckBox" Click="OnSoundOption" />
+              </MenuItem>
               <MenuItem Header="列表">
                 <MenuItem Header="隐藏未知航班" ToggleType="CheckBox" />
               </MenuItem>
@@ -92,8 +100,11 @@
               <MenuItem Name="StripWindowsMenu" Header="进程单" />
               <Separator />
               <!-- vatSys 里这些窗口由标牌右键菜单、按键或其他窗口打开，这里集中列出便于查看 -->
+              <MenuItem Header="消息" InputGesture="Ctrl+M" Tag="MessagesWindow" Click="OnOpenWindow" />
+              <MenuItem Header="管制员列表" InputGesture="Ctrl+L" Tag="ControllerListWindow" Click="OnOpenWindow" />
+              <MenuItem Header="语音开关" InputGesture="Ctrl+I" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
               <MenuItem Header="其他">
-                <MenuItem Header="VSCS 内话" Tag="VSCSWindow" Click="OnOpenWindow" />
+                <MenuItem Header="VSCS 内话（点顶部频率）" Tag="VSCSWindow" Click="OnOpenWindow" />
                 <MenuItem Header="移交" Tag="HandoffWindow" Click="OnOpenWindow" />
                 <MenuItem Header="设置初始预计" Tag="ESTWindow" Click="OnOpenWindow" />
                 <MenuItem Header="风分量计算" Tag="CrosswindCalculatorWindow" Click="OnOpenWindow" />
@@ -135,11 +146,14 @@
               <MenuItem Header="请求休息" />
               <Separator />
               <MenuItem Header="添加文本区" />
+              <Separator />
+              <MenuItem Name="PostFlashMenu" Header="移交后闪烁" ToggleType="CheckBox" Click="OnPostFlashClick"
+                        ToolTip.Tip="移交被接受后标牌闪烁 20 秒；单击该航迹或标牌可单独停止" />
             </MenuItem>
 
             <MenuItem Name="MessagesMenu" Header="消息">
-              <MenuItem Name="SystemMessagesMenu" Header="系统" Tag="ChatWindow/System" Click="OnChatMenu" />
-              <MenuItem Name="AtcMessagesMenu" Header="管制员" Tag="ChatWindow/ATC" Click="OnChatMenu" />
+              <MenuItem Name="MessagesAreaMenu" Header="消息窗口" InputGesture="Ctrl+M" ToggleType="CheckBox" Click="OnMessagesAreaClick" />
+              <MenuItem Name="MainMessagesMenu" Header="主（频率 / 管制员 / 系统）" Click="OnMainMessagesClick" />
               <Separator />
               <MenuItem Header="广播…" Tag="BroadcastWindow" Click="OnOpenWindow" />
               <MenuItem Header="请求监督员…" Tag="RequestHelpWindow" Click="OnOpenWindow" />

@@ -134,7 +134,7 @@ public partial class AsdView
             if (layout == null) continue;
             if (!IsGround && track.State == MMI.HMIStates.NonJurisdiction && !track.IQL && custom == null)
                 colour = C(Colour.NonJurisdictionLabel);
-            if (!IsGround && (track.State == MMI.HMIStates.HandoverIn || (track.State == MMI.HMIStates.PostJurisdiction && !track.IQL)))
+            if (!IsGround && track.HandoffFlashing)
             {
                 _animated = true;
                 if (_flash) colour = Colors.Transparent;

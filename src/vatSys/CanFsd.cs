@@ -105,6 +105,9 @@ public static partial class CanFsd
 
     public static Task ConnectAsync(CanFsdLogin login, string password) => ConnectAsync(login, password, 6809, 20350);
 
+    /// <summary>连接指定端口（服务器目录给出的端口）；航迹快照端口固定 20350。</summary>
+    public static Task ConnectAsync(CanFsdLogin login, string password, int port) => ConnectAsync(login, password, port, 20350);
+
     internal static Task ConnectAsync(CanFsdLogin login, string password, int port, int? feedPort = null)
     {
         var error = ValidateLogin(login, password);

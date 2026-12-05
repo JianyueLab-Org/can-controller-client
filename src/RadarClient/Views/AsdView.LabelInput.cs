@@ -62,6 +62,12 @@ public partial class AsdView
         foreach (var hit in _hits.AsEnumerable().Reverse())
         {
             if (!hit.Bounds.Contains(local) || !Traffic.Tracks.Contains(hit.Track)) continue;
+            // 点一下移交后（后管辖）仍在闪的航迹或标牌 = 确认，停止闪烁；点击原有的功能照常执行。
+            if (hit.Track.State == MMI.HMIStates.PostJurisdiction && !hit.Track.FlashAcknowledged)
+            {
+                hit.Track.FlashAcknowledged = true;
+                InvalidateVisual();
+            }
             var f = hit.Field;
             var action = button switch
             {

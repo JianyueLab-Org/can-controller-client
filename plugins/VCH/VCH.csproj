@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    VCH（Virtual Controller Helper）随客户端自带的版本：源码取自 Jurinas-vatsys-plugins/VCH 1.0.6（GPL v3，见 LICENSE），
+    按 CAN 兼容层（vatSys.dll 9.0.0.0）编译成 CanVCH.dll，放到输出 / 发布目录的 Plugins\VCH\，由 vatSys 插件加载器加载。
+    与原版的不同只有一处：状态、设置、日志存到 CAN 的数据目录（Helpers.GetClientDataFolder()\VCH），不写原版的 %APPDATA%\VCH。
+    不单独编译：RadarClient 编译后调用本项目（见 RadarClient.csproj 的 BuildCanPlugins），传入 CanClientDir 和 OutDir。仅 Windows。
+  -->
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">$(AppTargetFramework)</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>VCH</RootNamespace>
+    <AssemblyName>CanVCH</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Version>1.0.6</Version>
+    <Product>VCH - Virtual Controller Helper (CAN)</Product>
+    <Copyright>GPL v3. Based on VCH by Jan Fries (DrFreas).</Copyright>
+    <CanClientDir Condition="'$(CanClientDir)' == ''">$(MSBuildThisFileDirectory)../../src/RadarClient/bin/$(Configuration)/$(TargetFramework)/</CanClientDir>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <NoWarn>$(NoWarn);CA1416;WFO1000;CS0618</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="vatSys" HintPath="$(CanClientDir)vatSys.dll" Private="false" />
+    <PackageReference Include="System.ComponentModel.Composition" Version="11.0.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <None Include="README.md;LICENSE" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

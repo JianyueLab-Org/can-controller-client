@@ -1,0 +1,38 @@
+; CAN 雷达管制客户端 快捷短语（格式同 CRC 的 Aliases\*.txt）
+; 程序启动时自动读取本文件；修改后在消息窗口输入 .reloadaliases 重新读取。
+; 每行：.名称 替换文字      不以“.”开头的行（如本行的“;”）是注释。
+; 完整说明和全部变量见同目录的 Alias.example.txt。
+;
+; 用法：消息窗口主页输入呼号片段按 Tab 选中航空器，再输入 .cm 9200 回车
+;       → 在发射频率上发出“CCA1234, climb and maintain 9200m.”
+;
+; ----- 高度 -----
+.cm climb and maintain $1m.
+.dm descend and maintain $1m.
+.m maintain $1m.
+.cmfl climb and maintain flight level $1.
+.dmfl descend and maintain flight level $1.
+.crs climb and maintain $cruise.
+; ----- 航向 / 直飞 -----
+.tl turn left heading $1.
+.tr turn right heading $1.
+.fh fly heading $1.
+.pd proceed direct $uc($1).
+; ----- 速度 -----
+.spd maintain $1 knots.
+.nospd resume normal speed.
+; ----- 移交 / 联系 -----
+.ct contact $radioname($1) on $freq($1).
+.ctg contact $radioname($1) on $freq($1), good day.
+.rc radar contact.
+; ----- 进近 -----
+.ils $dist($1) miles from $uc($1), cleared ILS approach runway $2, QNH $altim($arr).
+.qnh QNH $altim($1).
+; ----- 中文 -----
+.zcm 上升到 $1 米保持。
+.zdm 下降到 $1 米保持。
+.zct 联系 $radioname($1) $freq($1)，再见。
+.zsq 应答机 $squawk。
+; ----- 无线电检查 / 其他 -----
+.radio $callsign, radio check, read you five.
+.vox Voice is available on $com1, please contact me by voice.

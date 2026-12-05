@@ -19,3 +19,6 @@ Thumbs.db
 publish/
 out/
 dist/
+
+# CRC 的提示音不进仓库（tools/import-crc-sounds.ps1 从本机 CRC 复制）
+src/RadarClient/wav/*.wav

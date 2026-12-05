@@ -13,6 +13,16 @@ public partial class Track
     public int ASMGCSLabelLeaderLength = LABEL_LENGTH_DEFAULT;
     public bool HasASDLabel, HasASMGCSLabel, IQL, ManualExtend, CPDLCMessageToggle, CPrompt, NewCFL;
     public Dictionary<string,bool> LabelLineToggles = new();
+
+    /// <summary>后管辖（移交出被接受后）持续到这个时间，同 vatSys PostJurisdictionTimeout（20 秒）。</summary>
+    public DateTime PostJurisdictionUntil { get; internal set; } = DateTime.MinValue;
+
+    /// <summary>本席已确认（点击过）这架的移交闪烁，不再闪。进入新的移交 / 后管辖时复位。</summary>
+    public bool FlashAcknowledged { get; set; }
+
+    /// <summary>标牌当前是否应闪烁：移交入，或未确认的后管辖（vatSys：后管辖且非 IQL）。</summary>
+    public bool HandoffFlashing => !FlashAcknowledged &&
+        (State == MMI.HMIStates.HandoverIn || (State == MMI.HMIStates.PostJurisdiction && !IQL && MMI.FlashPostJurisdiction));
 }
 
 public static partial class MMI
@@ -21,6 +31,9 @@ public static partial class MMI
     public static bool SharedLabels { get; set; }
     public static bool SSRAll { get; set; }
     public static bool QuicklookAll { get; set; }
+
+    /// <summary>移交被接受后（后管辖）标牌闪烁；关掉后只变色不闪（工具 → 移交后闪烁）。</summary>
+    public static bool FlashPostJurisdiction { get; set; } = true;
 }
 
 public static partial class FDP2

@@ -104,6 +104,7 @@ public static partial class Traffic
         double seconds = (utcNow - lastTick).TotalSeconds;
         if (seconds < 2.5) return;
         lastTick = utcNow;
+        ExpirePostJurisdiction(utcNow);
         if (online)
         {
             UpdateCoasting(utcNow);
