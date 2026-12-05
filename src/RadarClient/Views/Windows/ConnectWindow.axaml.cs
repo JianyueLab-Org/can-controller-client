@@ -27,6 +27,7 @@ public partial class ConnectWindow : Window
     private bool _closed;
     private bool _showSessionStatus;
     private bool _saveFailed;
+    private string? _credentialProblem;
 
     public ConnectWindow()
     {
@@ -42,6 +43,8 @@ public partial class ConnectWindow : Window
         SetServers(_directory ?? ServerDirectory.Fallback, session?.Host ?? _saved.Host, session != null ? null : _saved.Port);
         _ = LoadServersAsync();
         ConfigureCallsigns(session, opening: true);
+        RememberPasswordBox.IsChecked = _saved.RememberPassword;
+        if (_saved.RememberPassword) LoadRememberedPassword();
         _configuring = false;
 
         CallsignComboField.TemplateApplied += (_, e) =>
@@ -93,6 +96,15 @@ public partial class ConnectWindow : Window
         RealNameField.TextChanged += (_, _) => Edited();
         IDField.TextChanged += (_, _) => Edited();
         PasswordField.TextChanged += (_, _) => Edited();
+        RememberPasswordBox.IsCheckedChanged += (_, _) =>
+        {
+            if (_configuring) return;
+            // 取消勾选立即从系统凭据库删掉；勾选要等下次连接时才保存
+            if (RememberPasswordBox.IsChecked != true) StoreRememberedPassword(null);
+            _saved = _saved with { RememberPassword = RememberPasswordBox.IsChecked == true };
+            _saveFailed = !_saved.TrySave();
+            Edited();
+        };
         serverDropDown.SelectionChanged += (_, _) => Edited();
         ratingDropDown.SelectionChanged += (_, _) => Edited();
         ConnectButton.Click += async (_, _) => await ConnectOrDisconnectAsync();
@@ -211,7 +223,7 @@ public partial class ConnectWindow : Window
         var state = CanFsd.State;
         var offline = state == CanFsdState.Disconnected;
         CallsignComboField.IsEnabled = RealNameField.IsEnabled = IDField.IsEnabled = PasswordField.IsEnabled =
-            serverDropDown.IsEnabled = positionDropDown.IsEnabled = ratingDropDown.IsEnabled = offline;
+            RememberPasswordBox.IsEnabled = serverDropDown.IsEnabled = positionDropDown.IsEnabled = ratingDropDown.IsEnabled = offline;
         rangeDropDown.IsEnabled = CNTInfo.IsEnabled = state != CanFsdState.Connecting;
         var problem = offline ? CanFsd.ValidateLogin(ReadLogin(), PasswordField.Text ?? "") : null;
         ConnectButton.Content = state switch
@@ -221,6 +233,7 @@ public partial class ConnectWindow : Window
         ConnectButton.IsEnabled = !offline || problem is null;
         ErrorLabel.Text = offline && !_showSessionStatus ? problem : CanFsd.Status;
         if (_saveFailed) ErrorLabel.Text += "（未能保存连接选项）";
+        if (_credentialProblem != null) ErrorLabel.Text += $"（{_credentialProblem}）";
     }
 
     private async Task ConnectOrDisconnectAsync()
@@ -242,6 +255,7 @@ public partial class ConnectWindow : Window
         _configuring = true;
         CallsignComboField.Text = login.Callsign;
         _configuring = false;
+        StoreRememberedPassword(RememberPasswordBox.IsChecked == true ? password : null);
         Save(login);
         try { await CanFsd.ConnectAsync(login, password, (serverDropDown.SelectedItem as FsdServer)?.Port ?? 6809); }
         catch (InvalidOperationException) { RefreshState(); }
@@ -251,8 +265,41 @@ public partial class ConnectWindow : Window
     {
         _saved = new ConnectPreferences(login.Host, login.Callsign, login.RealName, login.Cid, login.Rating,
             login.Facility, login.Range, login.ControllerInfo, vatsys.Profile.DatasetPath, MMI.PrimePosition?.Name,
-            serverDropDown.SelectedItem is FsdServer server && server.Host == login.Host ? server.Port : _saved.Port);
+            serverDropDown.SelectedItem is FsdServer server && server.Host == login.Host ? server.Port : _saved.Port,
+            RememberPasswordBox.IsChecked == true);
         _saveFailed = !_saved.TrySave();
+    }
+
+    private void LoadRememberedPassword()
+    {
+        try
+        {
+            if (CredentialStore.Read() is { } password) PasswordField.Text = password;
+            else RememberPasswordBox.IsChecked = false; // 没存过，或是别的电脑 / 别的用户存的，已作废
+        }
+        catch (IOException)
+        {
+            RememberPasswordBox.IsChecked = false;
+            _credentialProblem = "系统凭据库不可用，请重新输入密码";
+        }
+    }
+
+    /// <summary>null 表示删除。凭据库不可用时不保存，也不退回明文。</summary>
+    private void StoreRememberedPassword(string? password)
+    {
+        try
+        {
+            CredentialStore.Save(password);
+            _credentialProblem = null;
+        }
+        catch (IOException)
+        {
+            _credentialProblem = password is null ? "未能删除已记住的密码" : "系统凭据库不可用，密码未保存";
+            if (password is null) return;
+            _configuring = true;
+            RememberPasswordBox.IsChecked = false;
+            _configuring = false;
+        }
     }
 
     private void OnStateChanged() => Dispatcher.UIThread.Post(() =>

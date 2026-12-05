@@ -6,7 +6,7 @@
   <DockPanel>
     <views:TitleBar DockPanel.Dock="Top" Title="连接到网络" />
     <Grid Margin="12,8,12,10" ColumnDefinitions="78,188,70,224"
-          RowDefinitions="28,28,28,28,92,Auto" ColumnSpacing="8" RowSpacing="6">
+          RowDefinitions="28,28,28,28,24,92,Auto" ColumnSpacing="8" RowSpacing="6">
       <TextBlock Grid.Row="0" Classes="wlabel" HorizontalAlignment="Right" Text="呼号" />
       <ComboBox Grid.Row="0" Grid.Column="1" Classes="wcombo" Name="CallsignComboField"
                 IsEditable="True" HorizontalAlignment="Stretch" />
@@ -28,12 +28,16 @@
       <TextBlock Grid.Row="3" Grid.Column="2" Classes="wlabel" HorizontalAlignment="Right" Text="范围（海里）" />
       <ComboBox Grid.Row="3" Grid.Column="3" Classes="wcombo" Name="rangeDropDown" HorizontalAlignment="Stretch" />
 
-      <TextBlock Grid.Row="4" Classes="wlabel" HorizontalAlignment="Right" Text="管制员信息" />
-      <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Classes="wfield" Name="CNTInfo"
+      <!-- 密码只存本机系统凭据库，绑定这台电脑和当前系统用户，拷到别处无效 -->
+      <CheckBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Classes="wcheck" Name="RememberPasswordBox"
+                Content="记住密码（仅保存在本机系统凭据库，换电脑或拷贝配置后失效）" />
+
+      <TextBlock Grid.Row="5" Classes="wlabel" HorizontalAlignment="Right" Text="管制员信息" />
+      <TextBox Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="3" Classes="wfield" Name="CNTInfo"
                MaxLength="304" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
-      <TextBlock Grid.Row="5" Grid.ColumnSpan="4" Margin="0,0,108,0" Classes="wlabel"
+      <TextBlock Grid.Row="6" Grid.ColumnSpan="4" Margin="0,0,108,0" Classes="wlabel"
                  Name="ErrorLabel" TextWrapping="Wrap" />
-      <Button Grid.Row="5" Grid.Column="3" Classes="wbutton" Name="ConnectButton"
+      <Button Grid.Row="6" Grid.Column="3" Classes="wbutton" Name="ConnectButton"
               HorizontalAlignment="Right" Content="连接" Width="100" Height="28" />
     </Grid>
   </DockPanel>
