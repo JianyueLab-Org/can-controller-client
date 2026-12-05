@@ -2,10 +2,10 @@ using System.Text.Json;
 
 namespace RadarClient.Views.Windows;
 
-// 仅记住表单的非密码字段。密码由本次打开的连接窗口持有。
+// 仅记住表单的非密码字段。勾选“记住密码”时密码另存系统凭据库（CredentialStore），不进这个文件。
 internal sealed record ConnectPreferences(string Host = "", string Callsign = "", string RealName = "",
     string Cid = "", int Rating = 1, int Facility = 0, int Range = 200, string ControllerInfo = "",
-    string? Profile = null, string? Position = null, int Port = 6809)
+    string? Profile = null, string? Position = null, int Port = 6809, bool RememberPassword = false)
 {
     private static string FilePath => Path.Combine(vatsys.Helpers.GetClientDataFolder(), "connection.json");
 
