@@ -13,22 +13,24 @@ public enum CrcMessageType
 
 public sealed record CrcMessage(DateTime Time, string Text, CrcMessageType Type)
 {
+    /// <summary>按类型着色（种类同 CRC），颜色取主题令牌。</summary>
     public IBrush Brush => Type switch
     {
-        CrcMessageType.Server => Brushes.Plum,
-        CrcMessageType.IncomingPrivate => Brushes.Cyan,
-        CrcMessageType.OutgoingPrivate => OutgoingPrivateBrush,
-        CrcMessageType.Atc => Brushes.Lime,
-        CrcMessageType.IncomingRadioPrimary => Brushes.White,
-        CrcMessageType.IncomingRadioSecondary => Brushes.Gray,
-        CrcMessageType.OutgoingRadio => Brushes.Cyan,
-        CrcMessageType.Broadcast => Brushes.Orange,
-        CrcMessageType.Wallop => Brushes.Red,
-        CrcMessageType.Info => Brushes.Yellow,
-        _ => Brushes.Red
+        CrcMessageType.Server => ServerBrush,
+        CrcMessageType.IncomingPrivate => CrcToolWindow.Info,
+        CrcMessageType.OutgoingPrivate => CrcToolWindow.Text,
+        CrcMessageType.Atc => CrcToolWindow.Res("Brush.Success", Brushes.Lime),
+        CrcMessageType.IncomingRadioPrimary => CrcToolWindow.Res("Brush.Clock", Brushes.White),
+        CrcMessageType.IncomingRadioSecondary => CrcToolWindow.Muted,
+        CrcMessageType.OutgoingRadio => CrcToolWindow.Info,
+        CrcMessageType.Broadcast => CrcToolWindow.Res("Brush.Line.Incoming", Brushes.Orange),
+        CrcMessageType.Wallop => CrcToolWindow.Danger,
+        CrcMessageType.Info => CrcToolWindow.Res("Brush.Warning", Brushes.Yellow),
+        _ => CrcToolWindow.Danger
     };
 
-    private static readonly IBrush OutgoingPrivateBrush = new SolidColorBrush(Color.FromRgb(224, 224, 224));
+    /// <summary>主题里没有紫色，服务器消息用与主题同明度的淡紫。</summary>
+    private static readonly IBrush ServerBrush = new SolidColorBrush(Color.FromRgb(0xB4, 0x9A, 0xE8));
 }
 
 /// <summary>消息窗口的一个标签页：主（Key 为空）或与某呼号的私聊。</summary>

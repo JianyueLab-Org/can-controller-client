@@ -102,9 +102,12 @@
               <!-- vatSys 里这些窗口由标牌右键菜单、按键或其他窗口打开，这里集中列出便于查看 -->
               <MenuItem Header="消息" InputGesture="Ctrl+M" Tag="MessagesWindow" Click="OnOpenWindow" />
               <MenuItem Header="管制员列表" InputGesture="Ctrl+L" Tag="ControllerListWindow" Click="OnOpenWindow" />
-              <MenuItem Header="语音开关" InputGesture="Ctrl+I" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
-              <MenuItem Header="其他">
+              <MenuItem Header="语音">
+                <MenuItem Header="语音开关" InputGesture="Ctrl+I" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
                 <MenuItem Header="VSCS 内话（点顶部频率）" Tag="VSCSWindow" Click="OnOpenWindow" />
+                <MenuItem Header="音频设置…" Tag="AudioSettingsWindow" Click="OnOpenWindow" />
+              </MenuItem>
+              <MenuItem Header="其他">
                 <MenuItem Header="移交" Tag="HandoffWindow" Click="OnOpenWindow" />
                 <MenuItem Header="设置初始预计" Tag="ESTWindow" Click="OnOpenWindow" />
                 <MenuItem Header="风分量计算" Tag="CrosswindCalculatorWindow" Click="OnOpenWindow" />
