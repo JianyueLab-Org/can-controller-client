@@ -10,8 +10,8 @@ namespace RadarClient.Views.Windows;
 
 /// <summary>
 /// 管制员列表，照 CRC Controllers（ControllerListContent / ControllerGroupView），Ctrl+L：
-/// 按设施分组（呼号前缀，组名“前缀 - 名称”），另有“其他”“ATIS”“观察员”组；组可折叠（折叠时标题后显示人数），组名青色。
-/// 每行：席位名、灰色连接线、Courier 频率；本席 #1696B0，其他 #D3D3D3；悬停 #13161A；提示呼号。
+/// 按设施分组（呼号前缀，组名“前缀 - 名称”），另有“其他”“ATIS”“观察员”组；组可折叠（折叠时标题后显示人数），组名用 Info 色。
+/// 每行：席位名、连接线、等宽频率；本席强调色；颜色取主题；提示呼号。
 /// 双击（不是本席）打开与他的私聊页。数据来自 vatsys.Network 的在线管制员，加上本席。
 /// </summary>
 public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
@@ -20,17 +20,13 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
 
     private sealed record Entry(string Callsign, string Name, string? Frequency, bool Mine, string Tip);
 
-    private static readonly IBrush MineBrush = new SolidColorBrush(Color.FromRgb(0x16, 0x96, 0xB0));
-    private static readonly IBrush HoverBrush = new SolidColorBrush(Color.FromRgb(0x13, 0x16, 0x1A));
-    private static readonly IBrush ConnectorBrush = new SolidColorBrush(Color.FromRgb(0x22, 0x22, 0x22));
-    private static readonly IBrush CountBrush = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
     private static readonly HashSet<string> Collapsed = new(StringComparer.Ordinal);
 
-    private readonly StackPanel _groups = new() { Margin = new Thickness(4, 4, 4, 0) };
+    private readonly StackPanel _groups = new() { Margin = new Thickness(6, 6, 6, 0) };
 
     public ControllerListWindow() : base("管制员", 220, 320, 105, 90)
     {
-        SetBody(new ScrollViewer { Content = _groups, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        SetBody(new Border { Classes = { "inset" }, Margin = new Thickness(6, 0, 6, 6), Child = new ScrollViewer { Content = _groups, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } });
         Network.OnlineATCChanged += OnChanged;
         Network.ValidATCChanged += OnChanged;
         Audio.VSCSFrequenciesChanged += OnChanged;
@@ -93,7 +89,7 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
         foreach (var g in entries.GroupBy(e => (e.Type, e.Group)).OrderBy(g => g.Key.Type).ThenBy(g => g.Key.Group, StringComparer.Ordinal))
             _groups.Children.Add(Group(g.Key.Group, g.Select(e => e.Entry).OrderBy(e => e.Name, StringComparer.Ordinal).ToList()));
         if (entries.Count == 0)
-            _groups.Children.Add(new TextBlock { Text = Network.IsConnected ? "没有其他在线管制员。" : "未连线。", Foreground = Gray, Margin = new Thickness(2, 4) });
+            _groups.Children.Add(new TextBlock { Text = Network.IsConnected ? "没有其他在线管制员。" : "未连线。", Foreground = Muted, Margin = new Thickness(2, 4) });
     }
 
     private Control Group(string name, List<Entry> entries)
@@ -102,11 +98,11 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
         var arrow = new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse(expanded ? "M1,4.5 L4.5,1 L8,4.5" : "M1,1.5 L4.5,5 L8,1.5"),
-            Stroke = new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66)), StrokeThickness = 2,
+            Stroke = Dim, StrokeThickness = 2,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0)
         };
-        var title = new TextBlock { Text = name, Foreground = Brushes.Cyan, Margin = new Thickness(4, 0, 0, 0) };
-        var count = new TextBlock { Text = $" ({entries.Count})", Foreground = CountBrush, IsVisible = !expanded };
+        var title = new TextBlock { Text = name, Foreground = Info, FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 0, 0, 0) };
+        var count = new TextBlock { Text = $" ({entries.Count})", Foreground = Muted, IsVisible = !expanded };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(1), Children = { arrow, title, count } };
         header.Cursor = new Cursor(StandardCursorType.Hand);
         header.PointerPressed += (_, e) =>
@@ -122,21 +118,21 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
 
     private static Control Row(Entry e)
     {
-        var fore = e.Mine ? MineBrush : LightGray;
+        var fore = e.Mine ? Accent : Text;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12, 0, 0, 0) };
         grid.Children.Add(new TextBlock { Text = e.Name, Foreground = fore, VerticalAlignment = VerticalAlignment.Center });
         if (e.Frequency != null)
         {
-            var line = new Border { BorderBrush = ConnectorBrush, BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(5, 0, -1, 4) };
+            var line = new Border { BorderBrush = Res("Brush.Border", Line), BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(5, 0, -1, 0), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(line, 1);
             grid.Children.Add(line);
-            var freq = new TextBlock { Text = e.Frequency, FontFamily = Mono, Foreground = fore, Margin = new Thickness(5, 3, 0, 0) };
+            var freq = new TextBlock { Text = e.Frequency, FontFamily = Mono, Foreground = e.Mine ? Accent : Frequency, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
             Grid.SetColumn(freq, 2);
             grid.Children.Add(freq);
         }
-        var row = new Border { CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0.5), Background = Brushes.Transparent, Child = grid };
+        var row = new Border { CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0.5), Padding = new Thickness(0, 2), Background = Brushes.Transparent, Child = grid };
         ToolTip.SetTip(row, e.Tip);
-        row.PointerEntered += (_, _) => row.Background = HoverBrush;
+        row.PointerEntered += (_, _) => row.Background = Hover;
         row.PointerExited += (_, _) => row.Background = Brushes.Transparent;
         // CRC RequestChatWindow：双击打开私聊页（本席除外）
         row.DoubleTapped += (_, _) => { if (!e.Mine) MessageCenter.OpenChat(e.Callsign); };

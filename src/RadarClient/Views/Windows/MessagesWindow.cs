@@ -13,8 +13,8 @@ namespace RadarClient.Views.Windows;
 
 /// <summary>
 /// 消息窗口，照 CRC Messages Area（MessagesAreaContent / MainTabView / ChatTabView）：
-/// 上方一排标签（黑底、#333 边框，选中浅灰、有新消息青色、私聊页带关闭 ×），下方消息（“[HH:mm:ss] 内容”，按类型着色），
-/// 最下面命令行（黑底 Courier New）；主页命令行左边是已选航空器框。Ctrl+Tab / Ctrl+Shift+Tab 切换，Ctrl+W 关闭私聊页。
+/// 上方一排标签（选中高亮、有新消息用 Info 色、私聊页带关闭 ×），下方消息（“[HH:mm:ss] 内容”，按类型着色），
+/// 最下面命令行（等宽字体）；外观用主题令牌，与其他子窗口一致；主页命令行左边是已选航空器框。Ctrl+Tab / Ctrl+Shift+Tab 切换，Ctrl+W 关闭私聊页。
 /// 标题同 CRC：“消息 - 已连线：呼号” / “消息 - 未连线”。数据在 <see cref="MessageCenter"/>，关掉窗口不丢。
 /// </summary>
 public sealed class MessagesWindow : CrcToolWindow, IHostWindow
@@ -26,38 +26,32 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
     private readonly Border _aircraftBox;
     private readonly TextBlock _aircraft = new()
     {
-        Foreground = LightGray, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 6, 4, 3)
+        Foreground = Text, FontFamily = Mono, VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 0)
     };
     private CrcTab? _shown;
 
     public MessagesWindow() : base("消息", 640, 220, 200, 90)
     {
-        var tabs = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 0, 0, 1), Child = _tabStrip };
+        var tabs = new Border { Margin = new Thickness(6, 0, 6, 0), Child = _tabStrip };
         DockPanel.SetDock(tabs, Dock.Top);
 
         _scroll = new ScrollViewer { Content = _text, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        _commandLine.Classes.Add("crc");
-        _commandLine.Background = Black;
-        _commandLine.Foreground = LightGray;
-        _commandLine.CaretBrush = LightGray;
-        _commandLine.FontFamily = Mono;
-        _commandLine.BorderThickness = new Thickness(0);
-        _commandLine.CornerRadius = new CornerRadius(0);
-        _commandLine.Padding = new Thickness(4, 6, 4, 3);
-        _commandLine.MinHeight = 20;
+        var log = new Border { Classes = { "inset" }, Margin = new Thickness(6, 0, 6, 0), CornerRadius = new CornerRadius(0, 4, 4, 4), Child = _scroll };
+        _commandLine.Classes.Add("mono");
+        _commandLine.PlaceholderText = "输入消息或命令（.开头）";
         _commandLine.AddHandler(KeyDownEvent, OnCommandKey, RoutingStrategies.Tunnel);
 
         _aircraftBox = new Border
         {
-            BorderBrush = Line, MinWidth = 70, BorderThickness = new Thickness(0, 1, 1, 0), Child = _aircraft
+            Classes = { "inset" }, MinWidth = 70, Margin = new Thickness(0, 0, 6, 0), Child = _aircraft
         };
+        ToolTip.SetTip(_aircraftBox, "已选航空器（Tab 选择，Esc 清除）");
         DockPanel.SetDock(_aircraftBox, Dock.Left);
-        var line = new Border { BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = _commandLine };
-        var bottom = new DockPanel { Children = { _aircraftBox, line } };
+        var bottom = new DockPanel { Margin = new Thickness(6), Children = { _aircraftBox, _commandLine } };
         DockPanel.SetDock(bottom, Dock.Bottom);
 
-        SetBody(new DockPanel { Children = { tabs, bottom, _scroll } });
+        SetBody(new DockPanel { Children = { tabs, bottom, log } });
 
         MessageCenter.TabsChanged += OnTabsChanged;
         MessageCenter.EntryAdded += OnEntryAdded;
@@ -112,8 +106,8 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         var header = new TextBlock
         {
             Text = tab.Header,
-            Padding = tab.IsMain ? new Thickness(12, 2, 12, 2) : new Thickness(12, 2, 5, 2),
-            Foreground = tab.Waiting ? Brushes.Cyan : selected ? LightGray : Gray,
+            Padding = tab.IsMain ? new Thickness(12, 4, 12, 4) : new Thickness(12, 4, 5, 4),
+            Foreground = tab.Waiting ? Info : selected ? Text : Muted,
             Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand)
         };
         header.PointerPressed += (_, e) =>
@@ -128,21 +122,28 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         {
             var close = new TextBlock
             {
-                Text = "✕", FontSize = 8, Foreground = Gray, Padding = new Thickness(2, 1, 2, 0), Margin = new Thickness(3, 0, 8, 0),
+                Text = "✕", FontSize = 8, Foreground = Muted, Padding = new Thickness(2, 1, 2, 0), Margin = new Thickness(3, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center, Background = Brushes.Transparent, Cursor = new Cursor(StandardCursorType.Hand)
             };
-            close.PointerEntered += (_, _) => close.Foreground = Brushes.White;
-            close.PointerExited += (_, _) => close.Foreground = Gray;
+            close.PointerEntered += (_, _) => close.Foreground = Danger;
+            close.PointerExited += (_, _) => close.Foreground = Muted;
             close.PointerPressed += (_, e) => { MessageCenter.Close(tab); e.Handled = true; };
             DockPanel.SetDock(close, Dock.Right);
             dock.Children.Add(close);
         }
         dock.Children.Add(header);
-        return new Border
+        var border = new Border
         {
-            BorderThickness = new Thickness(0, 1, 1, 1), BorderBrush = Line, Margin = new Thickness(0, 0, 0, -1),
-            Background = Black, Child = dock
+            BorderThickness = new Thickness(1, 1, 1, 0), BorderBrush = selected ? Line : Brushes.Transparent,
+            CornerRadius = new CornerRadius(4, 4, 0, 0), Margin = new Thickness(0, 0, 2, 0),
+            Background = selected ? Surface : Brushes.Transparent, Child = dock
         };
+        if (!selected)
+        {
+            border.PointerEntered += (_, _) => border.Background = Hover;
+            border.PointerExited += (_, _) => border.Background = Brushes.Transparent;
+        }
+        return border;
     }
 
     // ---------- 消息 ----------

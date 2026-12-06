@@ -67,7 +67,7 @@
 | 修改计划全部同步 FSD：`FDP2.ModifyRoute`（须权限，$AM，被拒恢复）、`FDP2.TryCreateFDR`（同完整 $AM） | ✅；PRL、绕飞、SAR、本地操作信息仍只在本席（vatSys 同样不发） |
 | 移交后闪烁可抑制：移交出被接受后的 PostJurisdiction 按 vatSys 20 秒结束（原来一直闪），点一下标牌即确认不再闪，工具 → 移交后闪烁 可整体关闭（存 client-settings.json） | ✅ TrafficCheck |
 | CRC 音效：`Sounds.cs`（winmm，异步，同一声音 400 ms 内只响一次），收到频率文字 / 管制员频道 / 私聊 / 广播 / 移交请求 / 移交被接受 / 错误 / 紧急应答机时响；设置 → 声音 开关。wav 不进 git，用 `tools/import-crc-sounds.ps1` 从本机 CRC 复制到 `src/RadarClient/wav` | ✅ 手动听 |
-| CRC 同款工具窗口（`CrcToolWindow`：黑底、16 像素标题栏）：消息（Ctrl+M，`MessagesWindow` + `MessageCenter`，主页 + 私聊页、按类型着色、命令行、已选航空器框、Tab / Ctrl+Tab / Ctrl+W / Esc）、管制员列表（Ctrl+L，按设施分组可折叠、双击私聊）、语音开关（Ctrl+I，卡片 TX/RX/SPKR/XC/XCA/删除，添加次要频率对话框）。原 ChatWindow 与停靠消息区已删 | ✅ 截图；语音未接，SPKR / XC / XCA 只保存选择，“扩展主频率”不可用 |
+| CRC 同款工具窗口（`CrcToolWindow`：布局和操作照 CRC，外观已统一为客户端主题——Window.vatsys + 公共 TitleBar、主题令牌颜色，可调大小）：消息（Ctrl+M，`MessagesWindow` + `MessageCenter`，主页 + 私聊页、按类型着色、命令行、已选航空器框、Tab / Ctrl+Tab / Ctrl+W / Esc）、管制员列表（Ctrl+L，按设施分组可折叠、双击私聊）、语音开关（Ctrl+I，卡片 TX/RX/SPKR/XC/XCA/删除，添加次要频率对话框）。原 ChatWindow 与停靠消息区已删 | ✅ 截图；语音未接，SPKR / XC / XCA 只保存选择，“扩展主频率”不可用 |
 | 消息菜单未读只亮对应项（原来子项继承父菜单前景色全亮） | ✅ |
 | VSCS 从顶部频率点开；VSCS 菜单列去掉“文字”按钮 | ✅ |
 | 雷达滚轮以鼠标位置为中心缩放 | ✅ 手动 |

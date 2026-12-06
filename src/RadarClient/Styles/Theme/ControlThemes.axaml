@@ -86,6 +86,17 @@
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.Accent.Hover}" />
     </Style>
+    <!-- 正在发射 / 接收（语音开关）：实心发射 / 接收色 -->
+    <Style Selector="^.tx">
+      <Setter Property="Background" Value="{DynamicResource Brush.Tx}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Tx}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+    </Style>
+    <Style Selector="^.rx">
+      <Setter Property="Background" Value="{DynamicResource Brush.Rx}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Rx}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnAccent}" />
+    </Style>
 
     <Style Selector="^.icon">
       <Setter Property="Width" Value="{DynamicResource Size.Control}" />
