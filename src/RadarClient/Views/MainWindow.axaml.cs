@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     private readonly NativeCanPlugins _nativeCan = new();
     private CanPluginHost? _pythonCan;
     private CanPluginApi? _pluginApi;
-    private bool _shuttingDown, _shutdownComplete;
+    private bool _shuttingDown, _shutdownComplete, _confirmingClose;
     internal IEnumerable<string> NativePluginIds => _nativeCan.Ids;
     internal IEnumerable<string> PythonPluginIds => _pythonCan?.RunningIds ?? [];
 
@@ -185,6 +185,16 @@ public partial class MainWindow : Window
         base.OnClosing(e);
         if (e.Cancel || _shutdownComplete) return;
         e.Cancel = true;
+        if (_shuttingDown || _confirmingClose) return;
+        // 切换配置包重启（ApplicationShutdown）不问
+        if (e.CloseReason != WindowCloseReason.ApplicationShutdown)
+        {
+            _confirmingClose = true;
+            bool quit;
+            try { quit = await Windows.GenericConfirmationWindow.Show(this, "退出", "确定要退出吗？"); }
+            finally { _confirmingClose = false; }
+            if (!quit) return;
+        }
         if (_shuttingDown) return;
         _shuttingDown = true;
         try
