@@ -1,6 +1,6 @@
 name: 编译与发布
 
-# - 推送到 main / 拉取请求：编译 Windows 版（含 vatSys 兼容层与 CAN 插件）并检查 Linux 版能编译。
+# - 推送到 main / 拉取请求：编译 Windows 版（含 vatSys 兼容层与 CAN 插件）并检查 Linux 版与 macOS ARM64 版能编译。
 # - 推送到 main 且编译通过：自动发布测试版 v<VersionPrefix>-beta.<编号>（GitHub 预发布）。
 # - 推送 v* 标签（如 v0.1.0）：发布该版本；标签里带 - 的（如 v0.2.0-rc.1）为预发布。
 
@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Linux 编译检查
+    name: Linux / macOS 编译检查
     runs-on: ubuntu-latest
     steps:
       - name: 检出
@@ -91,7 +91,10 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: 编译
-        run: dotnet build src/RadarClient -c Release -r linux-x64
+        run: |
+          dotnet build src/RadarClient -c Release -r linux-x64
+          # macOS（Apple 芯片）：只检查能编译
+          dotnet build src/RadarClient -c Release -r osx-arm64
 
   release:
     name: 发布

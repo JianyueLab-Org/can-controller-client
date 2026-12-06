@@ -5,8 +5,8 @@
     <TargetFramework>$(AppTargetFramework)</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- 64 位 -->
-    <PlatformTarget>x64</PlatformTarget>
+    <!-- 64 位：x64 或 ARM64（见 Directory.Build.props） -->
+    <PlatformTarget>$(AppPlatformTarget)</PlatformTarget>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>RadarClient</AssemblyName>

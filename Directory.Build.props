@@ -17,4 +17,13 @@
     <LibTargetFrameworks>net10.0</LibTargetFrameworks>
     <LibTargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net10.0;net10.0-windows</LibTargetFrameworks>
   </PropertyGroup>
+  <!--
+    主程序的处理器架构（只支持 64 位）：按 -r（win-arm64、osx-arm64、linux-arm64 为 ARM64，其余 x64）；
+    不指定 -r 时按本机。类库是 AnyCPU，在 x64 和 ARM64 进程里都能加载。
+  -->
+  <PropertyGroup>
+    <AppPlatformTarget>x64</AppPlatformTarget>
+    <AppPlatformTarget Condition="'$(RuntimeIdentifier)' == '' And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">ARM64</AppPlatformTarget>
+    <AppPlatformTarget Condition="$(RuntimeIdentifier.EndsWith('-arm64'))">ARM64</AppPlatformTarget>
+  </PropertyGroup>
 </Project>
