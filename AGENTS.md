@@ -51,7 +51,8 @@ git 仓库，远端 origin = JianyueLab-Org/can-controller-client（私有），
 ```bash
 dotnet build                                  # CanRadar.slnx，应 0 警告 0 错误（Windows 上同时编 net10.0 与 net10.0-windows 的类库）
 dotnet run --project src/RadarClient          # Windows 上自动用 net10.0-windows
-dotnet build src/RadarClient -r linux-x64     # 检查 Linux/macOS 目标能编译（不加载 vatSys 插件）
+dotnet build src/RadarClient -r linux-x64     # 检查 Linux 目标能编译（不加载 vatSys 插件）
+dotnet build src/RadarClient -r osx-arm64     # 检查 macOS（Apple 芯片）目标能编译
 dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish/win-x64
 ```
@@ -144,7 +145,7 @@ dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
 
 - 外观照 can-client-ui（深色、扁平、紧凑、无系统标题栏、字号 12 / 控件高 26、不用 Fluent / Material / 渐变）；布局照 vatSys。
 - **雷达地图、颜色、投影等显示逻辑按 vatSys 源码**，可以直接用 vatSys 的代码；雷达用配置包颜色（vatSys 灰背景），不套界面主题。
-- **64 位**（`PlatformTarget x64`）。
+- **64 位**：Windows / Linux 为 x64，macOS 为 ARM64（Apple 芯片，用户 2026-12-06 确认只有 Mac 需要 ARM）。PlatformTarget 由 `Directory.Build.props` 的 `AppPlatformTarget` 按 `-r` 决定（`*-arm64` 为 ARM64），类库为 AnyCPU。
 - 雷达鼠标操作按 **Drag and Zoom 插件、右键拖动**的默认设置（4.3）。
 - 插件、提示音默认放在主目录，结构类似 vatSys 原版（4.6）。
 - **兼容 vatSys 插件**（用户选择做兼容层，接受仅 Windows 支持）。
