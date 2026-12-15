@@ -11,14 +11,14 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 管制员列表，照 CRC Controllers（ControllerListContent / ControllerGroupView），Ctrl+L：
 /// 按设施分组（呼号前缀，组名“前缀 - 名称”），另有“其他”“ATIS”“观察员”组；组可折叠（折叠时标题后显示人数），组名用 Info 色。
-/// 每行：席位名、连接线、等宽频率；本席强调色；颜色取主题；提示呼号。
+/// 每行：席位名、连接线、等宽频率（未开频显示 199.998）；本席强调色；颜色取主题；提示呼号。
 /// 双击（不是本席）打开与他的私聊页。数据来自 vatsys.Network 的在线管制员，加上本席。
 /// </summary>
 public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
 {
     private enum GroupType { Normal, Other, Atis, Observers }
 
-    private sealed record Entry(string Callsign, string Name, string? Frequency, bool Mine, string Tip);
+    private sealed record Entry(string Callsign, string Name, string Frequency, bool Primed, bool Mine, string Tip);
 
     private static readonly HashSet<string> Collapsed = new(StringComparer.Ordinal);
 
@@ -67,12 +67,14 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
             bool mine = callsign.Equals(Network.Callsign, StringComparison.OrdinalIgnoreCase);
             var suffix = Suffix(callsign);
             var sector = SectorsVolumes.Sectors.FirstOrDefault(s => s.Callsign.Equals(callsign, StringComparison.OrdinalIgnoreCase));
-            int fsd = atc.Frequencies.FirstOrDefault(f => f is > 0 and < 99998);
-            string? frequency = fsd > 0 ? Mhz(fsd) : null;
+            // 每行都显示频率：已开频显示发射频率（多个时提示里全列），未开频同 vatSys 显示 199.998
+            var primed = atc.Frequencies.Where(f => f is > 0 and < 99998).Distinct().ToList();
+            string frequency = primed.Count > 0 ? Mhz(primed[0]) : Mhz(99998);
+            string tip = primed.Count > 1 ? $"{callsign}  {string.Join(" / ", primed.Select(Mhz))}" : callsign;
             GroupType type;
             string name;
             if (suffix == "ATIS") { type = GroupType.Atis; name = callsign; }
-            else if (suffix is "OBS" or "SUP") { type = GroupType.Observers; name = callsign; frequency = null; }
+            else if (suffix is "OBS" or "SUP") { type = GroupType.Observers; name = callsign; }
             else if (callsign.Contains('_')) { type = GroupType.Normal; name = sector?.FullName is { Length: > 0 } full ? full : callsign; }
             else { type = GroupType.Other; name = callsign; }
             var group = type switch
@@ -82,7 +84,7 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
                 GroupType.Observers => "观察员",
                 _ => "其他"
             };
-            entries.Add((type, group, new Entry(callsign, name, frequency, mine, callsign)));
+            entries.Add((type, group, new Entry(callsign, name, frequency, primed.Count > 0, mine, tip)));
         }
 
         _groups.Children.Clear();
@@ -121,12 +123,11 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
         var fore = e.Mine ? Accent : Text;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12, 0, 0, 0) };
         grid.Children.Add(new TextBlock { Text = e.Name, Foreground = fore, VerticalAlignment = VerticalAlignment.Center });
-        if (e.Frequency != null)
         {
             var line = new Border { BorderBrush = Res("Brush.Border", Line), BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(5, 0, -1, 0), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(line, 1);
             grid.Children.Add(line);
-            var freq = new TextBlock { Text = e.Frequency, FontFamily = Mono, Foreground = e.Mine ? Accent : Frequency, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
+            var freq = new TextBlock { Text = e.Frequency, FontFamily = Mono, Foreground = e.Mine ? Accent : e.Primed ? Frequency : Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
             Grid.SetColumn(freq, 2);
             grid.Children.Add(freq);
         }

@@ -42,6 +42,7 @@ public partial class AsdView : Control
     private readonly double _viewScale = 1000.0;
     private double _zoom = 1.0;
     private float _rotation;
+    private double _extraRotation;
     private double _range = -1;
 
     // 交互
@@ -138,9 +139,30 @@ public partial class AsdView : Control
             return;
         }
         _visibleMaps = position.Maps.Select(m => m.Id).Order().ToArray();
+        _extraRotation = 0;
         _rotation = (float)Conversions.DegreesToRadians(position.Rotation + position.MagneticVariation);
         SetDisplayCenter(position.DefaultCenter, redraw: false);
         SetZoom(position.DefaultRange, setExact: true);
+        PositionLoaded?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>载入席位后触发（插件据此套用按机场保存的设置，如地面图旋转）。</summary>
+    public event EventHandler? PositionLoaded;
+
+    /// <summary>
+    /// 在席位自带的旋转（Rotation + MagneticVariation）之外再转的角度（度，顺时针为正），插件用（地面图旋转）。
+    /// 换席位时归零；地图、航迹和点击位置一起旋转。
+    /// </summary>
+    public double ExtraRotation
+    {
+        get => _extraRotation;
+        set
+        {
+            var baseDegrees = _position == null ? 0 : _position.Rotation + _position.MagneticVariation;
+            _extraRotation = value;
+            _rotation = (float)Conversions.DegreesToRadians(baseDegrees + value);
+            InvalidateVisual();
+        }
     }
 
     // =====================================================================
@@ -245,6 +267,8 @@ public partial class AsdView : Control
         Focus();
         var pt = e.GetCurrentPoint(this);
         var p = pt.Position;
+        if (HandleVisPickPress(e, p)) return;
+        if (!_scaleMoving && !_quickPan && !_rightPanning && HandleBrlPress(e, p)) return;
         if (!_scaleMoving && !_quickPan && !_rightPanning && StartTagInteraction(e, pt.Properties.PointerUpdateKind, p)) return;
         if (pt.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
         {
@@ -291,6 +315,7 @@ public partial class AsdView : Control
     {
         base.OnPointerMoved(e);
         var p = _cursor = e.GetPosition(this);
+        if (PickingVisCenter || BrlInteractive) { InvalidateVisual(); return; }
         if (MoveTag(p)) { e.Handled = true; return; }
         if (_rightPending is { } down)
         {
@@ -441,7 +466,17 @@ public partial class AsdView : Control
         // 按键命令读 KeyCommands（vatSys Properties.Keys，可在 设置 → 键盘 修改）；Recenter 默认 Shift+Del 要先于 Restore（Del）判断
         e.Handled = true;
         bool Is(string name) => KeyCommands.Is(name, e);
-        if (Is("Accept"))
+        if (PickingVisCenter && e.Key == Key.Escape) EndPickVisCenter(null);
+        else if (BrlInteractive && e.Key == Key.Escape)
+        {
+            if (_activeBrl != null) _brls.Remove(_activeBrl);
+            CancelBrlInteraction();
+            InvalidateVisual();
+        }
+        else if (Is("BRL")) BrlKey();
+        else if (Is("HideRoutes")) HideAllRoutes(); // 默认 Shift+小键盘 -，要先于 Route（小键盘 -）判断
+        else if (Is("Route")) { if (RouteKeyTarget() is { } routeTrack) ToggleRoute(routeTrack); }
+        else if (Is("Accept"))
         {
             if ((IsGround ? MMI.SelectedGroundTrack : MMI.SelectedTrack) is { } accept && accept.GetFDR() is { } plan)
                 MMI.AcceptJurisdiction(plan);
@@ -558,6 +593,9 @@ public partial class AsdView : Control
                 if (visible.Contains(map.Id) && map.Category == (IsGround ? MapCategories.Ground : MapCategories.ASD))
                     PaintMap(ctx, map);
             PaintTracks(ctx);
+            PaintRoutes(ctx);
+            PaintVisCenters(ctx);
+            PaintBrls(ctx);
         }
 
         if (!IsGround)

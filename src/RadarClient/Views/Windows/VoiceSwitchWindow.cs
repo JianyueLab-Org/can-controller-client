@@ -10,27 +10,22 @@ namespace RadarClient.Views.Windows;
 
 /// <summary>
 /// 语音开关，照 CRC Voice Switch（VoiceSwitchContent / TransceiverSetView），Ctrl+I：
-/// 顶部“扩展主频率”“添加次要频率”两个按钮；每个频率一张卡片：第一行青色频率 + “席位 - 名称”，
+/// 顶部“添加次要频率”按钮（CRC 的“扩展主频率”按用户要求不做）；每个频率一张卡片：第一行青色频率 + “席位 - 名称”，
 /// 第二行 TX RX SPKR XC XCA 和删除（主频率不能删）。外观用主题：开 = 按钮 .on，正在发 / 收 = 发射 / 接收色。
 /// 排序：主频率在前，其余按名称。数据是 vatsys.Audio.VSCSFrequencies（与 VSCS、顶部频率、插件共用），
-/// 规则（发射必接收、耦合须发射）在 VSCSFrequency 里。语音未接入：“扩展主频率”同 CRC 未连语音时不可用，
+/// 规则（发射必接收、耦合须发射）在 VSCSFrequency 里。语音未接入：
 /// SPKR / XC / XCA 只保存选择，TX / RX 决定频率文字的收发和主频率。
 /// </summary>
 public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
 {
     private readonly StackPanel _cards = new();
-    private readonly Button _extend = TopButton("扩展主频率", new Thickness(0, 0, 3, 0));
-    private readonly Button _add = TopButton("添加次要频率", new Thickness(3, 0, 0, 0));
+    private readonly Button _add = TopButton("添加次要频率", new Thickness(0));
     private readonly List<VSCSFrequency> _subscribed = new();
 
     public VoiceSwitchWindow() : base("语音开关", 260, 300, 237, 115)
     {
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), Margin = new Thickness(6, 0, 6, 0) };
-        top.Children.Add(_extend);
-        Grid.SetColumn(_add, 1);
+        var top = new Grid { Margin = new Thickness(6, 0, 6, 0) }; // “扩展主频率”已按用户要求去掉
         top.Children.Add(_add);
-        ToolTip.SetTip(_extend, "需要连接语音服务器（尚未接入）");
-        _extend.IsEnabled = false;
         _add.Click += (_, _) => new AddFrequencyDialog().ShowDialog(this);
         DockPanel.SetDock(top, Dock.Top);
         var scroll = new ScrollViewer
@@ -160,12 +155,13 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
 }
 
 /// <summary>
-/// 添加次要频率对话框，照 CRC AddTransceiverSetDialog：“设施”下拉（配置包扇区按呼号前缀分组，另有“在线管制员”），
+/// 添加次要频率对话框，照 CRC AddTransceiverSetDialog：“设施”下拉（配置包扇区按呼号前缀分组，另有“在线管制员”和“自定义”），
 /// “席位”下拉（名称 - 频率，已在开关里的同频率不列），“添加次要频率”“取消”。
+/// 选“自定义”时改为填名称和频率（118.000~136.990），名称可空（用频率作名称）。
 /// </summary>
 public sealed class AddFrequencyDialog : Window
 {
-    private const string Online = "在线管制员";
+    private const string Online = "在线管制员", Custom = "自定义";
     private sealed record Choice(string Callsign, string Text)
     {
         public override string ToString() => Text;
@@ -174,6 +170,9 @@ public sealed class AddFrequencyDialog : Window
     private readonly ComboBox _facility = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 3, 0, 0) };
     private readonly ComboBox _position = new() { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 3, 0, 0) };
     private readonly Button _ok = new() { Content = "添加", Margin = new Thickness(0, 0, 6, 0), IsDefault = true, Classes = { "primary" } };
+    private readonly TextBox _customName = new() { Margin = new Thickness(0, 3, 0, 0), PlaceholderText = "如 ZSSS_APP 或 内话" };
+    private readonly TextBox _customFrequency = new() { Margin = new Thickness(0, 3, 0, 0), PlaceholderText = "如 121.500" };
+    private readonly StackPanel _listFields = new(), _customFields = new() { IsVisible = false };
     private readonly TextBlock _error = new() { Foreground = CrcToolWindow.Danger, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
 
     public AddFrequencyDialog()
@@ -187,11 +186,19 @@ public sealed class AddFrequencyDialog : Window
         var facilities = SectorsVolumes.Sectors.Where(s => s.Frequency > 0 && s.Callsign.Length > 0)
             .Select(s => s.Callsign.Split('_')[0].ToUpperInvariant()).Distinct().Order(StringComparer.Ordinal).ToList();
         if (Network.GetOnlineATCs.Count > 0) facilities.Insert(0, Online);
+        facilities.Add(Custom);
         _facility.ItemsSource = facilities;
         var mine = Network.Callsign.Split('_')[0].ToUpperInvariant();
         _facility.SelectedItem = facilities.Contains(mine) ? mine : facilities.FirstOrDefault();
         _facility.SelectionChanged += (_, _) => FillPositions();
         _position.SelectionChanged += (_, _) => _ok.IsEnabled = _position.SelectedItem != null;
+        _customFrequency.TextChanged += (_, _) => { _ok.IsEnabled = (_customFrequency.Text ?? "").Trim().Length > 0; _error.Text = ""; };
+        _listFields.Children.Add(new TextBlock { Text = "席位", Foreground = CrcToolWindow.Muted, Margin = new Thickness(0, 10, 0, 0) });
+        _listFields.Children.Add(_position);
+        _customFields.Children.Add(new TextBlock { Text = "名称", Foreground = CrcToolWindow.Muted, Margin = new Thickness(0, 10, 0, 0) });
+        _customFields.Children.Add(_customName);
+        _customFields.Children.Add(new TextBlock { Text = "频率", Foreground = CrcToolWindow.Muted, Margin = new Thickness(0, 10, 0, 0) });
+        _customFields.Children.Add(_customFrequency);
         _ok.Click += (_, _) => Add();
         var cancel = new Button { Content = "取消", IsCancel = true };
         cancel.Click += (_, _) => Close();
@@ -208,7 +215,7 @@ public sealed class AddFrequencyDialog : Window
                     Children =
                     {
                         new TextBlock { Text = "设施", Foreground = CrcToolWindow.Muted }, _facility,
-                        new TextBlock { Text = "席位", Foreground = CrcToolWindow.Muted, Margin = new Thickness(0, 10, 0, 0) }, _position,
+                        _listFields, _customFields,
                         _error,
                         new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0), Children = { _ok, cancel } }
                     }
@@ -216,7 +223,7 @@ public sealed class AddFrequencyDialog : Window
             }
         };
         FillPositions();
-        Opened += (_, _) => _position.Focus();
+        Opened += (_, _) => { if (_customFields.IsVisible) _customName.Focus(); else _position.Focus(); };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
     }
 
@@ -225,6 +232,15 @@ public sealed class AddFrequencyDialog : Window
     {
         var used = Audio.VSCSFrequencies.Select(f => f.Frequency).ToHashSet();
         var facility = _facility.SelectedItem as string ?? "";
+        bool custom = facility == Custom;
+        _listFields.IsVisible = !custom;
+        _customFields.IsVisible = custom;
+        _error.Text = "";
+        if (custom)
+        {
+            _ok.IsEnabled = (_customFrequency.Text ?? "").Trim().Length > 0;
+            return;
+        }
         IEnumerable<Choice> items = facility == Online
             ? Network.GetOnlineATCs
                 .Select(a => (a.Callsign, Fsd: a.Frequencies.FirstOrDefault(f => f is > 0 and < 99998)))
@@ -243,6 +259,12 @@ public sealed class AddFrequencyDialog : Window
 
     private void Add()
     {
+        if (_customFields.IsVisible)
+        {
+            if (Audio.TryLoadFrequency((_customName.Text ?? "").Trim(), (_customFrequency.Text ?? "").Trim(), out var customError)) Close();
+            else _error.Text = customError;
+            return;
+        }
         if (_position.SelectedItem is not Choice choice) return;
         if (Audio.TryLoadFrequency(choice.Callsign, "", out var error)) Close();
         else _error.Text = error;

@@ -87,6 +87,12 @@ internal static class TagMenus
         }
         if (!ground)
         {
+            // vatSys Route（键盘默认小键盘 -）：在雷达上画出剩余航路
+            Add(t.GraphicRTE ? "隐藏航路" : "显示航路", () =>
+            {
+                if (anchor is AsdView asd) asd.ToggleRoute(t);
+                else { t.GraphicRTE = !t.GraphicRTE; t.GraphicRTELabelsVisible = t.GraphicRTE; MMI.RequestRedraw(); }
+            });
             bool handoff = state == MMI.HMIStates.Jurisdiction ||
                 (state is MMI.HMIStates.Announced or MMI.HMIStates.GhostJurisdiction && fdr.IsTrackedByMe);
             if (handoff && Traffic.CanCoordinate(t, CanTrackAction.Offer))

@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     private readonly NativeCanPlugins _nativeCan = new();
     private CanPluginHost? _pythonCan;
     private CanPluginApi? _pluginApi;
-    private bool _shuttingDown, _shutdownComplete;
+    private bool _shuttingDown, _shutdownComplete, _closeConfirmed;
     internal IEnumerable<string> NativePluginIds => _nativeCan.Ids;
     internal IEnumerable<string> PythonPluginIds => _pythonCan?.RunningIds ?? [];
 
@@ -33,12 +33,14 @@ public partial class MainWindow : Window
         // 错误同时写入日志文件（每次启动重写），便于排查配置包与插件问题
         var log = System.IO.Path.Combine(Helpers.GetClientDataFolder(), "error_log.txt");
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(log)!);
-        File.WriteAllText(log, "");
+        // 写入前经 Privacy 脱敏（CID、密码、姓名、呼号、用户目录、IP），文件只给当前用户读写（同 can-pilot）
+        Account.PrivateFiles.Write(log, "");
         Errors.ErrorsChanged += (_, e) =>
         {
             if (e.Removed) return;
-            lock (log) File.AppendAllText(log, $"{DateTime.UtcNow:HH:mm:ss} [{e.Exception.Source}] {e.Exception.Message}{Environment.NewLine}"
-                + (e.Exception.InnerException is { } inner ? $"    {inner}{Environment.NewLine}" : ""));
+            lock (log) File.AppendAllText(log, Account.Privacy.Sanitize(
+                $"{DateTime.UtcNow:HH:mm:ss} [{e.Exception.Source}] {e.Exception.Message}{Environment.NewLine}"
+                + (e.Exception.InnerException is { } inner ? $"    {inner}{Environment.NewLine}" : "")));
         };
 
         // 插件等代码在界面线程上抛出的未处理异常：记入错误列表，不让整个程序退出（vatSys 也是这样对待插件异常）
@@ -48,7 +50,7 @@ public partial class MainWindow : Window
             e.Handled = true;
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            File.AppendAllText(log, $"{DateTime.UtcNow:HH:mm:ss} [崩溃] {e.ExceptionObject}{Environment.NewLine}");
+            File.AppendAllText(log, Account.Privacy.Sanitize($"{DateTime.UtcNow:HH:mm:ss} [崩溃] {e.ExceptionObject}{Environment.NewLine}"));
 
         // vatSys 兼容层的宿主接口：GUI 线程调用、重绘请求
         MMI.HostInvoke = action => Dispatcher.UIThread.Post(action);
@@ -67,7 +69,6 @@ public partial class MainWindow : Window
     {
         base.OnOpened(e);
         Vm.PropertyChanged += OnVmPropertyChanged;
-        BuildProfilesMenu();
         _pluginApi = new CanPluginApi(this);
         _pythonCan = new CanPluginHost(_pluginApi.InvokeAsync, (id, message) =>
             Errors.Add(new Exception($"{id}：{message}"), "CAN 插件"));
@@ -77,7 +78,24 @@ public partial class MainWindow : Window
         _nativeCan.Load(this, Path.Combine(AppContext.BaseDirectory, "CanPlugins"));
         await _pythonCan.StartAsync();
         if (_shuttingDown) return;
+        _ = CheckUpdateQuietlyAsync();
         await Vm.LoadInitialProfileAsync();
+    }
+
+    /// <summary>启动时后台查一次更新，有新版才弹窗；查不到（接口未上线、离线）什么都不显示。</summary>
+    private async Task CheckUpdateQuietlyAsync()
+    {
+        if (await Extensions.UpdateChecker.CheckAsync() is not { } info || _shuttingDown) return;
+        var window = new Windows.UpdateWindow();
+        window.ShowUpdate(info);
+        window.Show(this);
+    }
+
+    private async void OnCheckUpdate(object? sender, RoutedEventArgs e)
+    {
+        var window = new Windows.UpdateWindow();
+        window.Show(this);
+        await window.CheckAsync();
     }
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -96,6 +114,9 @@ public partial class MainWindow : Window
             if (t.GetRadarTrack() is { } rt) vatsys.Plugin.Plugins.OnRadarTrackUpdate(rt);
         }
         _trafficTimer.Start();
+        // 同 CRC 默认布局：启动后打开消息、管制员列表、语音开关
+        foreach (var name in new[] { "MessagesWindow", "ControllerListWindow", "VoiceSwitchWindow" })
+            if (!_openWindows.ContainsKey(name)) OpenWindow(name);
         // 与 vatSys 一样，加载过程中有错误就打开错误窗口
         if (Errors.Current.Count > 0) OpenWindow("ErrorWindow");
     }
@@ -111,6 +132,8 @@ public partial class MainWindow : Window
         PluginMenus.AttachMain(this);
         vatsys.Plugin.Plugins.Load();
 #endif
+        // 配置包自带的 CAN 插件（<配置包>\CanPlugins\<插件>\plugin.json），随扇区发布
+        _nativeCan.Load(this, Path.Combine(vatsys.Profile.DatasetPath, "CanPlugins"));
     }
 
     /// <summary>vatSys MainForm.SetPosition：未连线时以席位的扇区为管辖扇区（重建动态填充），并按席位设置动态填充开关。</summary>
@@ -129,16 +152,42 @@ public partial class MainWindow : Window
         Vm.RangeText = Asd.Range.ToString();
     }
 
+    /// <summary>设置 → 可见中心 → 自动（vatSys automaticToolStripMenuItem）：中心回到席位默认中心。</summary>
+    private void OnVisAuto(object? sender, RoutedEventArgs e)
+    {
+        VisibilityCenters.SetAuto(true);
+        VisibilityCenters.UpdateAuto(Asd.DisplayPosition?.DefaultCenter ?? Asd.DisplayCentre);
+        VisAutoMenu.IsChecked = true;
+        VisManualMenu.IsChecked = false;
+        Asd.InvalidateVisual();
+    }
+
+    /// <summary>设置 → 可见中心 → 显示可见中心：在雷达上画中心和可见范围圈（勾选保持显示）。</summary>
+    private void OnVisShow(object? sender, RoutedEventArgs e)
+    {
+        MMI.VisCenters = VisShowMenu.IsChecked;
+        Asd.InvalidateVisual();
+    }
+
+    /// <summary>工具 → 拉线（vatSys brlToolStripMenuItem，方位距离线）。</summary>
+    private void OnBrl(object? sender, RoutedEventArgs e) => Asd.BeginBrlFromMenu();
+
+    private void OnClearBrls(object? sender, RoutedEventArgs e) => Asd.ClearBrls();
+
     private void UpdateTraffic()
     {
         Traffic.Tick(DateTime.UtcNow);
-        var centre = Asd.DisplayCentre;
-        MMI.MainASDCentre = centre;
+        MMI.MainASDCentre = Asd.DisplayCentre;
+        // 可见中心：自动模式固定在席位默认中心（不随平移跑，用户要求），手动模式用可见中心窗口里设的；主中心随 % 发出，其余作为次要中心
+        VisibilityCenters.UpdateAuto(Asd.DisplayPosition?.DefaultCenter ?? Asd.DisplayCentre);
+        var centres = VisibilityCenters.Current;
+        var centre = centres.Count > 0 ? centres[0] : Asd.DisplayCentre;
         if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } session)
         {
             var frequency = Network.PrimaryMHz;
             if (centre.Latitude != session.Latitude || centre.Longitude != session.Longitude || frequency != session.Frequency)
                 CanFsd.UpdatePosition(session.Range, centre.Latitude, centre.Longitude, frequency);
+            CanFsd.UpdateSecondaryCenters(centres.Skip(1).Select(c => (c.Latitude, c.Longitude)).ToList());
         }
         Vm.Frequency = FrequencyText();
         CheckEmergencies();
@@ -186,6 +235,12 @@ public partial class MainWindow : Window
         if (e.Cancel || _shutdownComplete) return;
         e.Cancel = true;
         if (_shuttingDown) return;
+        // 还在线时关闭程序先确认（用户要求）
+        if (!_closeConfirmed && CanFsd.State != CanFsdState.Disconnected)
+        {
+            if (!await ConfirmLeaveOnline("退出", "当前仍在线，关闭程序会断开连接。确定吗？")) return;
+            _closeConfirmed = true;
+        }
         _shuttingDown = true;
         try
         {
@@ -267,16 +322,20 @@ public partial class MainWindow : Window
 
     // ---------- 菜单（与 vatSys MainForm 构建方式一致） ----------
 
-    private void BuildProfilesMenu()
+    /// <summary>
+    /// 设置 → 切换配置…：重启回到配置包选择页（登录保留）。还在线时先确认，确认后断开再重启。
+    /// </summary>
+    private async void OnChangeProfile(object? sender, RoutedEventArgs e)
     {
-        ProfilesMenu.Items.Clear();
-        foreach (var path in Vm.ProfilePaths)
-        {
-            var item = new MenuItem { Header = Path.GetFileName(path) };
-            item.Click += async (_, _) => await Vm.SelectProfileAsync(path);
-            ProfilesMenu.Items.Add(item);
-        }
+        if (!await ConfirmLeaveOnline("切换配置", "当前仍在线，切换配置会断开连接。确定吗？")) return;
+        _closeConfirmed = true;
+        if (CanFsd.State != CanFsdState.Disconnected) await CanFsd.DisconnectAsync();
+        MainWindowViewModel.Restart(chooseProfile: true);
     }
+
+    /// <summary>在线（或正在连接）时弹确认框；未连线直接通过。</summary>
+    private async Task<bool> ConfirmLeaveOnline(string title, string message) =>
+        CanFsd.State == CanFsdState.Disconnected || await Windows.GenericConfirmationWindow.Show(this, title, message);
 
     /// <summary>设置 → 席位：有分组的 ASD 席位放进分组子菜单（按组名排序），无分组的直接列出。</summary>
     private void BuildPositionsMenu()
@@ -335,7 +394,10 @@ public partial class MainWindow : Window
 
     private void SyncMapChecks(object? sender, RoutedEventArgs e)
     {
-        foreach (var item in MapsMenu.Items.OfType<MenuItem>().SelectMany(i => i.Items.OfType<MenuItem>().Prepend(i)))
+        // 递归：插件可能把地图菜单分成多级（SectorTheme）
+        static IEnumerable<MenuItem> All(ItemsControl root) =>
+            root.Items.OfType<MenuItem>().SelectMany(i => All(i).Prepend(i));
+        foreach (var item in All(MapsMenu))
             if (item.Tag is DisplayMaps.Map map)
                 item.IsChecked = Asd.IsMapVisible(map);
     }
@@ -367,6 +429,9 @@ public partial class MainWindow : Window
 
     /// <summary>按类名打开仿 vatSys 子窗口（子窗口之间互相打开用，如 VSCS 的“设备”）。</summary>
     public void OpenWindowByName(string name) => OpenWindow(name);
+
+    /// <summary>子窗口的名称（OpenWindowByName 用的名称，如 ASMGCSWindow、StripWindow/…），不是本窗口打开的返回 null。</summary>
+    public string? ChildWindowName(Window window) => _openWindows.FirstOrDefault(p => p.Value == window).Key;
 
     /// <summary>vatSys MMI.OpenFPWindow：打开飞行计划窗口并载入该计划。</summary>
     public void OpenFlightPlan(FDP2.FDR? fdr)

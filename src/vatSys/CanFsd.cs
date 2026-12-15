@@ -147,6 +147,28 @@ public static partial class CanFsd
         }
     }
 
+    /// <summary>
+    /// 次要可见中心（vatSys PDUSecondaryVisCenter，FSD 包 'CALLSIGN:序号:纬度:经度）。主中心仍由 <see cref="UpdatePosition"/> 的坐标给出。
+    /// 只在服务器 CAPS 回答带 SECPOS=1 时发送（同 vatSys serverCapabilities.SecPos）；最多 3 个。
+    /// </summary>
+    public static void UpdateSecondaryCenters(IReadOnlyList<(double Latitude, double Longitude)> centers)
+    {
+        var values = (centers ?? Array.Empty<(double, double)>()).Take(3).ToArray();
+        if (values.Any(c => !ValidCoordinate(c.Latitude, c.Longitude))) throw new ArgumentException("可见中心坐标无效。");
+        lock (Sync)
+        {
+            if (active == null || active.Secondary.SequenceEqual(values)) return;
+            active.Secondary = values;
+            active.WakePosition();
+        }
+    }
+
+    /// <summary>服务器支持次要可见中心（CAPS 里 SECPOS=1）。未连线为 false。</summary>
+    public static bool SupportsSecondaryCenters
+    {
+        get { lock (Sync) return active is { SecondaryAllowed: true }; }
+    }
+
     public static void UpdateFrequencies(IReadOnlyList<decimal> frequencies)
     {
         var values = frequencies.Distinct().ToArray();
@@ -185,6 +207,8 @@ public static partial class CanFsd
     {
         public volatile CanFsdLogin Login;
         public volatile decimal[] Frequencies;
+        public volatile (double Latitude, double Longitude)[] Secondary = Array.Empty<(double, double)>();
+        public volatile bool SecondaryAllowed;
         public readonly CancellationTokenSource End = new();
         public readonly TaskCompletionSource Ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -290,6 +314,7 @@ public static partial class CanFsd
                             continue;
                         }
                         loginTimeout.CancelAfter(Timeout.InfiniteTimeSpan);
+                        SecondaryAllowed = line.Split(':').Skip(3).Any(c => c.Equals("SECPOS=1", StringComparison.OrdinalIgnoreCase));
                         lock (Sync)
                         {
                             if (Stopping) break;
@@ -375,6 +400,13 @@ public static partial class CanFsd
                     if (await positionChanged.WaitAsync(TimeSpan.FromSeconds(15), token).ConfigureAwait(false))
                         await Task.Delay(500, token).ConfigureAwait(false);
                     await SendAsync(PositionPacket(Login), token).ConfigureAwait(false);
+                    if (SecondaryAllowed)
+                    {
+                        var secondary = Secondary;
+                        for (int i = 0; i < secondary.Length; i++)
+                            await SendAsync(FormattableString.Invariant(
+                                $"'{Login.Callsign}:{i}:{secondary[i].Latitude:F5}:{secondary[i].Longitude:F5}"), token).ConfigureAwait(false);
+                    }
                 }
             }
             catch (Exception ex) when (IsTransportError(ex)) { End.Cancel(); }

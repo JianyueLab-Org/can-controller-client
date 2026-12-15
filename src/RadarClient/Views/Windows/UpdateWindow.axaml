@@ -1,0 +1,27 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.UpdateWindow"
+        Classes="vatsys" Title="检查更新" Width="340" SizeToContent="Height">
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="检查更新" />
+    <StackPanel Margin="15" Spacing="8">
+      <TextBlock Name="MessageLabel" TextWrapping="Wrap" Text="正在检查更新…" />
+      <Grid Name="VersionGrid" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6" IsVisible="False">
+        <TextBlock Classes="muted" Text="当前版本" />
+        <TextBlock Grid.Column="1" Classes="mono" Name="CurrentLabel" />
+        <TextBlock Grid.Row="1" Classes="muted" Text="新版本" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Name="LatestLabel" />
+        <TextBlock Grid.Row="2" Classes="muted" Text="大小" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Name="SizeLabel" />
+      </Grid>
+      <ProgressBar Name="Progress" Minimum="0" Maximum="1" Height="6" IsVisible="False" />
+      <TextBlock Name="StatusLabel" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5" Margin="0,9,0,0">
+        <Button Classes="primary" Name="DownloadButton" Content="下载" MinWidth="72" IsVisible="False" />
+        <Button Name="FolderButton" Content="打开文件夹" MinWidth="72" IsVisible="False" />
+        <Button Name="CloseButton" Content="关闭" IsCancel="True" MinWidth="72" />
+      </StackPanel>
+    </StackPanel>
+  </DockPanel>
+</Window>

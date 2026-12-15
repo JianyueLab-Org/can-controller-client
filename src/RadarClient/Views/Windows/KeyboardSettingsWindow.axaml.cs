@@ -9,7 +9,7 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 仿 vatSys KeyboardSettingsWindow：每个命令一个按钮，显示当前按键。
 /// 左键点按钮进入录入（按下状态），再按一个键（可带 Shift / Ctrl / Alt）即保存；单独按左 / 右 Shift、Ctrl 也可作为按键。
-/// 中键点按钮清除该命令的按键；再点一次或窗口失去激活取消录入。已被其他命令占用时不改并报错（同 vatSys）。
+/// 录入中按 Esc（不带修饰键）去除该命令的按键，中键点按钮也可清除（因此 Esc 本身不能作为命令按键）；再点一次或窗口失去激活取消录入。已被其他命令占用时不改并报错（同 vatSys）。
 /// “恢复默认”确认后恢复 vatSys 的默认按键。设置保存在 keys.json，立即生效。
 /// </summary>
 public partial class KeyboardSettingsWindow : Window
@@ -85,6 +85,11 @@ public partial class KeyboardSettingsWindow : Window
         e.Handled = true; // 录入时任何键（含回车、空格、Tab）都不触发按钮或切换焦点
         var pressed = KeyBinding.EffectiveKey(e);
         if (pressed is Key.None or Key.ImeProcessed) return;
+        if (pressed == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            Assign(button, KeyBinding.None); // 录入中按 Esc：去除这个命令的按键
+            return;
+        }
         switch (pressed)
         {
             case Key.LWin or Key.RWin or Key.LeftAlt or Key.RightAlt:

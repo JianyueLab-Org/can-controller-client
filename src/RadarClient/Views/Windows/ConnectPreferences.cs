@@ -22,7 +22,7 @@ internal sealed record ConnectPreferences(string Host = "", string Callsign = ""
         try
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllText(temp, JsonSerializer.Serialize(this));
+            Account.PrivateFiles.Write(temp, JsonSerializer.Serialize(this)); // 含 CID、姓名：只给当前用户读写
             File.Move(temp, FilePath, overwrite: true);
             return true;
         }

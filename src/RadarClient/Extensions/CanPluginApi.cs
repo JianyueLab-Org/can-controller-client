@@ -104,7 +104,7 @@ public sealed partial class CanPluginApi : IDisposable
         if (!PrivateWindow(window)) Publish?.Invoke("ui.opened", new { id = Id(window), type = window.GetType().Name });
     }
 
-    private static bool PrivateWindow(Window w) => w is ConnectWindow or CurrentMessageWindow
+    private static bool PrivateWindow(Window w) => w is ConnectWindow or LoginWindow or CurrentMessageWindow
         or MessageEditorWindow or RequestHelpWindow or ErrorWindow or BroadcastWindow or MessagesWindow;
     // 消息窗口（聊天内容）同私密窗口一样不交给插件
     private static bool Private(Control c) => c is Window w && PrivateWindow(w) || c is TextBox { PasswordChar: not '\0' };

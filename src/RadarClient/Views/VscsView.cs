@@ -12,8 +12,8 @@ namespace RadarClient.Views;
 
 /// <summary>
 /// VSCS 面板，移植自 vatSys VSCSControlDX（原为 Direct2D 自绘）：
-/// 左侧频率按钮（按列排，超出高度换列）→ 菜单按钮列（设置 / 协调 / 文字 / 合并）→ 当前页面。
-/// 页面：设置（设备、扬声器、加 / 删频率、监听 ATIS、静音）、协调（内话热线 / 冷线）、监听、直接文字、频率配置（空闲 / 接收 / 发射 / 删除）。
+/// 菜单按钮列（设置 / 协调）→ 当前页面。页面：设置（设备、扬声器、监听 ATIS、静音）、协调（内话热线 / 冷线）、监听、直接文字。
+/// 频率按钮、频率配置和加 / 改 / 删频率与语音开关重复，已移到语音开关（用户要求），VSCS 只管内话和音频设置。
 /// 按钮 80×60、四周 3 像素间距，按下时下凹，松开时执行（只响应左键，与 vatSys 相同）；线路呼入 / 呼出时 500 ms 闪烁。
 /// 页面内容可横向滚动（窗口底部滚动条或滚轮，步长 40）。
 /// 外观按用户要求用 can-client-ui 的主题（扁平、圆角、主题色令牌），不用 vatSys 的灰色凸起按钮；布局与按钮逻辑仍照 vatSys。
@@ -23,25 +23,25 @@ public class VscsView : Panel
 {
     public enum PageTypes
     {
-        Setup, SetupAddFreq, SetupEditFreq, SetupSelectEditFreq, SetupSelectAddFreq, SetupRemoveFreq,
-        Coord, Monitor, DirectText, FreqConfig,
+        Setup, Coord, Monitor, DirectText,
     }
 
     private enum Action
     {
-        PageSetup, PageCoord, PageDirectText, PageMonitor, Freq, Line, Clear, Setup, Group, SetupDevices,
-        SetupSelectFreq, SpeakerAll, SpeakerTones, MuteInput, FreqIdle, FreqRecv, FreqTrans, FreqRemove, MonitorAtis,
+        PageSetup, PageCoord, PageDirectText, PageMonitor, Line, Clear, SetupDevices,
+        SpeakerAll, SpeakerTones, MuteInput, MonitorAtis,
     }
 
     private sealed record Clickspot(Rect Area, Action Type, object? Id = null, object? Value = null);
 
     private static readonly Size ButtonSize = new(80, 60);
     private const double Pad = 3; // vatSys buttonPadding = new Padding(3)
+    private const int PageColumn = 1; // 第 1 列是菜单按钮，页面从第 2 列开始
 
     private readonly List<Clickspot> _clickspots = [];
     private readonly Surface _surface;
 
-    /// <summary>按钮层：铺满面板、在文字页 / 加频率面板之下，绘制交给 VscsView。</summary>
+    /// <summary>按钮层：铺满面板、在文字页之下，绘制交给 VscsView。</summary>
     private sealed class Surface(VscsView owner) : Control
     {
         public override void Render(DrawingContext ctx) => owner.RenderSurface(ctx);
@@ -51,7 +51,6 @@ public class VscsView : Panel
     private bool _mouseDown;
     private Point _mouseDownLocation;
     private bool _controlLockout;
-    private VSCSFrequency? _selectedFrequency;
     private PageTypes _page = PageTypes.Coord;
     private PageTypes _previousPage = PageTypes.Coord;
     private int _scrollValue;
@@ -64,15 +63,6 @@ public class VscsView : Panel
     private readonly TextBox _textMessage;
     private readonly Button _textSend;
     private int _textPanelStartCol = -1;
-
-    // 加 / 改频率面板（vatSys addFreqPanel）
-    private readonly Grid _addFreqPanel;
-    private readonly ComboBox _addFreqName;
-    private readonly CheckBox _addFreqGroup;
-    private readonly TextBox _addFreqValue;
-    private readonly TextBlock _addFreqError;
-    private readonly Button _addFreqConfirm;
-    private int _addPanelStartCol = -1;
 
     private readonly Typeface _fontSmall;
     private readonly Typeface _fontVerySmall;
@@ -108,42 +98,11 @@ public class VscsView : Panel
             if (e.Key == Key.Enter) SendTextMessage();
         };
 
-        _addFreqName = new ComboBox { Classes = { "wcombo" }, Width = 150, Height = 25, IsEditable = true, VerticalAlignment = VerticalAlignment.Center };
-        _addFreqGroup = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
-        // 配置包和在线管制员里都找不到的席位，填频率即可自定义（如 118.100）。
-        _addFreqValue = new TextBox { Classes = { "wfield" }, Width = 150, Height = 25, PlaceholderText = "自动（席位频率）", VerticalAlignment = VerticalAlignment.Center };
-        _addFreqError = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 240, IsVisible = false };
-        _addFreqError.Bind(TextBlock.ForegroundProperty, this.GetResourceObservable("Brush.Danger"));
-        _addFreqName.SelectionChanged += (_, _) => ShowKnownFrequency();
-        _addFreqName.KeyUp += (_, _) => ShowKnownFrequency();
-        _addFreqValue.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddFreqConfirm(); } };
-        _addFreqName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; AddFreqConfirm(); } };
-        _addFreqConfirm = new Button { Content = "添加", Classes = { "wbutton" }, Width = 80, Height = 28, HorizontalAlignment = HorizontalAlignment.Right };
-        var cancel = new Button { Content = "取消", Classes = { "wbutton" }, Width = 80, Height = 28 };
-        _addFreqConfirm.Click += (_, _) => AddFreqConfirm();
-        cancel.Click += (_, _) => Page = _previousPage;
-        _addFreqPanel = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,Auto"),
-            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto"),
-            ColumnSpacing = 6, RowSpacing = 6, IsVisible = false,
-        };
-        AddCell(_addFreqPanel, new TextBlock { Text = "呼号", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 0, 0);
-        AddCell(_addFreqPanel, _addFreqName, 0, 1);
-        AddCell(_addFreqPanel, new TextBlock { Text = "频率", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 1, 0);
-        AddCell(_addFreqPanel, _addFreqValue, 1, 1);
-        AddCell(_addFreqPanel, new TextBlock { Text = "合并？", VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right }, 2, 0);
-        AddCell(_addFreqPanel, _addFreqGroup, 2, 1);
-        AddCell(_addFreqPanel, _addFreqConfirm, 3, 0);
-        AddCell(_addFreqPanel, cancel, 3, 1);
-        AddCell(_addFreqPanel, _addFreqError, 4, 1);
-
         _surface = new Surface(this);
         Children.Add(_surface);
         Children.Add(_textPanel);
         Children.Add(_textMessage);
         Children.Add(_textSend);
-        Children.Add(_addFreqPanel);
 
         _flashTimer.Tick += (_, _) =>
         {
@@ -152,27 +111,18 @@ public class VscsView : Panel
         };
     }
 
-    private static void AddCell(Grid grid, Control c, int row, int col)
-    {
-        Grid.SetRow(c, row);
-        Grid.SetColumn(c, col);
-        grid.Children.Add(c);
-    }
-
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         _flashTimer.Start();
         Audio.VSCSLinesChanged += OnAudioChanged;
-        Audio.VSCSFrequenciesChanged += OnFrequenciesChanged;
+        Audio.VSCSFrequenciesChanged += OnAudioChanged;
         Audio.TransmittingChanged += OnAudioChanged;
         Audio.MuteInputChanged += OnAudioChanged;
         Audio.FrequencyErrorStateChanged += OnAudioChanged;
-        MMI.PrimePositonChanged += OnPrimePositionChanged;
         Network.ValidATCChanged += OnConnectionChanged;
         Network.RadioTextReceived += OnRadioText;
         RefreshMessages();
-        LoadAddFreqOptions();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
@@ -180,11 +130,10 @@ public class VscsView : Panel
         base.OnDetachedFromVisualTree(e);
         _flashTimer.Stop();
         Audio.VSCSLinesChanged -= OnAudioChanged;
-        Audio.VSCSFrequenciesChanged -= OnFrequenciesChanged;
+        Audio.VSCSFrequenciesChanged -= OnAudioChanged;
         Audio.TransmittingChanged -= OnAudioChanged;
         Audio.MuteInputChanged -= OnAudioChanged;
         Audio.FrequencyErrorStateChanged -= OnAudioChanged;
-        MMI.PrimePositonChanged -= OnPrimePositionChanged;
         Network.ValidATCChanged -= OnConnectionChanged;
         Network.RadioTextReceived -= OnRadioText;
     }
@@ -199,50 +148,9 @@ public class VscsView : Panel
     private void OnConnectionChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
     {
         ShowTextPanel(Page == PageTypes.DirectText);
-        LoadAddFreqOptions();
         RefreshMessages();
         _surface.InvalidateVisual();
     });
-
-    private void OnPrimePositionChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(LoadAddFreqOptions);
-
-    /// <summary>频率被删掉而正在看它的配置页时，退回上一页（vatSys VSCSFrequenciesChanged）。</summary>
-    private void OnFrequenciesChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() =>
-    {
-        if (Page == PageTypes.FreqConfig && _selectedFrequency != null && !Audio.VSCSFrequencies.Contains(_selectedFrequency))
-            Page = _previousPage != PageTypes.FreqConfig ? _previousPage : PageTypes.Coord;
-        else
-            _surface.InvalidateVisual();
-    });
-
-    /// <summary>
-    /// 加频率的呼号候选：当前席位的扇区呼号 + 管制员信息里的呼号（vatSys LoadAddFreqOptions），
-    /// 再加上在线的其他管制员（ATIS 除外）。
-    /// </summary>
-    private void LoadAddFreqOptions()
-    {
-        _addFreqName.Items.Clear();
-        var names = new List<string>();
-        if (MMI.PrimePosition is { } pos)
-            names.AddRange(pos.Sectors.Select(s => s.Callsign).Union((pos.ControllerInfo ?? []).Select(c => c.Callsign)));
-        if (!string.IsNullOrEmpty(Network.Callsign)) names.Add(Network.Callsign);
-        names.AddRange(Network.GetOnlineATCs.Select(a => a.Callsign).Where(c => !c.EndsWith("_ATIS", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(c => c, StringComparer.Ordinal));
-        foreach (var n in names.Where(n => !string.IsNullOrEmpty(n)).Distinct(StringComparer.OrdinalIgnoreCase)) _addFreqName.Items.Add(n);
-    }
-
-    /// <summary>输入的呼号能找到频率时在频率框里提示；找不到时提示需要自定义。</summary>
-    private void ShowKnownFrequency()
-    {
-        var name = (_addFreqName.SelectedItem as string ?? _addFreqName.Text ?? "").Trim();
-        uint hz = SectorsVolumes.Sectors.FirstOrDefault(s => string.Equals(s.Callsign, name, StringComparison.OrdinalIgnoreCase))?.Frequency ?? 0;
-        if (hz == 0 && Network.GetOnlineATCs.FirstOrDefault(a => string.Equals(a.Callsign, name, StringComparison.OrdinalIgnoreCase)) is { } atc &&
-            atc.Frequencies.FirstOrDefault(f => f is > 0 and < 99998) is var fsd && fsd > 0)
-            hz = (uint)(100000 + fsd) * 1000u;
-        _addFreqValue.PlaceholderText = name.Length == 0 ? "自动（席位频率）"
-            : hz > 0 ? Conversions.FrequencyToString(hz) + "（自动）" : "找不到该席位，请填写";
-        _addFreqError.IsVisible = false;
-    }
 
     // =====================================================================
     // 页面
@@ -260,34 +168,11 @@ public class VscsView : Panel
         _page = page;
         switch (page)
         {
-            case PageTypes.SetupAddFreq:
-                ShowTextPanel(false);
-                _addFreqPanel.IsVisible = true;
-                _addFreqName.Text = "";
-                _addFreqValue.Text = "";
-                _addFreqError.IsVisible = false;
-                LoadAddFreqOptions();
-                ShowKnownFrequency();
-                _addFreqConfirm.Content = "添加";
-                _addFreqName.Focus();
-                break;
-            case PageTypes.SetupEditFreq:
-                ShowTextPanel(false);
-                _addFreqPanel.IsVisible = true;
-                _addFreqConfirm.Content = "修改";
-                if (_selectedFrequency != null)
-                {
-                    _addFreqName.Text = _selectedFrequency.Name;
-                    _addFreqValue.Text = Conversions.FrequencyToString(_selectedFrequency.Frequency);
-                }
-                _addFreqError.IsVisible = false;
-                break;
             case PageTypes.DirectText:
                 ShowTextPanel(true);
                 _textMessage.Focus();
                 break;
             default:
-                _addFreqPanel.IsVisible = false;
                 ShowTextPanel(false);
                 break;
         }
@@ -328,12 +213,12 @@ public class VscsView : Panel
         }
     }
 
-    public int PreferredPageWidth => _paintedPageRight - (int)Position(2, 0).Left;
+    public int PreferredPageWidth => _paintedPageRight - (int)Position(PageColumn, 0).Left;
 
-    public int PageWidth => (int)Bounds.Width - (int)Position(2, 0).Left;
+    public int PageWidth => (int)Bounds.Width - (int)Position(PageColumn, 0).Left;
 
     // =====================================================================
-    // 布局（子控件：文字页、加频率面板）
+    // 布局（子控件：文字页）
     // =====================================================================
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -341,7 +226,7 @@ public class VscsView : Panel
         _surface.Arrange(new Rect(finalSize));
 
         // 文字页：历史框占满页面区域（右侧留 20 给滚动条），下方输入框 + 发送按钮（vatSys SetTextPanelControlBounds）
-        var start = _textPanelStartCol >= 0 ? _textPanelStartCol : 2;
+        var start = _textPanelStartCol >= 0 ? _textPanelStartCol : PageColumn;
         var p = Position(start, 0);
         const double scroll = 20;
         var w = Math.Max(10, finalSize.Width - p.X - scroll - 4);
@@ -349,9 +234,6 @@ public class VscsView : Panel
         _textPanel.Arrange(new Rect(p.X, p.Y, w, h));
         _textSend.Arrange(new Rect(p.X + w - 73, p.Y + h + 3, 73, 25));
         _textMessage.Arrange(new Rect(p.X, p.Y + h + 3, Math.Max(10, w - 73 - 3), 25));
-
-        var a = Position(_addPanelStartCol >= 0 ? _addPanelStartCol : 2, 0);
-        _addFreqPanel.Arrange(new Rect(a.X, a.Y, Math.Max(10, finalSize.Width - a.X), Math.Max(10, finalSize.Height - a.Y)));
         return finalSize;
     }
 
@@ -388,22 +270,16 @@ public class VscsView : Panel
     {
         _clickspots.Clear();
         ctx.FillRectangle(T("Brush.Bg.Panel"), new Rect(Bounds.Size));
-        var col = PaintFreqButtons(ctx);
-        PaintMenuButtons(ctx, ++col);
+        var col = PageColumn - 1;
+        PaintMenuButtons(ctx, col);
 
-        var clipStart = Position(2, 0);
+        var clipStart = Position(PageColumn, 0);
         using (ctx.PushClip(new Rect(clipStart.X, clipStart.Y - Pad, Math.Max(0, Bounds.Width - clipStart.X), Bounds.Height)))
         {
             switch (_page)
             {
-                case PageTypes.Setup or PageTypes.SetupAddFreq or PageTypes.SetupEditFreq or PageTypes.SetupSelectEditFreq
-                    or PageTypes.SetupSelectAddFreq or PageTypes.SetupRemoveFreq:
+                case PageTypes.Setup:
                     PaintSetupPage(ctx, ++col);
-                    if (_addPanelStartCol != col)
-                    {
-                        _addPanelStartCol = col;
-                        Dispatcher.UIThread.Post(InvalidateArrange); // 绘制过程中不能使布局失效
-                    }
                     break;
                 case PageTypes.Coord:
                     PaintCoordPage(ctx, ++col);
@@ -419,47 +295,14 @@ public class VscsView : Panel
                         Dispatcher.UIThread.Post(InvalidateArrange); // 绘制过程中不能使布局失效
                     }
                     break;
-                case PageTypes.FreqConfig:
-                    PaintFreqConfigPage(ctx, ++col);
-                    break;
             }
         }
-    }
-
-    private int PaintFreqButtons(DrawingContext ctx)
-    {
-        int col = 0, row = 0;
-        foreach (var freq in Audio.VSCSFrequencies)
-        {
-            var r = Position(col, row++);
-            if (r.Bottom > Bounds.Height)
-            {
-                row = 0;
-                col++;
-                r = Position(col, row++);
-            }
-            var text = FreqButtonText(freq, forSetupPage: false, out var sub);
-            var brush = FreqButtonBrush(freq);
-            PaintButton(ctx, r, brush, brush, text, sub, _page == PageTypes.FreqConfig && _selectedFrequency == freq);
-            _clickspots.Add(new Clickspot(r, Action.Freq, freq));
-        }
-        return col;
-    }
-
-    private IBrush FreqButtonBrush(VSCSFrequency freq)
-    {
-        if (freq.Receiving) return T("Brush.Rx");
-        if ((freq.Transmit || freq.Receive) && !AFV.IsConnected) return WarnBrush;
-        if (freq.Transmit) return T("Brush.Tx");
-        if (freq.Receive) return SelectedBrush;
-        return ButtonBrush;
     }
 
     private void PaintMenuButtons(DrawingContext ctx, int startCol)
     {
         var row = 0;
-        var setupPage = _page is PageTypes.Setup or PageTypes.SetupAddFreq or PageTypes.SetupEditFreq or PageTypes.SetupRemoveFreq
-            or PageTypes.SetupSelectAddFreq or PageTypes.SetupSelectEditFreq;
+        var setupPage = _page == PageTypes.Setup;
         var r = PaintButton(ctx, startCol, row++, Audio.VSCSAllToSpeaker || Audio.VSCSTonesToSpeaker ? SelectedBrush : ButtonBrush, DepressedBrush, "设置", "", setupPage);
         _clickspots.Add(new Clickspot(r, Action.PageSetup));
 
@@ -469,8 +312,6 @@ public class VscsView : Panel
             _page == PageTypes.Coord, disabled: false, Audio.MuteInput ? WarnBrush : null);
         _clickspots.Add(new Clickspot(r, Action.PageCoord));
 
-        r = PaintButton(ctx, startCol, row++, ButtonBrush, DepressedBrush, "合并", "", Audio.GroupFrequencies && Network.IsRealATC, !Network.IsRealATC || _controlLockout);
-        _clickspots.Add(new Clickspot(r, Action.Group));
     }
 
     private List<VSCSLine> CoordLines() =>
@@ -570,104 +411,22 @@ public class VscsView : Panel
         PaintedPageRight = (int)Position(col, 0).Right;
     }
 
-    private void PaintFreqConfigPage(DrawingContext ctx, int startCol)
-    {
-        if (_selectedFrequency is not { } f) return;
-        var first = Position(startCol, 0);
-        var last = Position(startCol + 2, 4);
-        var text = f.Name + " ";
-        if (f.FriendlyName != "") text += "(" + f.FriendlyName + ") ";
-        text += Conversions.FrequencyToString(f.Frequency);
-        if (f.AliasFrequency != VSCSFrequency.None.AliasFrequency) text += " (" + Conversions.FrequencyToString(f.AliasFrequency) + ")";
-        DrawCentered(ctx, text, _fontSmall, FontSmallSize, new Rect(first.X, first.Y, last.Right - first.Left, first.Height), T("Brush.Text.Muted"));
-
-        var state = Position(startCol, 1);
-        var loc = new Rect(state.X + (last.Right - first.Left) / 2 - 125 / 2.0, state.Y + state.Height / 2 - 15, 125, 30);
-        var brush = FreqButtonBrush(f);
-        PaintButton(ctx, loc, brush, brush, !f.Transmit && !f.Receive ? "空闲" : AFV.IsConnected ? "激活" : "无语音", "", depressed: true);
-
-        var r = PaintButton(ctx, startCol, 2, ButtonBrush, DepressedBrush, "空闲", "", !f.Transmit && !f.Receive, _controlLockout);
-        _clickspots.Add(new Clickspot(r, Action.FreqIdle, f));
-        r = PaintButton(ctx, startCol + 1, 2, ButtonBrush, DepressedBrush, "接收", "", !f.Transmit && f.Receive, _controlLockout);
-        _clickspots.Add(new Clickspot(r, Action.FreqRecv, f));
-        r = PaintButton(ctx, startCol + 2, 2, ButtonBrush, DepressedBrush, "发射", "", f.Transmit, _controlLockout || !Network.ValidATC);
-        _clickspots.Add(new Clickspot(r, Action.FreqTrans, f));
-        r = PaintButton(ctx, startCol, 3, ButtonBrush, DepressedBrush, "删除", "", depressed: false, _controlLockout || f.Transmit || f.Receive);
-        _clickspots.Add(new Clickspot(r, Action.FreqRemove, f));
-        PaintedPageRight = (int)last.Right;
-    }
-
+    /// <summary>设置页（vatSys Setup，去掉了加 / 删频率：频率在语音开关里管理）。</summary>
     private void PaintSetupPage(DrawingContext ctx, int startCol)
     {
-        switch (_page)
-        {
-            case PageTypes.Setup:
-            {
-                var col = startCol;
-                var r = PaintButton(ctx, col, 0, ButtonBrush, DepressedBrush, "设备", "");
-                _clickspots.Add(new Clickspot(r, Action.SetupDevices));
-                r = PaintButton(ctx, col, 1, ButtonBrush, DepressedBrush, "扬声器\n全部", "", Audio.VSCSAllToSpeaker, _controlLockout);
-                _clickspots.Add(new Clickspot(r, Action.SpeakerAll));
-                r = PaintButton(ctx, col, 2, ButtonBrush, DepressedBrush, "添加频率", "", depressed: false, !Network.IsConnected || _controlLockout);
-                _clickspots.Add(new Clickspot(r, Action.Setup, PageTypes.SetupAddFreq));
-                r = PaintButton(ctx, col, 3, ButtonBrush, DepressedBrush, "监听\nATIS", "", Audio.VSCSATISMonitor is { Receive: true },
-                    Audio.VSCSATISMonitor == null || _controlLockout);
-                _clickspots.Add(new Clickspot(r, Action.MonitorAtis));
-                r = PaintButton(ctx, ++col, 1, ButtonBrush, DepressedBrush, "扬声器\n提示音", "", Audio.VSCSTonesToSpeaker, _controlLockout);
-                _clickspots.Add(new Clickspot(r, Action.SpeakerTones));
-                r = PaintButton(ctx, col, 2, ButtonBrush, DepressedBrush, "删除频率", "");
-                _clickspots.Add(new Clickspot(r, Action.Setup, PageTypes.SetupRemoveFreq));
-                r = PaintButton(ctx, ++col, 1, ButtonBrush, DepressedBrush, "静音输入", "", Audio.MuteInput, _controlLockout);
-                _clickspots.Add(new Clickspot(r, Action.MuteInput));
-                PaintedPageRight = (int)Position(col, 0).Right;
-                break;
-            }
-            case PageTypes.SetupSelectEditFreq or PageTypes.SetupSelectAddFreq or PageTypes.SetupRemoveFreq:
-            {
-                int row = 0, col = startCol;
-                _paintOffset = -_scrollValue;
-                using (ctx.PushTransform(Matrix.CreateTranslation(-_scrollValue, 0)))
-                {
-                    if (_page == PageTypes.SetupSelectAddFreq)
-                    {
-                        var a = PaintButton(ctx, col, row++, ButtonBrush, DepressedBrush, "添加新的", "");
-                        _clickspots.Add(new Clickspot(a.Translate(new Vector(-_scrollValue, 0)), Action.SetupSelectFreq, _page));
-                    }
-                    var c = PaintButton(ctx, col, row++, ButtonBrush, DepressedBrush, "取消", "");
-                    _clickspots.Add(new Clickspot(c.Translate(new Vector(-_scrollValue, 0)), Action.PageSetup));
-                    foreach (var freq in Audio.VSCSFrequencies.OrderBy(f => f.Name))
-                    {
-                        if (_page == PageTypes.SetupSelectAddFreq) continue;
-                        var p = Position(col, row++);
-                        if (p.Bottom > Bounds.Height)
-                        {
-                            row = 0;
-                            col++;
-                            p = Position(col, row++);
-                        }
-                        var text = FreqButtonText(freq, forSetupPage: true, out var sub);
-                        PaintButton(ctx, p, ButtonBrush, DepressedBrush, text, sub);
-                        _clickspots.Add(new Clickspot(p.Translate(new Vector(-_scrollValue, 0)), Action.SetupSelectFreq, _page, freq));
-                    }
-                }
-                _paintOffset = 0;
-                PaintedPageRight = (int)Position(col, row).Right;
-                break;
-            }
-        }
-    }
-
-    private static string FreqButtonText(VSCSFrequency freq, bool forSetupPage, out string sub)
-    {
-        var result = Conversions.FrequencyToString(freq.Frequency);
-        var name = string.IsNullOrEmpty(freq.FriendlyName) ? freq.Name : freq.FriendlyName;
-        if (!forSetupPage && freq.Transmit && Audio.Transmitting)
-        {
-            sub = "++PTT++";
-            return result;
-        }
-        sub = name.Length > 8 ? name[..8] + "*" : name;
-        return result;
+        var col = startCol;
+        var r = PaintButton(ctx, col, 0, ButtonBrush, DepressedBrush, "设备", "");
+        _clickspots.Add(new Clickspot(r, Action.SetupDevices));
+        r = PaintButton(ctx, col, 1, ButtonBrush, DepressedBrush, "扬声器\n全部", "", Audio.VSCSAllToSpeaker, _controlLockout);
+        _clickspots.Add(new Clickspot(r, Action.SpeakerAll));
+        r = PaintButton(ctx, col, 2, ButtonBrush, DepressedBrush, "监听\nATIS", "", Audio.VSCSATISMonitor is { Receive: true },
+            Audio.VSCSATISMonitor == null || _controlLockout);
+        _clickspots.Add(new Clickspot(r, Action.MonitorAtis));
+        r = PaintButton(ctx, ++col, 1, ButtonBrush, DepressedBrush, "扬声器\n提示音", "", Audio.VSCSTonesToSpeaker, _controlLockout);
+        _clickspots.Add(new Clickspot(r, Action.SpeakerTones));
+        r = PaintButton(ctx, ++col, 1, ButtonBrush, DepressedBrush, "静音输入", "", Audio.MuteInput, _controlLockout);
+        _clickspots.Add(new Clickspot(r, Action.MuteInput));
+        PaintedPageRight = (int)Position(col, 0).Right;
     }
 
     private Rect PaintButton(DrawingContext ctx, int column, int row, IBrush main, IBrush depressedBrush, string text, string sub,
@@ -774,10 +533,6 @@ public class VscsView : Panel
             case Action.PageSetup: Page = PageTypes.Setup; break;
             case Action.PageCoord: Page = PageTypes.Coord; break;
             case Action.PageMonitor: Page = PageTypes.Monitor; break;
-            case Action.Freq:
-                _selectedFrequency = (VSCSFrequency)spot.Id!;
-                SetPage(PageTypes.FreqConfig);
-                break;
             case Action.Line:
             {
                 var line = (VSCSLine)spot.Id!;
@@ -793,59 +548,12 @@ public class VscsView : Panel
                     else if (_page == PageTypes.Monitor && line.Type == VSCSLineTypes.MonitorIn) Audio.HangUp(line);
                 }
                 break;
-            case Action.Setup:
-                if ((PageTypes)spot.Id! != PageTypes.SetupAddFreq || (Network.IsConnected && !_controlLockout))
-                    Page = (PageTypes)spot.Id!;
-                break;
-            case Action.Group:
-                if (Network.IsRealATC) Locked(() => Audio.GroupFrequencies = !Audio.GroupFrequencies);
-                break;
             case Action.SetupDevices:
                 DevicesRequested?.Invoke(this, EventArgs.Empty);
                 break;
-            case Action.SetupSelectFreq:
-            {
-                var freq = spot.Value as VSCSFrequency;
-                switch ((PageTypes)spot.Id!)
-                {
-                    case PageTypes.SetupSelectEditFreq:
-                        _selectedFrequency = freq;
-                        Page = PageTypes.SetupEditFreq;
-                        break;
-                    case PageTypes.SetupRemoveFreq:
-                        if (freq != null) Audio.RemoveFrequency(freq);
-                        break;
-                }
-                break;
-            }
             case Action.SpeakerAll: Locked(() => Audio.VSCSAllToSpeaker = !Audio.VSCSAllToSpeaker); break;
             case Action.SpeakerTones: Locked(() => Audio.VSCSTonesToSpeaker = !Audio.VSCSTonesToSpeaker); break;
             case Action.MuteInput: Locked(() => Audio.MuteInput = !Audio.MuteInput); break;
-            case Action.FreqIdle:
-                Locked(() =>
-                {
-                    _selectedFrequency!.Transmit = false;
-                    _selectedFrequency.Receive = false;
-                });
-                break;
-            case Action.FreqRecv:
-                Locked(() =>
-                {
-                    _selectedFrequency!.Transmit = false;
-                    _selectedFrequency.Receive = true;
-                });
-                break;
-            case Action.FreqTrans:
-                if (Network.ValidATC)
-                    Locked(() =>
-                    {
-                        _selectedFrequency!.Transmit = true;
-                        _selectedFrequency.Receive = true;
-                    });
-                break;
-            case Action.FreqRemove:
-                Locked(() => Audio.RemoveFrequency(_selectedFrequency!));
-                break;
             case Action.MonitorAtis:
                 Locked(() =>
                 {
@@ -865,7 +573,7 @@ public class VscsView : Panel
     }
 
     // =====================================================================
-    // 文字 / 加频率
+    // 文字
     // =====================================================================
 
     /// <summary>直接文字（vatSys SendTextMessage）：在发射中的频率上广播文字。需要网络，未连线时不可用。</summary>
@@ -882,22 +590,5 @@ public class VscsView : Panel
         }
         catch (Exception ex) { Errors.Add(new Exception("发送频率文字失败：" + ex.Message), "VSCS"); }
         finally { _textSend.IsEnabled = Network.ValidATC; }
-    }
-
-    private void AddFreqConfirm()
-    {
-        var name = (_addFreqName.Text ?? "").Trim();
-        var custom = (_addFreqValue.Text ?? "").Trim();
-        // 修改：先去掉原来的频率，失败时放回去。
-        var old = _page == PageTypes.SetupEditFreq ? _selectedFrequency : null;
-        if (old != null) Audio.RemoveFrequency(old);
-        if (!Audio.TryLoadFrequency(name, custom, out var error))
-        {
-            if (old != null) Audio.RestoreFrequency(old);
-            _addFreqError.Text = error;
-            _addFreqError.IsVisible = true;
-            return;
-        }
-        Page = PageTypes.Setup;
     }
 }

@@ -5,7 +5,7 @@ namespace RadarClient.Views.Windows;
 
 /// <summary>
 /// 仿 vatSys VSCSWindow：VSCS 面板 + 底部横向滚动条（页面超出宽度时出现，滚轮每次 40）。
-/// 与 vatSys 一样可调整大小（最小 610×318）。外观用 can-client-ui 主题（用户要求），不用配置包的 VSCS 颜色。
+/// 可调整大小（频率按钮列已移到语音开关，最小宽度相应减小）。外观用 can-client-ui 主题（用户要求），不用配置包的 VSCS 颜色。
 /// 生成的布局里只有占位区，这里换成真正的面板。点顶部频率打开；“文字”按钮已去掉：频率文字在消息窗口（CRC 样式），频率收发另见语音开关。
 /// </summary>
 public partial class VSCSWindow : Window, IHostWindow
@@ -16,7 +16,7 @@ public partial class VSCSWindow : Window, IHostWindow
         Orientation = Avalonia.Layout.Orientation.Horizontal,
         AllowAutoHide = false,
         Height = 20,
-        Margin = new Avalonia.Thickness(172, 0, 6, 8),
+        Margin = new Avalonia.Thickness(86, 0, 6, 8), // 让开菜单按钮列
         IsVisible = false,
         SmallChange = 40,
         LargeChange = 40,
@@ -37,9 +37,9 @@ public partial class VSCSWindow : Window, IHostWindow
         }
         SizeToContent = SizeToContent.Manual;
         CanResize = true;
-        Width = 606;
+        Width = 520;
         Height = 290 + 34;
-        MinWidth = 610;
+        MinWidth = 350;
         MinHeight = 318;
 
         _vscs.PageWidthUpdated += (_, _) => ConfigurePageScrollBar();
