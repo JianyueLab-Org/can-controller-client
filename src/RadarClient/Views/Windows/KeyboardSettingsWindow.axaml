@@ -70,7 +70,7 @@
         <ToggleButton Classes="wbutton" Name="findToggleButton" Canvas.Left="115" Canvas.Top="464" Width="166" Height="28" Content="" />
         <ToggleButton Classes="wbutton" Name="hiderteToggleButton" Canvas.Left="115" Canvas.Top="430" Width="166" Height="28" Content="" />
         <ToggleButton Classes="wbutton" Name="brlToggleButton" Canvas.Left="115" Canvas.Top="328" Width="166" Height="28" Content="" />
-        <TextBlock Classes="wlabel" Name="textLabel20" Canvas.Left="0" Canvas.Top="333" Width="112" Height="17" Text="方位距离" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel20" Canvas.Left="0" Canvas.Top="333" Width="112" Height="17" Text="拉线" TextAlignment="Center" />
         <ToggleButton Classes="wbutton" Name="contactMeToggleButton" Canvas.Left="115" Canvas.Top="498" Width="166" Height="28" Content="" />
         <TextBlock Classes="wlabel" Name="textLabel32" Canvas.Left="0" Canvas.Top="537" Width="80" Height="17" Text="文本区" TextAlignment="Center" />
         <ToggleButton Classes="wbutton" Name="txaToggleButton" Canvas.Left="115" Canvas.Top="532" Width="166" Height="28" Content="" />

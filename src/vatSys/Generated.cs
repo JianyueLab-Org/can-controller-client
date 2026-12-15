@@ -278,7 +278,6 @@ namespace vatsys
         public static bool SupervisorMode { get; set; }
         public static bool TerrainHeights { get; set; }
         public static int UpperLevelFilter { get; set; }
-        public static bool VisCenters { get; set; }
         public enum SRPTypes { Time, Distance, Global }
         public enum SRPVisibilities { Global, Off, On }
         public enum StripModes { State, Beacon }
@@ -438,9 +437,7 @@ namespace vatsys
     public partial class Track
     {
         public global::vatsys.QuickTag GetQuickTag() => default;
-        public bool GraphicRTE;
         public global::System.Collections.Generic.List<global::vatsys.Track.RouteLabel> GraphicRTELabels = new();
-        public bool GraphicRTELabelsVisible;
         public global::vatsys.MMI.SRPTypes SRPType;
         public int SRPValue;
         public global::vatsys.MMI.SRPVisibilities SRPVisible;

@@ -14,6 +14,9 @@ public partial class Track
     public bool HasASDLabel, HasASMGCSLabel, IQL, ManualExtend, CPDLCMessageToggle, CPrompt, NewCFL;
     public Dictionary<string,bool> LabelLineToggles = new();
 
+    /// <summary>在雷达上显示航路（vatSys GraphicRTE，Route 键 / 呼号菜单）及航路点标注。</summary>
+    public bool GraphicRTE, GraphicRTELabelsVisible;
+
     /// <summary>后管辖（移交出被接受后）持续到这个时间，同 vatSys PostJurisdictionTimeout（20 秒）。</summary>
     public DateTime PostJurisdictionUntil { get; internal set; } = DateTime.MinValue;
 

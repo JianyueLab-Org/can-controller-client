@@ -254,6 +254,7 @@ public partial class ConnectWindow : Window
             ErrorLabel.Text = problem;
             return;
         }
+        Account.Privacy.Protect(login.Cid, password, login.RealName, login.Callsign);
         _configuring = true;
         CallsignComboField.Text = login.Callsign;
         _configuring = false;

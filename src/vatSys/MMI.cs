@@ -60,6 +60,9 @@ public static partial class MMI
     /// <summary>当前主显示中心（vatSys MainASDCentre），由雷达显示更新。</summary>
     public static Coordinate MainASDCentre { get; set; } = Coordinate.Zero;
 
+    /// <summary>在雷达上显示可见中心和可见范围圈（vatSys MMI.VisCenters）。</summary>
+    public static bool VisCenters { get; set; }
+
     public static bool DynamicInfill
     {
         get => dynamicInfill;

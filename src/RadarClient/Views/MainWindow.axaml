@@ -54,9 +54,9 @@
               <MenuItem Header="扇区…" Tag="SectorsWindow" Click="OnOpenWindow" />
               <MenuItem Header="限制区…" Tag="RestrictedAreaWindow" Click="OnOpenWindow" />
               <MenuItem Header="可见中心">
-                <MenuItem Header="自动" ToggleType="Radio" GroupName="vis" IsChecked="True" />
-                <MenuItem Header="手动…" ToggleType="Radio" GroupName="vis" Tag="VisCenterWindow" Click="OnOpenWindow" />
-                <MenuItem Header="显示可见中心" ToggleType="CheckBox" />
+                <MenuItem Name="VisAutoMenu" Header="自动" ToggleType="Radio" GroupName="vis" IsChecked="True" Click="OnVisAuto" />
+                <MenuItem Name="VisManualMenu" Header="手动…" ToggleType="Radio" GroupName="vis" Tag="VisCenterWindow" Click="OnOpenWindow" />
+                <MenuItem Name="VisShowMenu" Header="显示可见中心" ToggleType="CheckBox" Click="OnVisShow" />
               </MenuItem>
               <Separator />
               <MenuItem Header="显示…" Tag="DisplaySettingsWindow" Click="OnOpenWindow" />
@@ -79,9 +79,8 @@
                 <MenuItem Header="全局禁用" ToggleType="CheckBox" />
               </MenuItem>
               <Separator />
-              <MenuItem Header="检查更新" />
-              <MenuItem Header="切换配置…" Tag="ProfileSelectWindow" Click="OnOpenWindow" />
-              <MenuItem Name="ProfilesMenu" Header="切换配置" />
+              <MenuItem Header="检查更新" Click="OnCheckUpdate" />
+              <MenuItem Header="切换配置…" Click="OnChangeProfile" />
             </MenuItem>
 
             <MenuItem Name="WindowsMenu" Header="窗口">
@@ -140,7 +139,8 @@
               <MenuItem Name="InhibitedMenu" Header="抑制列表" IsEnabled="False" />
               <Separator />
               <MenuItem Header="快速标记" Tag="QuickTagWindow" Click="OnOpenWindow" />
-              <MenuItem Header="方位距离" />
+              <MenuItem Header="拉线" InputGesture="Back" Click="OnBrl" />
+              <MenuItem Header="清除拉线" Click="OnClearBrls" />
               <MenuItem Header="冲突区域" />
               <MenuItem Header="最接近点" />
               <Separator />

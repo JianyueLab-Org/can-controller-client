@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.LoginWindow"
+        Classes="vatsys" Title="登录 CAN 雷达管制客户端"
+        Width="320" SizeToContent="Height"
+        ShowInTaskbar="True" WindowStartupLocation="CenterScreen">
+  <!-- 与配置包页面（仿 CRC NewProfileDialog）同一套布局：320 宽、边距 15、标签在上、右下主按钮 -->
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="登录 CAN 雷达管制客户端" CanMinimize="True" />
+    <StackPanel Margin="15">
+      <TextBlock Text="请使用 CAN 账号登录：" />
+
+      <TextBlock Classes="wlabel" Margin="0,10,0,0" Text="CAN ID：" />
+      <TextBox Classes="wfield" Name="CidField" Margin="0,3,0,0" Height="26" MaxLength="7" />
+
+      <TextBlock Classes="wlabel" Margin="0,10,0,0" Text="密码：" />
+      <TextBox Classes="wfield" Name="PasswordField" Margin="0,3,0,0" Height="26" PasswordChar="●" MaxLength="50" />
+
+      <!-- 密码只存本机系统凭据库（与连接窗口共用），绑定这台电脑和当前系统用户 -->
+      <CheckBox Name="RememberPasswordBox" Margin="0,8,0,0" Content="记住密码（仅保存在本机系统凭据库）" />
+
+      <TextBlock Name="ErrorLabel" Margin="0,8,0,0" TextWrapping="Wrap" IsVisible="False"
+                 Foreground="{DynamicResource Brush.Danger}" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,17,0,0" Spacing="5">
+        <Button Classes="primary" Name="LoginButton" Content="登录" IsDefault="True" MinWidth="72" />
+        <Button Name="CancelButton" Content="退出" IsCancel="True" MinWidth="72" />
+      </StackPanel>
+    </StackPanel>
+  </DockPanel>
+</Window>

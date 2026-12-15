@@ -73,6 +73,12 @@ public partial class AsdView
         };
     }
 
+    /// <summary>
+    /// CAN 插件钩子：客户端选好标牌类型后再交给插件改（如非管辖航迹用 Limited 缩略标牌）。
+    /// 参数：显示、航迹、计划（可为空）、客户端选的类型；返回要用的类型。
+    /// </summary>
+    public static Func<AsdView, Track, FDP2.FDR?, Style, Style>? LabelTypeFilter { get; set; }
+
     private Style? LabelStyle(Track track, RDP.RadarTrack r, FDP2.FDR? fdr)
     {
         if (IsGround)
@@ -128,6 +134,7 @@ public partial class AsdView
             double radius = IsGround ? 6 : 11;
             _hits.Add(new(track, new Rect(point.X - radius, point.Y - radius, radius * 2, radius * 2), null, null));
             var style = radar.Cancelled ? null : LabelStyle(track, radar, fdr);
+            if (style is { } chosen && LabelTypeFilter is { } filter) style = filter(this, track, fdr, chosen);
             var layout = Labels.LabelContainers.FirstOrDefault(l => l.type == style);
             if (IsGround) track.HasASMGCSLabel = layout != null;
             else track.HasASDLabel = layout != null;
