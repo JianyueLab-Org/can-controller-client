@@ -15,8 +15,8 @@ namespace RadarClient.Views;
 /// 黑底、灰框方键，选中为绿色实心，来电快闪、去电慢闪；文字汉化。与语音开关（简易面板，只有频率、没有内话）互相替代，
 /// 两者同时只开一个（用户要求）。
 /// <list type="bullet">
-/// <item>顶部状态条：语音连接、传输方式与延迟，“发 / 收”指示灯。</item>
-/// <item>地空：每个频率一个模块（频率、席位名，发射 / 接收 / 耦合 / 删除），“+ 频率”添加次要频率。
+/// <item>顶部状态条：语音连接、传输方式与延迟，TX / RX 指示灯。</item>
+/// <item>地空：每个频率一个模块（频率、席位名，TX / RX / 耦合 / 删除；TX、RX 保留原名，用户要求），“+ 次要频率”添加。
 /// 规则同语音开关（发射必接收、耦合须发射），数据都是 Audio.VSCSFrequencies。</item>
 /// <item>内话：每个在线管制席位一键。先选“振铃”（对方接听）或“强插”（对方自动接通，只对下一次呼叫有效），再按席位键；
 /// 来电按闪烁的键接听，通话中的键再按一下挂断。</item>
@@ -42,7 +42,7 @@ public class LandlineView : UserControl
     private readonly WrapPanel _lines = new() { Orientation = Orientation.Horizontal };
     private readonly TextBlock _status = Label("", KeyText, 13, bold: true);
     private readonly TextBlock _link = Label("", DimText, 12);
-    private readonly Border _txLamp = Lamp("发"), _rxLamp = Lamp("收");
+    private readonly Border _txLamp = Lamp("TX"), _rxLamp = Lamp("RX");
     private readonly Button _ring, _override, _release, _speaker, _mute, _voice, _audio;
     private readonly DispatcherTimer _flashTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly List<(Button Key, VSCSLine Line)> _lineKeys = new();
@@ -234,8 +234,8 @@ public class LandlineView : UserControl
             Rows = 1, Margin = new Thickness(0, 4, 0, 0),
             Children =
             {
-                MiniKey("发射", f.Transmit, enabled, () => f.Transmit = !f.Transmit, "发射（同时接收）"),
-                MiniKey("接收", f.Receive, enabled, () => f.Receive = !f.Receive, "接收"),
+                MiniKey("TX", f.Transmit, enabled, () => f.Transmit = !f.Transmit, "发射（同时接收）"),
+                MiniKey("RX", f.Receive, enabled, () => f.Receive = !f.Receive, "接收"),
                 MiniKey("耦合", f.CrossCouple, enabled, () => f.CrossCouple = !f.CrossCouple, "交叉耦合（须在发射）"),
             }
         };
@@ -401,7 +401,7 @@ public class LandlineView : UserControl
 
     private static Border Lamp(string text) => new()
     {
-        Width = 30, Height = 24, BorderBrush = KeyFrame, BorderThickness = new Thickness(1), Background = KeyFill,
+        Width = 34, Height = 24, BorderBrush = KeyFrame, BorderThickness = new Thickness(1), Background = KeyFill,
         Child = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeight.Bold, Foreground = DimText,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
     };
