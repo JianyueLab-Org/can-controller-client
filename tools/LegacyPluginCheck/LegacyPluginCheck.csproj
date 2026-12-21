@@ -6,8 +6,8 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/vatSys/vatSys.csproj" />
-    <ProjectReference Include="../../src/VATSYSControls/VATSYSControls.csproj" />
+    <ProjectReference Include="../../src/RadarCore/RadarCore.csproj" />
+    <ProjectReference Include="../../src/LegacyControls/LegacyControls.csproj" />
     <ProjectReference Include="../../src/System.Web.Extensions/System.Web.Extensions.csproj" />
   </ItemGroup>
 </Project>

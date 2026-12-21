@@ -188,7 +188,7 @@ internal static class LegacyPluginStore
     {
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // 便携安装没有卸载注册表项，允许直接指定含 bin\vatSys.exe 的程序目录。
-        var portable = Environment.GetEnvironmentVariable("CAN_VATSYS_INSTALL");
+        var portable = Environment.GetEnvironmentVariable("CAN_LEGACY_INSTALL");
         if (!string.IsNullOrWhiteSpace(portable) && Path.IsPathFullyQualified(portable) &&
             File.Exists(Path.Combine(portable, "bin", "vatSys.exe")))
             paths.Add(Path.Combine(portable, "bin", "Plugins"));

@@ -8,12 +8,12 @@ namespace vatsys;
 /// <summary>
 /// 数据目录（vatSys Helpers）。vatSys 需要的东西统一放在程序目录，不读取 vatSys 自己的目录：
 /// Files\Profiles、Files\NavData（vatSys：文档\vatSys Files）、Files\Default*.xml（vatSys：ProgramData\Sawbe.com\vatSys）、
-/// Plugins\（vatSys：bin\Plugins）、wav\。从已安装的 vatSys 复制一次用 tools/import-vatsys-files.ps1。
+/// Plugins\（vatSys：bin\Plugins）、wav\。从已安装的 vatSys 复制一次用 tools/import-legacy-files.ps1。
 /// </summary>
 public static partial class Helpers
 {
-    /// <summary>Profiles、NavData 所在目录：程序目录\Files（环境变量 CAN_VATSYS_FILES 可改到别处，测试用）。</summary>
-    public static string GetFilesFolder() => (Environment.GetEnvironmentVariable("CAN_VATSYS_FILES") is { Length: > 0 } files
+    /// <summary>Profiles、NavData 所在目录：程序目录\Files（环境变量 CAN_DATA_FILES 可改到别处，测试用）。</summary>
+    public static string GetFilesFolder() => (Environment.GetEnvironmentVariable("CAN_DATA_FILES") is { Length: > 0 } files
         ? Path.GetFullPath(files) : Path.Combine(GetProgramFolder(), "Files")) + Path.DirectorySeparatorChar;
 
 

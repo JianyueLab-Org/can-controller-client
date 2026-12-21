@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:RadarClient.Views"
+        x:Class="RadarClient.Views.Windows.NavigraphWindow"
+        Classes="vatsys" Title="Navigraph" Width="360" SizeToContent="Height">
+  <DockPanel>
+    <views:TitleBar DockPanel.Dock="Top" Title="Navigraph" />
+    <StackPanel Margin="15" Spacing="8">
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="6">
+        <TextBlock Classes="muted" Text="账号" />
+        <TextBlock Grid.Column="1" Name="AccountLabel" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="1" Classes="muted" Text="已装数据" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Classes="mono" Name="InstalledLabel" TextWrapping="Wrap" />
+        <TextBlock Grid.Row="2" Classes="muted" Text="Navigraph" Name="LatestCaption" IsVisible="False" />
+        <TextBlock Grid.Row="2" Grid.Column="1" Classes="mono" Name="LatestLabel" TextWrapping="Wrap" IsVisible="False" />
+      </Grid>
+
+      <!-- 设备码登录：在浏览器里输入这个代码 -->
+      <Border Name="CodePanel" Classes="inset" Padding="10" IsVisible="False">
+        <StackPanel Spacing="6">
+          <TextBlock Name="CodeHint" TextWrapping="Wrap" />
+          <TextBlock Name="CodeLabel" Classes="mono" FontSize="20" HorizontalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="5">
+            <Button Name="BrowserButton" Content="打开浏览器" MinWidth="72" />
+            <Button Name="CopyButton" Content="复制代码" MinWidth="72" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <ProgressBar Name="Progress" Minimum="0" Maximum="1" Height="6" IsVisible="False" />
+      <TextBlock Name="StatusLabel" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5" Margin="0,9,0,0">
+        <Button Classes="primary" Name="InstallButton" Content="下载并重启" MinWidth="72" IsVisible="False" />
+        <Button Name="LinkButton" Content="关联账号" MinWidth="72" />
+        <Button Name="CheckButton" Content="检查更新" MinWidth="72" />
+        <Button Name="CloseButton" Content="关闭" IsCancel="True" MinWidth="72" />
+      </StackPanel>
+    </StackPanel>
+  </DockPanel>
+</Window>

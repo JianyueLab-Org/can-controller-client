@@ -79,6 +79,11 @@
                 <MenuItem Header="全局禁用" ToggleType="CheckBox" />
               </MenuItem>
               <Separator />
+              <!-- vatSys MainForm.navigraphToolStripMenuItem：关联账号 / 检查导航数据更新 -->
+              <MenuItem Header="Navigraph">
+                <MenuItem Name="NavigraphLinkMenu" Header="关联 Navigraph 账号…" Click="OnNavigraphLink" />
+                <MenuItem Name="NavigraphCheckMenu" Header="检查导航数据更新" Click="OnNavigraphCheck" IsEnabled="False" />
+              </MenuItem>
               <MenuItem Header="检查更新" Click="OnCheckUpdate" />
               <MenuItem Header="切换配置…" Click="OnChangeProfile" />
             </MenuItem>
@@ -102,8 +107,9 @@
               <MenuItem Header="消息" InputGesture="Ctrl+M" Tag="MessagesWindow" Click="OnOpenWindow" />
               <MenuItem Header="管制员列表" InputGesture="Ctrl+L" Tag="ControllerListWindow" Click="OnOpenWindow" />
               <MenuItem Header="语音">
-                <MenuItem Header="语音开关" InputGesture="Ctrl+I" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
-                <MenuItem Header="VSCS 内话（点顶部频率）" Tag="VSCSWindow" Click="OnOpenWindow" />
+                <!-- 两个面板互相替代：打开一个就关掉另一个，并记住选择（Ctrl+I、点顶部频率、启动时都开选中的那个） -->
+                <MenuItem Header="语音开关（简易：仅频率）" InputGesture="Ctrl+I" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
+                <MenuItem Header="Landline（高级：频率与内话）" Tag="LandlineWindow" Click="OnOpenWindow" />
                 <MenuItem Header="音频设置…" Tag="AudioSettingsWindow" Click="OnOpenWindow" />
               </MenuItem>
               <MenuItem Header="其他">

@@ -1,6 +1,6 @@
 <Solution>
   <Project Path="src/RadarClient/RadarClient.csproj" />
-  <Project Path="src/vatSys/vatSys.csproj" />
-  <Project Path="src/VATSYSControls/VATSYSControls.csproj" />
+  <Project Path="src/RadarCore/RadarCore.csproj" />
+  <Project Path="src/LegacyControls/LegacyControls.csproj" />
   <Project Path="src/System.Web.Extensions/System.Web.Extensions.csproj" />
 </Solution>

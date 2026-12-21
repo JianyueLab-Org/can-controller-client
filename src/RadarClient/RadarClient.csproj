@@ -35,11 +35,23 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../vatSys/vatSys.csproj" />
+    <InternalsVisibleTo Include="VoiceCheck" />
+  </ItemGroup>
+
+  <!-- Navigraph 客户端（CAN 向 Navigraph 申请，不进 git）：dotnet build -p:NavigraphClientId=… -p:NavigraphClientSecret=…，
+       CI 里取 GitHub Secrets。没有时 Navigraph 功能不可用；运行时也可用环境变量 CAN_NAVIGRAPH_CLIENT_ID / SECRET 覆盖。 -->
+  <ItemGroup>
+    <AssemblyMetadata Include="NavigraphClientId" Value="$(NavigraphClientId)" Condition="'$(NavigraphClientId)' != ''" />
+    <AssemblyMetadata Include="NavigraphClientSecret" Value="$(NavigraphClientSecret)" Condition="'$(NavigraphClientSecret)' != ''" />
+    <AssemblyMetadata Include="NavigraphFormat" Value="$(NavigraphFormat)" Condition="'$(NavigraphFormat)' != ''" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../RadarCore/RadarCore.csproj" />
     <!-- 插件用到的 .NET Framework System.Web.Extensions（JavaScriptSerializer）替代实现 -->
     <ProjectReference Include="../System.Web.Extensions/System.Web.Extensions.csproj" />
     <!-- vatSys 自带的 WinForms 控件库，部分插件引用它（仅 Windows） -->
-    <ProjectReference Include="../VATSYSControls/VATSYSControls.csproj" Condition="'$(IsWindowsBuild)' == 'true'" />
+    <ProjectReference Include="../LegacyControls/LegacyControls.csproj" Condition="'$(IsWindowsBuild)' == 'true'" />
   </ItemGroup>
 
   <!-- 主目录结构（仿 vatSys）：Plugins\、wav\、Files\（配置包、导航数据、默认颜色等）放在 exe 旁边；单文件发布时不打进 exe -->
@@ -48,6 +60,8 @@
     <None Include="Plugins\**\*;wav\**\*;Files\**\*;Aliases\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="CanPlugins\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../../docs/CAN_PYTHON_UI_API.md" Link="CanPlugins/CAN_PYTHON_UI_API.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- 语音引擎 can-voice(.exe)：tools/build-voice.ps1 从 can-audio 打包到 VoiceEngine\，放到程序目录的 Voice\（没有时从源码运行 can-audio） -->
+    <None Include="VoiceEngine\**\*" Link="Voice\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="PluginSdk\python\*.py;PluginExamples\python-sample\*.py;PluginExamples\python-sample\plugin.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 

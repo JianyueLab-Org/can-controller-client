@@ -307,7 +307,7 @@ namespace VCH
             refreshers.Add(() =>
             {
                 Color? c = VchSettings.GetColour(item);
-                button.Text = c.HasValue ? c.Value.R + "," + c.Value.G + "," + c.Value.B : "vatSys";
+                button.Text = c.HasValue ? c.Value.R + "," + c.Value.G + "," + c.Value.B : "Profile";
                 // Background colours are shown by their numbers only: as text they would vanish into the button.
                 button.ForeColor = item == VchColourItem.GlBackground || item == VchColourItem.GlTitleBar
                     ? Colours.GetColour(Colours.Identities.InteractiveText)
@@ -337,7 +337,7 @@ namespace VCH
                     }
                 }
             });
-            menu.Items.Add("vatSys Colour", null, (s, e) => VchSettings.SetColourVatSysDefault(item));
+            menu.Items.Add("Profile Colour", null, (s, e) => VchSettings.SetColourVatSysDefault(item));
             menu.Items.Add("Plugin Default", null, (s, e) => VchSettings.ResetColour(item));
             menu.Closed += (s, e) => BeginInvoke(new Action(menu.Dispose));
             menu.Show(anchor, new Point(0, anchor.Height));

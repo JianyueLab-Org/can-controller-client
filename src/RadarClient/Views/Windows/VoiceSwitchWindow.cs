@@ -9,18 +9,21 @@ using vatsys;
 namespace RadarClient.Views.Windows;
 
 /// <summary>
-/// 语音开关，照 CRC Voice Switch（VoiceSwitchContent / TransceiverSetView），Ctrl+I：
+/// 语音开关（简易语音面板：只有频率、没有内话），照 CRC Voice Switch（VoiceSwitchContent / TransceiverSetView），Ctrl+I。
+/// 与 Landline（高级面板：频率 + 内话）互相替代，同时只开一个：
 /// 顶部“添加次要频率”按钮（CRC 的“扩展主频率”按用户要求不做）；每个频率一张卡片：第一行青色频率 + “席位 - 名称”，
 /// 第二行 TX RX SPKR XC XCA 和删除（主频率不能删）。外观用主题：开 = 按钮 .on，正在发 / 收 = 发射 / 接收色。
 /// 排序：主频率在前，其余按名称。数据是 vatsys.Audio.VSCSFrequencies（与 VSCS、顶部频率、插件共用），
-/// 规则（发射必接收、耦合须发射）在 VSCSFrequency 里。语音未接入：
-/// SPKR / XC / XCA 只保存选择，TX / RX 决定频率文字的收发和主频率。
+/// 规则（发射必接收、耦合须发射）在 VSCSFrequency 里。TX / RX / XC 经语音模块（RadarClient/Voice）同步到语音服务器，
+/// 同时决定频率文字的收发和主频率；SPKR 只保存选择（语音引擎只有一路输出，全部改扬声器用内话面板的 SPKR）。
+/// 底部一行是语音连接状态。
 /// </summary>
 public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
 {
     private readonly StackPanel _cards = new();
     private readonly Button _add = TopButton("添加次要频率", new Thickness(0));
     private readonly List<VSCSFrequency> _subscribed = new();
+    private readonly TextBlock _voiceStatus = new() { Margin = new Thickness(8, 2, 8, 6), TextWrapping = TextWrapping.Wrap, FontSize = 11 };
 
     public VoiceSwitchWindow() : base("语音开关", 260, 300, 237, 115)
     {
@@ -34,13 +37,16 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden
         };
-        SetBody(new DockPanel { Children = { top, scroll } });
+        DockPanel.SetDock(_voiceStatus, Dock.Bottom);
+        SetBody(new DockPanel { Children = { top, _voiceStatus, scroll } });
 
         Audio.VSCSFrequenciesChanged += OnChanged;
         Audio.TransmittingChanged += OnChanged;
         Network.ValidATCChanged += OnChanged;
+        VoiceHost.StateChanged += OnChanged;
         Closed += (_, _) =>
         {
+            VoiceHost.StateChanged -= OnChanged;
             Audio.VSCSFrequenciesChanged -= OnChanged;
             Audio.TransmittingChanged -= OnChanged;
             Network.ValidATCChanged -= OnChanged;
@@ -76,6 +82,8 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
         Unsubscribe();
         _cards.Children.Clear();
         _add.IsEnabled = Network.IsConnected;
+        _voiceStatus.Text = (AFV.IsConnected ? "语音已连接" : "语音未连接") + (VoiceHost.StatusText.Length > 0 ? "：" + VoiceHost.StatusText : "");
+        _voiceStatus.Foreground = AFV.IsConnected ? Frequency : Muted;
         var list = Audio.VSCSFrequencies;
         var primary = list.FirstOrDefault();
         foreach (var f in list.OrderBy(f => f == primary ? 0 : 1).ThenBy(Label, StringComparer.Ordinal))
@@ -117,7 +125,7 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
         bool transmitting = f.Transmit && Audio.Transmitting;
         var tx = Switch("TX", transmitting ? "tx" : f.Transmit ? "on" : null, () => f.Transmit = !f.Transmit, "发射（同时接收）");
         var rx = Switch("RX", f.Receiving && !transmitting ? "rx" : f.Receive ? "on" : null, () => f.Receive = !f.Receive, "接收");
-        var spkr = Switch("SPKR", f.Speaker ? "on" : null, () => f.Speaker = !f.Speaker, "声音走扬声器（关 = 耳机）");
+        var spkr = Switch("SPKR", f.Speaker ? "on" : null, () => f.Speaker = !f.Speaker, "按频率走扬声器（暂只保存选择；全部改扬声器用内话面板的 SPKR）");
         var xc = Switch("XC", f.CrossCouple ? "on" : null, () => f.CrossCouple = !f.CrossCouple, "交叉耦合");
         var xca = Switch("XCA", f.CrossCoupleAcross ? "on" : null, () => f.CrossCoupleAcross = !f.CrossCoupleAcross, "跨频率交叉耦合");
         var delete = Switch("", null, () => Audio.RemoveFrequency(f), "删除这个次要频率");

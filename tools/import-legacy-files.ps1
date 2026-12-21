@@ -3,7 +3,7 @@
 #   ProgramData\Sawbe.com\vatSys\Default*.xml -> <程序目录>\Files\
 #   <vatSys 安装目录>\bin\Plugins             -> <程序目录>\Plugins
 # 只复制、不删除；目标里已有的同名文件会被较新的来源覆盖（robocopy 默认行为）。
-# 用法：powershell -ExecutionPolicy Bypass -File tools\import-vatsys-files.ps1 -Target publish\win-x64 [-VatsysInstall G:\vatSys\vatSys]
+# 用法：powershell -ExecutionPolicy Bypass -File tools\import-legacy-files.ps1 -Target publish\win-x64 [-VatsysInstall G:\vatSys\vatSys]
 param(
     [Parameter(Mandatory = $true)][string]$Target,
     [string]$VatsysInstall = ""

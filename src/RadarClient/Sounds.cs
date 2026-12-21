@@ -7,7 +7,9 @@ namespace RadarClient;
 /// <summary>提示音（文件名同 CRC 的 Sounds 目录，放在程序目录 wav\，见 tools/import-crc-sounds.ps1）。</summary>
 public enum ClientSound
 {
-    RadioMessage, AtcChat, PrivateMessage, Broadcast, HandoffRequest, HandoffAccepted, Error, SpecialCode, Failure
+    RadioMessage, AtcChat, PrivateMessage, Broadcast, HandoffRequest, HandoffAccepted, Error, SpecialCode, Failure,
+    /// <summary>内话来电（Intercom.wav；没有这个文件时用 HandoffRequest.wav）。</summary>
+    Intercom
 }
 
 /// <summary>
@@ -32,6 +34,8 @@ public static class Sounds
         _last = now;
         _lastSound = sound;
         var file = Path.Combine(vatsys.Helpers.GetAudioFolder(), sound + ".wav");
+        if (!File.Exists(file) && sound == ClientSound.Intercom)
+            file = Path.Combine(vatsys.Helpers.GetAudioFolder(), nameof(ClientSound.HandoffRequest) + ".wav");
         if (!File.Exists(file)) return;
         try
         {
@@ -72,6 +76,9 @@ public sealed class ClientSettings
     public bool HandoffSounds { get; set; } = true;
     public bool AtcChatSound { get; set; } = true;
     public bool FlashPostJurisdiction { get; set; } = true;
+
+    /// <summary>语音面板：false = 语音开关（简易，只有频率、不接内话），true = Landline（高级，频率 + 内话）。两者互相替代。</summary>
+    public bool AdvancedVoicePanel { get; set; }
 
     private static string FilePath => Path.Combine(vatsys.Helpers.GetClientDataFolder(), "client-settings.json");
     private static ClientSettings? _current;

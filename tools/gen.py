@@ -186,7 +186,7 @@ for f in sorted(f for f in os.listdir(SRC) if f.endswith("Window.cs")):
     cls = f[:-3]
     cls = cls[0].upper() + cls[1:]
     names.append(cls)
-    if cls in ("ConnectWindow", "StripWindow", "StripSetupWindow"):  # 已手写的交互界面
+    if cls in ("ConnectWindow", "StripWindow", "StripSetupWindow", "VSCSWindow", "AudioSettingsWindow"):  # 已手写的交互界面（VSCSWindow 已改为手写的 LandlineWindow）
         continue
     cw, ch = map(int, root["props"]["ClientSize"].split(","))
     title = tr(root["props"].get("Text", cls))
