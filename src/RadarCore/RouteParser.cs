@@ -33,64 +33,143 @@ public static class RouteParser
         return cache.Points;
     }
 
-    private static List<(string, Coordinate)> Parse(FDP2.FDR fdr, bool procedures)
-    {
-        var result = new List<(string Name, Coordinate Location)>();
-        void Add(string name, Coordinate c)
-        {
-            if (result.Count > 0 && result[^1].Name == name) return;
-            result.Add((name, c));
-        }
-        if (Airspace2.GetAirport(fdr.DepAirport) is { } dep) Add(dep.ICAOName, dep.LatLong);
+    private static List<(string, Coordinate)> Parse(FDP2.FDR fdr, bool procedures) =>
+        ParseRoute(fdr, procedures).Fixes.Select(f => (f.Name, f.Location)).ToList();
 
-        var tokens = (fdr.Route ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(t => t.Split('/')[0].ToUpperInvariant()).Where(t => t.Length > 0).ToList();
+    private enum Part { Departure, Sid, Route, Star, Destination }
+
+    /// <summary>航路点及其在航路文字里的出处：Token 是 Parsed.Tokens 的下标；在航路中间的点为航路代号的下标，MidAirway = true。</summary>
+    private sealed record Fix(string Name, Coordinate Location, Part Part, int Token = -1, bool MidAirway = false);
+
+    /// <summary>Head / Tail 是航路首尾的程序或机场（“程序/跑道”），Tokens 是中间的部分，都是原文。</summary>
+    private sealed record Parsed(List<Fix> Fixes, List<string> Tokens, string Head, string Tail);
+
+    private static string NameOf(string token) => token.Split('/')[0];
+
+    private static Parsed ParseRoute(FDP2.FDR fdr, bool procedures)
+    {
+        var result = new List<Fix>();
+        void Add(Fix fix)
+        {
+            if (result.Count == 0 || result[^1].Name != fix.Name) result.Add(fix);
+            // 程序的出口点又写在航路里：出处改为航路，坐标不变
+            else if (fix.Part == Part.Route) result[^1] = fix with { Location = result[^1].Location };
+        }
+        if (Airspace2.GetAirport(fdr.DepAirport) is { } dep) Add(new(dep.ICAOName, dep.LatLong, Part.Departure));
+
+        var tokens = (fdr.Route ?? "").ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
+            .Where(t => NameOf(t).Length > 0).ToList();
+        string head = "", tail = "";
+        if (tokens.Count > 0 && NameOf(tokens[0]) == fdr.DepAirport) { head = tokens[0]; tokens.RemoveAt(0); }
+        if (tokens.Count > 0 && NameOf(tokens[^1]) == fdr.DesAirport) { tail = tokens[^1]; tokens.RemoveAt(tokens.Count - 1); }
         List<(string Name, Coordinate Location)> star = new();
         if (procedures)
         {
             string sidName = fdr.SID?.Name ?? CanClearance.RouteSid(fdr), starName = fdr.STAR?.Name ?? CanClearance.RouteStar(fdr);
-            bool Enroute(string t) => t != "DCT" && !IsSpeedLevel(t) && t != fdr.DepAirport && t != fdr.DesAirport;
+            bool Enroute(string t) => t != "DCT" && !IsSpeedLevel(t);
             // 程序名不是航路点，从航路里拿掉，换成程序自己的航路点
-            if (sidName.Length > 0 && tokens.FindIndex(t => t == sidName) is var at and >= 0) tokens.RemoveAt(at);
-            if (starName.Length > 0 && tokens.FindLastIndex(t => t == starName) is var end and >= 0) tokens.RemoveAt(end);
+            if (sidName.Length > 0 && tokens.FindIndex(t => NameOf(t) == sidName) is var at and >= 0)
+            {
+                head = head.Length > 0 ? head + " " + tokens[at] : tokens[at];
+                tokens.RemoveAt(at);
+            }
+            if (starName.Length > 0 && tokens.FindLastIndex(t => NameOf(t) == starName) is var end and >= 0)
+            {
+                tail = tail.Length > 0 ? tokens[end] + " " + tail : tokens[end];
+                tokens.RemoveAt(end);
+            }
 
-            var first = tokens.FirstOrDefault(Enroute) ?? "";
+            var first = NameOf(tokens.FirstOrDefault(Enroute) ?? "");
             var sid = CanClearance.ProcedurePoints(fdr.DepAirport, sidName, fdr.DepartureRunway?.Name, first, arrival: false);
             // 航路从程序中间的点开始时，后面的部分不飞
             if (sid.FindLastIndex(p => p.Name == first) is var join and >= 0) sid.RemoveRange(join + 1, sid.Count - join - 1);
-            foreach (var (name, location) in sid) Add(name, location);
+            foreach (var (name, location) in sid) Add(new(name, location, Part.Sid));
 
-            var last = tokens.LastOrDefault(Enroute) ?? "";
+            var last = NameOf(tokens.LastOrDefault(Enroute) ?? "");
             star = CanClearance.ProcedurePoints(fdr.DesAirport, starName, fdr.ArrivalRunway?.Name, last, arrival: true);
             if (star.FindIndex(p => p.Name == last) is var entry and > 0) star.RemoveRange(0, entry);
             // 航路以航路代号结尾、直接接程序：飞到程序的第一个点
-            if (star.Count > 0 && tokens.Count > 0 && Airspace2.GetAirway(tokens[^1]) != null) tokens.Add(star[0].Name);
+            if (star.Count > 0 && tokens.Count > 0 && Airspace2.GetAirway(NameOf(tokens[^1])) != null) tokens.Add(star[0].Name);
         }
         for (int i = 0; i < tokens.Count; i++)
         {
-            var token = tokens[i];
+            var token = NameOf(tokens[i]);
             if (token == "DCT" || IsSpeedLevel(token)) continue;
             var near = result.Count > 0 ? result[^1].Location : null;
             if (result.Count > 0 && Airspace2.GetAirway(token) is { } airway && i + 1 < tokens.Count)
             {
                 var from = airway.Intersections.FindIndex(p => p.Name == result[^1].Name);
-                var exit = tokens[i + 1].Split('/')[0];
+                var exit = NameOf(tokens[i + 1]);
                 var to = airway.Intersections.FindIndex(p => p.Name == exit);
                 if (from >= 0 && to >= 0)
                 {
                     int step = to > from ? 1 : -1;
                     for (int k = from + step; k != to; k += step)
-                        Add(airway.Intersections[k].Name, airway.Intersections[k].LatLong);
+                        Add(new(airway.Intersections[k].Name, airway.Intersections[k].LatLong, Part.Route, i, MidAirway: true));
                     continue;
                 }
             }
-            if (Airspace2.GetIntersection(token, near) is { } fix) Add(fix.Name, fix.LatLong);
-            else if (TryCoordinate(token, out var c)) Add(token, c);
+            // 与进场程序相接的点用程序里的坐标（终端区航路点的名称各机场会重复，导航数据里未必有）
+            if (star.Count > 0 && i == tokens.Count - 1 && token == star[0].Name) Add(new(token, star[0].Location, Part.Route, i));
+            else if (result.Count > 0 && result[^1].Name == token) Add(new(token, result[^1].Location, Part.Route, i));
+            else if (Airspace2.GetIntersection(token, near) is { } fix) Add(new(fix.Name, fix.LatLong, Part.Route, i));
+            else if (TryCoordinate(token, out var c)) Add(new(token, c, Part.Route, i));
         }
 
-        foreach (var (name, location) in star) Add(name, location);
-        if (Airspace2.GetAirport(fdr.DesAirport) is { } des) Add(des.ICAOName, des.LatLong);
-        return result;
+        foreach (var (name, location) in star) Add(new(name, location, Part.Star));
+        if (Airspace2.GetAirport(fdr.DesAirport) is { } des) Add(new(des.ICAOName, des.LatLong, Part.Destination));
+        return new(result, tokens, head, tail);
+    }
+
+    /// <summary>
+    /// 直飞菜单（vatSys MMI.OpenDirectToMenu）：前方可以直飞的点，以及选中后的航路文字：已飞过的部分、当前位置、DCT、该点和它后面的部分。
+    /// 离场程序中间的点不列（航路文字写不出“从程序中间开始”）；程序还没飞完就直飞时去掉程序，只留跑道。
+    /// </summary>
+    public static List<(string Name, string Route)> DirectOptions(FDP2.FDR fdr, Coordinate here, double heading)
+    {
+        var options = new List<(string, string)>();
+        var (fixes, tokens, head, tail) = ParseRoute(fdr, procedures: true);
+        if (fixes.Count < 2) return options;
+        int next = NextOnRoute(fixes.Select(f => (f.Name, f.Location)).ToList(), here, heading, onGround: false);
+
+        var flown = fixes[next - 1];
+        var before = new List<string>();
+        if (flown.Part == Part.Route)
+        {
+            before.AddRange(tokens.Take(flown.Token + 1));
+            if (flown.MidAirway) before.Add(flown.Name);
+        }
+        else if (flown.Part is Part.Star or Part.Destination) before.AddRange(tokens);
+        // 上一次直飞留下的位置点不累积
+        while (before.Count > 0 && (before[^1] == "DCT" || TryCoordinate(before[^1], out _))) before.RemoveAt(before.Count - 1);
+        if (flown.Part is Part.Departure or Part.Sid) head = fdr.DepartureRunway is { } runway ? fdr.DepAirport + "/" + runway.Name : "";
+        string destination = fdr.ArrivalRunway is { } landing ? fdr.DesAirport + "/" + landing.Name : "";
+
+        int lastSid = fixes.FindLastIndex(f => f.Part == Part.Sid);
+        for (int i = next; i < fixes.Count; i++)
+        {
+            var to = fixes[i];
+            if (to.Part == Part.Departure || to.Part == Part.Sid && i != lastSid || Conversions.CalculateDistance(here, to.Location) < 0.5) continue;
+            var after = to.Part switch
+            {
+                Part.Route when to.MidAirway => tokens.Skip(to.Token).Prepend(to.Name),
+                Part.Route => tokens.Skip(to.Token),
+                Part.Sid => tokens.Prepend(to.Name),
+                Part.Star => new[] { to.Name },
+                _ => Enumerable.Empty<string>()
+            };
+            var route = before.Prepend(head).Append(PlanPosition(here)).Append("DCT").Concat(after)
+                .Append(to.Part == Part.Destination ? destination : tail);
+            options.Add((to.Name, string.Join(" ", route.Where(t => t.Length > 0))));
+        }
+        return options;
+    }
+
+    /// <summary>计划航路里的经纬度点，精确到分，如 3959N11630E（先取整到分再拆，不会出现 60 分）。</summary>
+    private static string PlanPosition(Coordinate c)
+    {
+        int lat = (int)Math.Round(Math.Abs(c.Latitude) * 60), lon = (int)Math.Round(Math.Abs(c.Longitude) * 60);
+        return $"{lat / 60:00}{lat % 60:00}{(c.Latitude < 0 ? "S" : "N")}{lon / 60:000}{lon % 60:00}{(c.Longitude < 0 ? "W" : "E")}";
     }
 
     /// <summary>速度高度组，如 N0450F330、K0830S1010、M082F350。</summary>

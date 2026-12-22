@@ -335,6 +335,22 @@ public static class CanClearance
     private static IEnumerable<string> Tokens(string route) =>
         (route ?? "").ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>
+    /// 机场是否在本席管制范围内：位置在管辖扇区（含下属扇区）的水平范围里，不看高度；
+    /// 没有空域边界的席位（如部分塔台）按呼号的四字码认机场。
+    /// </summary>
+    public static bool InControlArea(string icao)
+    {
+        if (string.IsNullOrEmpty(icao)) return false;
+        var location = Airspace2.GetAirport(icao)?.LatLong;
+        var seen = new HashSet<SectorsVolumes.Sector>(ReferenceEqualityComparer.Instance);
+        bool Covers(SectorsVolumes.Sector s) => seen.Add(s) &&
+            (string.Equals((s.Callsign ?? "").Split('_')[0], icao, StringComparison.OrdinalIgnoreCase)
+             || location != null && s.IsInSector(location, -1)
+             || s.SubSectors.Any(Covers));
+        return MMI.SectorsControlled.Any(Covers);
+    }
+
     /// <summary>航路里写着的离场程序（若有）：开头 “SID/跑道”，或旧写法里单独的 SID。</summary>
     public static string RouteSid(FDP2.FDR fdr)
     {

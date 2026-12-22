@@ -78,7 +78,7 @@ internal static class TagMenus
         }
         var state = t.State;
         Add("飞行计划", () => Host(anchor)?.OpenFlightPlan(fdr));
-        if (t.GetRadarTrack() is not { OnGround: false }) Add("放行…", () => Host(anchor)?.OpenClearance(fdr));
+        if (t.GetRadarTrack() is not { OnGround: false } && CanClearance.InControlArea(fdr.DepAirport)) Add("放行…", () => Host(anchor)?.OpenClearance(fdr));
         {
             // 标牌自由文本（操作信息）：菜单关闭后在原位置打开输入框，否则焦点还给雷达时输入框会被关掉
             var at = new Rect(anchor.PointToClient(PointerScreen(anchor)), new Size(100, 16));
@@ -98,6 +98,7 @@ internal static class TagMenus
                 if (anchor is AsdView asd) asd.ToggleRoute(t);
                 else { t.GraphicRTE = !t.GraphicRTE; t.GraphicRTELabelsVisible = t.GraphicRTE; MMI.RequestRedraw(); }
             });
+            if (active && fdr.HavePermission) AddDirect(menu, t, fdr);
             bool handoff = state == MMI.HMIStates.Jurisdiction ||
                 (state is MMI.HMIStates.Announced or MMI.HMIStates.GhostJurisdiction && fdr.IsTrackedByMe);
             if (handoff && Traffic.CanCoordinate(t, CanTrackAction.Offer))
@@ -106,6 +107,36 @@ internal static class TagMenus
                 Add("接受", () => MMI.AcceptJurisdiction(t));
         }
         menu.Open(anchor);
+    }
+
+    /// <summary>
+    /// vatSys OpenDirectToMenu：前方航路点列表，选中后改航（当前位置 DCT 该点），同步 FSD，并画出航路。
+    /// 位置在点击时重新取：菜单可能开着一会儿。
+    /// </summary>
+    private static void AddDirect(ContextMenu menu, Track t, FDP2.FDR fdr)
+    {
+        static List<(string Name, string Route)> Options(Track t, FDP2.FDR fdr) =>
+            t.GetRadarTrack() is { OnGround: false, LatLong: { } here } radar ? RouteParser.DirectOptions(fdr, here, radar.Heading) : [];
+        var points = Options(t, fdr);
+        if (points.Count == 0) return;
+        var direct = new MenuItem { Header = "直飞" };
+        foreach (var (name, _) in points)
+        {
+            var item = new MenuItem { Header = name };
+            item.Click += (_, _) =>
+            {
+                if (Options(t, fdr).FirstOrDefault(p => p.Name == name).Route is not { } route)
+                {
+                    Errors.Add(new Exception($"已飞过 {name}，不能直飞。"), fdr.Callsign);
+                    return;
+                }
+                FDP2.ModifyRoute(fdr, route);
+                t.GraphicRTE = t.GraphicRTELabelsVisible = true;
+                MMI.RequestRedraw();
+            };
+            direct.Items.Add(item);
+        }
+        menu.Items.Add(direct);
     }
 
     private static bool CanAccept(Track t) => Traffic.CanCoordinate(t, t.State switch
