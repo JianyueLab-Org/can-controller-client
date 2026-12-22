@@ -77,6 +77,9 @@ public sealed class ClientSettings
     public bool AtcChatSound { get; set; } = true;
     public bool FlashPostJurisdiction { get; set; } = true;
 
+    /// <summary>雷达左上角的比例尺（主窗口和第二 ASD）。</summary>
+    public bool ShowScaleMarker { get; set; } = true;
+
     /// <summary>连线时在雷达上显示范围内机场的风和修正海压；字号和位置（雷达画面像素，右键拖动）。</summary>
     public bool ShowRangeWeather { get; set; } = true;
     public const int DefaultWeatherFontSize = 18, DefaultWeatherPosition = 8;

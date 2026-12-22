@@ -68,7 +68,7 @@
           <Button Grid.Row="1" Grid.Column="2" Name="Ptt2Set" Content="设置" Width="64" />
           <Button Grid.Row="1" Grid.Column="3" Name="Ptt2Clear" Content="清除" />
         </Grid>
-        <TextBlock Classes="caption" TextWrapping="Wrap" Text="PTT 按键设置后立即生效。内话 PTT（PTT 3 / 4）和其他按键在 设置 → 键盘 里。" />
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="PTT 按键设置后立即生效。内话 PTT（PTT 3 / 4）和其他按键在 设置 → 按键 里。" />
       </StackPanel>
     </Grid>
   </DockPanel>

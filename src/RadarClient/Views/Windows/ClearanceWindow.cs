@@ -12,7 +12,7 @@ namespace RadarClient.Views.Windows;
 
 /// <summary>
 /// 放行（地面放行席）：CAN 自己的界面。
-/// 上方选机场、当前离场跑道和该跑道的起始高度（存 clearance.json）；左边是该机场待放行的离场航班，颜色表示检查结果；
+/// 上方选机场（只列本席管制范围内的）、当前离场跑道和该跑道的起始高度（存 clearance.json）；左边是该机场待放行的离场航班，颜色表示检查结果；
 /// 右边是选中航班的放行：跑道、离场程序（按航路首点和跑道自动选）、起始高度、应答机、巡航高度检查（公制高度层与方向，
 /// 可一键改成建议高度），以及中英文放行指令（可复制或私聊发给机组）。“放行”把跑道和程序写进航路、起始高度设为 CFL、
 /// 分配应答机，并标记已放行。权限同标牌：本席跟踪或无人跟踪。
@@ -123,9 +123,10 @@ public sealed class ClearanceWindow : Window, IHostWindow
             BuildDetail();
         };
         Traffic.Changed += OnTraffic;
+        MMI.SectorsControlledChanged += OnSectors;
         CanClearance.ClearedChanged += OnCleared;
-        _refresh.Tick += (_, _) => { if (_dirty) RefreshList(); };
-        Closed += (_, _) => { Traffic.Changed -= OnTraffic; CanClearance.ClearedChanged -= OnCleared; CanClearance.MetarChanged -= OnMetar; _refresh.Stop(); };
+        _refresh.Tick += (_, _) => { if (_dirty) { FillAirports(); RefreshList(); } };
+        Closed += (_, _) => { Traffic.Changed -= OnTraffic; MMI.SectorsControlledChanged -= OnSectors; CanClearance.ClearedChanged -= OnCleared; CanClearance.MetarChanged -= OnMetar; _refresh.Stop(); };
         KeyDown += (_, e) => { if (e.Key == Key.Enter && e.Source is not TextBox) { e.Handled = true; Issue(); } };
     }
 
@@ -161,23 +162,44 @@ public sealed class ClearanceWindow : Window, IHostWindow
                                 f.State != FDP2.FDR.FDRStates.STATE_FINISHED &&
                                 (f.CoupledTrack == null || f.CoupledTrack.OnGround));
 
+    /// <summary>有离场航班、且在本席管制范围内的机场（用户要求），航班多的在前。</summary>
+    private static List<string> AvailableAirports() =>
+        FDP2.GetFDRs.Where(f => f.CoupledTrack == null || f.CoupledTrack.OnGround)
+            .Select(f => (f.DepAirport ?? "").ToUpperInvariant()).Distinct().Where(CanClearance.InControlArea)
+            .OrderByDescending(a => Departures(a).Count()).ThenBy(a => a, StringComparer.Ordinal).ToList();
+
     private void FillAirports(string? prefer = null)
     {
+        var previous = _airport.SelectedItem as string;
+        var current = (prefer ?? previous)?.ToUpperInvariant();
+        var airports = AvailableAirports();
+        // 正在看的机场航班都走了也留着，除非不在管制范围内
+        if (current != null && !airports.Contains(current) && CanClearance.InControlArea(current)) airports.Insert(0, current);
+        var select = current != null && airports.Contains(current) ? current : airports.FirstOrDefault();
         _loading = true;
-        var airports = FDP2.GetFDRs.Where(f => f.CoupledTrack == null || f.CoupledTrack.OnGround)
-            .Select(f => f.DepAirport).Where(a => !string.IsNullOrEmpty(a)).Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(a => Departures(a).Count()).ThenBy(a => a, StringComparer.Ordinal).ToList();
-        var current = prefer ?? _airport.SelectedItem as string;
-        if (current != null && !airports.Contains(current, StringComparer.OrdinalIgnoreCase)) airports.Insert(0, current.ToUpperInvariant());
-        _airport.ItemsSource = airports;
-        _airport.SelectedItem = airports.FirstOrDefault(a => string.Equals(a, current, StringComparison.OrdinalIgnoreCase)) ?? airports.FirstOrDefault();
+        if (_airport.ItemsSource is not List<string> shown || !shown.SequenceEqual(airports)) _airport.ItemsSource = airports;
+        _airport.SelectedItem = select;
         _loading = false;
-        OnAirportChanged();
+        // 机场没变时不重建右边，免得冲掉正在填的内容
+        if (prefer != null || select != previous) OnAirportChanged();
     }
+
+    private void OnSectors(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => FillAirports());
 
     private void OnAirportChanged()
     {
-        if (_airport.SelectedItem is not string apt) return;
+        if (_airport.SelectedItem is not string apt)
+        {
+            _selected = "";
+            _loading = true;
+            _runway.ItemsSource = null;
+            _defaultClimb.Text = _qnh.Text = _nextZh.Text = _nextEn.Text = _nextFreq.Text = "";
+            _nextSector.ItemsSource = null;
+            _loading = false;
+            Invalidate(rebuildDetail: true);
+            return;
+        }
+        if (SelectedFlight is { } f && !string.Equals(f.DepAirport, apt, StringComparison.OrdinalIgnoreCase)) _selected = "";
         _loading = true;
         var runways = Airspace2.GetAirport(apt)?.Runways.Select(r => r.Name).ToList() ?? new List<string>();
         _runway.ItemsSource = runways;
@@ -327,7 +349,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         _proposal = null;
         if (SelectedFlight is not { } f)
         {
-            _detail.Children.Add(new TextBlock { Text = "选择左侧的航班。", Opacity = 0.6 });
+            _detail.Children.Add(new TextBlock { Text = _airport.SelectedItem == null ? "管制范围内没有离场航班。" : "选择左侧的航班。", Opacity = 0.6 });
             return;
         }
         var p = _proposal = CanClearance.Propose(f, _runway.SelectedItem as string is { } r && string.IsNullOrEmpty(f.DepartureRunway?.Name) ? r : null);

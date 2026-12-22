@@ -64,6 +64,7 @@ public partial class GeneralSettingsWindow : Window
         Ptt2Clear.Click += (_, _) => { EndCapture(); KeyCommands.Set("PTT2", KeyBinding.None); };
         AddHandler(KeyDownEvent, OnCaptureKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnCaptureKeyUp, RoutingStrategies.Tunnel);
+        AddHandler(PointerPressedEvent, OnCapturePointerPressed, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => EndCapture();
         KeyCommands.Changed += ShowKeys;
         ShowKeys();
@@ -115,7 +116,7 @@ public partial class GeneralSettingsWindow : Window
         if (VoiceBox.SelectedItem is VoiceServer v) SetVoiceServers(voice, v.Host, v.Port);
     }
 
-    // ---------- 按键录入（规则同键盘设置：Esc 取消，单独的 Shift / Ctrl 在松开时录入） ----------
+    // ---------- 按键录入（规则同按键设置：Esc 取消，单独的 Shift / Ctrl 在松开时录入） ----------
 
     private void ShowKeys()
     {
@@ -133,7 +134,7 @@ public partial class GeneralSettingsWindow : Window
         _capture = capture;
         capture.Button.Content = "取消";
         capture.Button.Focus();
-        StatusLabel.Text = "请按下要使用的键，Esc 取消。";
+        StatusLabel.Text = capture.AllowModifiers ? "请按下要使用的键或鼠标键，Esc 取消。" : "请按下要使用的键，Esc 取消。";
     }
 
     private void EndCapture()
@@ -165,6 +166,16 @@ public partial class GeneralSettingsWindow : Window
         // 航空器选择键不看修饰键；回车是发送键，不能用
         if (!capture.AllowModifiers && key == Key.Enter) { StatusLabel.Text = "回车用来发送消息，请换一个键。"; return; }
         Assign(capture, new KeyBinding(key, capture.AllowModifiers ? KeyBinding.Normalize(key, e.KeyModifiers) : KeyModifiers.None));
+    }
+
+    private void OnCapturePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        // 航空器选择键只能用键盘；单独的左、右键留给界面
+        if (_capture is not { AllowModifiers: true } capture) return;
+        var key = KeyBinding.FromMouse(e.GetCurrentPoint(this).Properties.PointerUpdateKind.GetMouseButton(), e.KeyModifiers);
+        if (key.Mouse == MouseButton.None || key is { Mouse: MouseButton.Left or MouseButton.Right, Modifiers: KeyModifiers.None }) return;
+        e.Handled = true;
+        Assign(capture, key);
     }
 
     private void OnCaptureKeyUp(object? sender, KeyEventArgs e)

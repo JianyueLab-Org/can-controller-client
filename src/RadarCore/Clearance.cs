@@ -115,18 +115,20 @@ public static class CanClearance
 
     private static Dictionary<string, List<SidProcedure>> sids;
     private static readonly object SidLock = new();
+    private static string sidPath, starPath;
+    private static readonly Dictionary<(string Airport, bool Arrival), List<ProcedureLeg>> legs = new();
 
     /// <summary>某机场的全部离场程序（首次调用时读取 sids.txt）。</summary>
     public static IReadOnlyList<SidProcedure> GetSids(string airport)
     {
-        lock (SidLock) sids ??= LoadSids(Path.Combine(Helpers.GetNavDataFolder(), "sids.txt"));
+        lock (SidLock) sids ??= LoadSids(sidPath ??= Path.Combine(Helpers.GetNavDataFolder(), "sids.txt"));
         return sids.TryGetValue(airport ?? "", out var list) ? list : Array.Empty<SidProcedure>();
     }
 
     /// <summary>测试用：从指定文件读取离场程序。</summary>
     internal static void UseSidFile(string path)
     {
-        lock (SidLock) sids = LoadSids(path);
+        lock (SidLock) { sids = LoadSids(sidPath = path); legs.Clear(); }
     }
 
     private static Dictionary<string, List<SidProcedure>> stars;
@@ -134,13 +136,73 @@ public static class CanClearance
     /// <summary>某机场的全部进场程序（stars.txt；ExitFix 在这里是进场点 = 程序第一个航路点）。</summary>
     public static IReadOnlyList<SidProcedure> GetStars(string airport)
     {
-        lock (SidLock) stars ??= LoadSids(Path.Combine(Helpers.GetNavDataFolder(), "stars.txt"), entry: true);
+        lock (SidLock) stars ??= LoadSids(starPath ??= Path.Combine(Helpers.GetNavDataFolder(), "stars.txt"), entry: true);
         return stars.TryGetValue(airport ?? "", out var list) ? list : Array.Empty<SidProcedure>();
     }
 
     internal static void UseStarFile(string path)
     {
-        lock (SidLock) stars = LoadSids(path, entry: true);
+        lock (SidLock) { stars = LoadSids(starPath = path, entry: true); legs.Clear(); }
+    }
+
+    // ---------------------------------------------------------------- 程序的航路点（航路显示用）
+
+    private sealed record ProcedureLeg(string Procedure, string Transition, string[] Runways, string Fix, Coordinate Location);
+
+    /// <summary>
+    /// 程序的航路点，按飞行顺序：离场 = 跑道段、公共段、过渡段；进场 = 过渡段、公共段、跑道段。没有坐标的航向 / 航迹段跳过。
+    /// 跑道不明时，程序只有一条跑道就用它，否则不含跑道段。enroute = 航路上与程序相接的点，用来选过渡段。
+    /// </summary>
+    public static List<(string Name, Coordinate Location)> ProcedurePoints(string airport, string name, string runway, string enroute, bool arrival)
+    {
+        var result = new List<(string Name, Coordinate Location)>();
+        if (string.IsNullOrEmpty(airport) || string.IsNullOrEmpty(name)) return result;
+        var procedure = (arrival ? GetStars(airport) : GetSids(airport)).FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (procedure == null) return result;
+        if (string.IsNullOrEmpty(runway) && procedure.Runways.Count == 1) runway = procedure.Runways[0];
+
+        List<ProcedureLeg> all;
+        lock (SidLock)
+            if (!legs.TryGetValue((airport, arrival), out all))
+                legs[(airport, arrival)] = all = LoadLegs(arrival ? starPath : sidPath, airport, arrival);
+        var own = all.Where(l => l.Procedure == procedure.Name).ToList();
+        var common = own.Where(l => l.Transition == "" && l.Runways.Length == 0);
+        var atRunway = own.Where(l => l.Transition == "" && l.Runways.Contains(runway, StringComparer.OrdinalIgnoreCase));
+        var transition = own.Where(l => l.Transition != "" && l.Transition == enroute);
+        foreach (var leg in arrival ? transition.Concat(common).Concat(atRunway) : atRunway.Concat(common).Concat(transition))
+            if (result.Count == 0 || result[^1].Name != leg.Fix) result.Add((leg.Fix, leg.Location));
+        return result;
+    }
+
+    /// <summary>
+    /// 只读一个机场的段。行为 “程序 航路点 [/航段] 高度 跑道 纬度 经度”，跑道 --- = 公共段；
+    /// 过渡段的程序名：离场 “程序.过渡”，进场 “过渡.程序”（同 vatSys CreateSIDSTARsFromData）。
+    /// </summary>
+    private static List<ProcedureLeg> LoadLegs(string path, string airport, bool arrival)
+    {
+        var result = new List<ProcedureLeg>();
+        if (!File.Exists(path)) return result;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        bool inside = false;
+        foreach (var raw in File.ReadLines(path))
+        {
+            if (raw.Length == 0 || raw[0] == ';') continue;
+            if (raw[0] == '[')
+            {
+                if (inside) break;
+                inside = raw.Trim('[', ']', ' ').Equals(airport, StringComparison.OrdinalIgnoreCase);
+                continue;
+            }
+            if (!inside) continue;
+            var f = raw.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            if (f.Length < 6 || f[0] == "T" || f[1].StartsWith('/')) continue;
+            int r = f[2].Contains('/') ? 4 : 3;
+            if (f.Length < r + 3 || !double.TryParse(f[r + 1], inv, out var lat) || !double.TryParse(f[r + 2], inv, out var lon)) continue;
+            string name = f[0], transition = "";
+            if (name.Split('.') is { Length: 2 } parts) (name, transition) = arrival ? (parts[1], parts[0]) : (parts[0], parts[1]);
+            result.Add(new(name, transition, f[r] == "---" ? Array.Empty<string>() : f[r].Split(','), f[1], new Coordinate(lat, lon)));
+        }
+        return result;
     }
 
     /// <summary>
@@ -273,11 +335,34 @@ public static class CanClearance
     private static IEnumerable<string> Tokens(string route) =>
         (route ?? "").ToUpperInvariant().Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
 
+    /// <summary>
+    /// 机场是否在本席管制范围内：位置在管辖扇区（含下属扇区）的水平范围里，不看高度；
+    /// 没有空域边界的席位（如部分塔台）按呼号的四字码认机场。
+    /// </summary>
+    public static bool InControlArea(string icao)
+    {
+        if (string.IsNullOrEmpty(icao)) return false;
+        var location = Airspace2.GetAirport(icao)?.LatLong;
+        var seen = new HashSet<SectorsVolumes.Sector>(ReferenceEqualityComparer.Instance);
+        bool Covers(SectorsVolumes.Sector s) => seen.Add(s) &&
+            (string.Equals((s.Callsign ?? "").Split('_')[0], icao, StringComparison.OrdinalIgnoreCase)
+             || location != null && s.IsInSector(location, -1)
+             || s.SubSectors.Any(Covers));
+        return MMI.SectorsControlled.Any(Covers);
+    }
+
     /// <summary>航路里写着的离场程序（若有）：开头 “SID/跑道”，或旧写法里单独的 SID。</summary>
     public static string RouteSid(FDP2.FDR fdr)
     {
         var names = GetSids(fdr.DepAirport).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return Tokens(fdr.Route).Take(4).Select(t => t.Split('/')[0]).FirstOrDefault(names.Contains) ?? "";
+    }
+
+    /// <summary>航路里写着的进场程序（若有）：末尾 “STAR/跑道”，或单独的 STAR。</summary>
+    public static string RouteStar(FDP2.FDR fdr)
+    {
+        var names = GetStars(fdr.DesAirport).Select(s => s.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Tokens(fdr.Route).TakeLast(4).Select(t => t.Split('/')[0]).LastOrDefault(names.Contains) ?? "";
     }
 
     /// <summary>

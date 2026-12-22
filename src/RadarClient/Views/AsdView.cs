@@ -270,6 +270,17 @@ public partial class AsdView : Control
         var p = pt.Position;
         if (HandleVisPickPress(e, p)) return;
         if (!_scaleMoving && !_quickPan && !_rightPanning && HandleBrlPress(e, p)) return;
+        // 设置 → 按键 里绑定的鼠标键优先于雷达原有的鼠标操作；正在拖动或移动标牌时除外
+        if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null)
+        {
+            _cursor = p;
+            var mouse = KeyBinding.FromMouse(pt.Properties.PointerUpdateKind.GetMouseButton(), e.KeyModifiers);
+            if (mouse.Mouse != MouseButton.None && RunCommand(name => KeyCommands.Get(name) == mouse))
+            {
+                e.Handled = true;
+                return;
+            }
+        }
         if (!_scaleMoving && !_quickPan && !_rightPanning && StartTagInteraction(e, pt.Properties.PointerUpdateKind, p)) return;
         if (pt.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed)
         {
@@ -441,7 +452,7 @@ public partial class AsdView : Control
         SetDisplayCenter(_startPanCentre);
     }
 
-    private bool HitScaleMarker(Point p) => !IsGround && _range > 0 && _scaleRect.Contains(p);
+    private bool HitScaleMarker(Point p) => MMI.ScaleMarker && !IsGround && _range > 0 && _scaleRect.Contains(p);
 
     private void BeginScaleMove()
     {
@@ -478,9 +489,7 @@ public partial class AsdView : Control
 
     public void HandleKeyCommand(KeyEventArgs e)
     {
-        // 按键命令读 KeyCommands（vatSys Properties.Keys，可在 设置 → 键盘 修改）；Recenter 默认 Shift+Del 要先于 Restore（Del）判断
         e.Handled = true;
-        bool Is(string name) => KeyCommands.Is(name, e);
         if (PickingVisCenter && e.Key == Key.Escape) EndPickVisCenter(null);
         else if (BrlInteractive && e.Key == Key.Escape)
         {
@@ -488,7 +497,14 @@ public partial class AsdView : Control
             CancelBrlInteraction();
             InvalidateVisual();
         }
-        else if (Is("BRL")) BrlKey();
+        else e.Handled = RunCommand(name => KeyCommands.Is(name, e));
+    }
+
+    /// <summary>执行 <paramref name="Is"/> 匹配到的命令（键盘和鼠标共用），没有匹配时返回 false。</summary>
+    private bool RunCommand(Func<string, bool> Is)
+    {
+        // 按键命令读 KeyCommands（vatSys Properties.Keys，可在 设置 → 按键 修改）；Recenter 默认 Shift+Del 要先于 Restore（Del）判断
+        if (Is("BRL")) BrlKey();
         else if (Is("HideRoutes")) HideAllRoutes(); // 默认 Shift+小键盘 -，要先于 Route（小键盘 -）判断
         else if (Is("Route")) { if (RouteKeyTarget() is { } routeTrack) ToggleRoute(routeTrack); }
         else if (Is("Accept"))
@@ -579,7 +595,8 @@ public partial class AsdView : Control
         else if (Is("PanLeft")) { if (!_quickPan) PanDisplay(270); }
         else if (Is("PanRight")) { if (!_quickPan) PanDisplay(90); }
         else if (Is("Quicktext") && QuickTextRequested is { } quickText) quickText();
-        else e.Handled = false;
+        else return false;
+        return true;
     }
 
     // =====================================================================
@@ -621,7 +638,7 @@ public partial class AsdView : Control
                 using (ctx.PushRenderOptions(new RenderOptions { EdgeMode = EdgeMode.Aliased }))
                     ctx.DrawRectangle(new Pen(new SolidColorBrush(C(Colours.Identities.DynamicTools))), _scaleMovingRect);
             }
-            else
+            else if (MMI.ScaleMarker)
             {
                 var r = PaintScaleMarker(ctx, _scaleRect, new SolidColorBrush(C(Colours.Identities.StaticTools)));
                 if (r.Right > Bounds.Width) r = r.WithX(r.X - (r.Right - Bounds.Width));

@@ -25,7 +25,7 @@
 | 11 | 方位距离线 BRL（菜单与 BRL 键） | `PaintBRLs` | ⬜ |
 | 12 | 冲突区域 LATC、最接近点 TOP | `PaintLATCs`、`PaintTOPs` | ⬜ |
 | 13 | 文本区、经纬度点（添加 / 全部删除） | `PaintTextAreas`、`PaintLatLonPoints` | ⬜ |
-| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | ⬜ |
+| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | 🟡 比例尺开关：工具 → 比例尺（`MMI.ScaleMarker`，保存在 client-settings.json）。⬜ 罗盘、比例尺位置保存 |
 | 15 | 管制员列表（ATC List，可移动） | `PaintATCList` | ⬜ |
 | 16 | 可见中心：手动设置（VisCenterWindow）、显示 | `PaintVisRange` | ⬜ |
 | 17 | 限制区（RestrictedAreas.xml、RestrictedAreaWindow、动态限制区地图） | `RestrictedAreas`、`DisplayMaps.UpdateDynamicRMaps` | ⬜ |
@@ -83,7 +83,11 @@
 | 日本扇区“扩展扇区”（can-sector OnlineSectors，`extend=on`） | ✅ 离屏测试（模拟连线）；真实服务器未试 |
 | 顶栏菜单整理：只列能用的功能，未实现的项做好后再放进菜单；重复入口合并 | ✅ 离屏截图 + 模拟点击、PluginUiCheck |
 | 进程单颜色和风格统一为客户端主题（`StripTheme`） | ✅ 离屏截图（模拟航班：选中、指向、按下、展开） |
+| 航路显示带离场 / 进场程序（`RouteParser`、`CanClearance.ProcedurePoints`）；标牌按状态分层，本席管辖在最上面 | ✅ 程序：TrafficCheck；标牌分层未单独测试 |
+| 按键设置支持鼠标键（雷达命令、PTT） | ✅ PluginUiCheck（录入、雷达命令）；鼠标 PTT 未实测 |
 | 航路显示标 TC / BOD / TD（`RouteProfile`）；进程单窗口四边可拖、随宽度伸展 | ✅ TrafficCheck、离屏截图 |
 | 观察员（OBS）限制：不能接管 / 移交、改标牌和计划、放行、发射、频率文字、内话拨号 | ✅ FsdCheck |
 | 地面窗口：四字码跳转机场、最近机场记忆（`GroundAirportBox`） | ✅ 离屏模拟输入 |
 | 进程单航空公司无线电呼号（中英文，`Callsigns\` 可自定义） | ✅ 离屏截图 |
+| 呼号菜单“直飞”：前方航路点列表，改航后同步 FSD（`RouteParser.DirectOptions`） | ✅ TrafficCheck（航路改写）、离屏点击；未联机实测 |
+| 放行页面的机场只列本席管制范围内的，随管辖扇区变化更新 | ✅ TrafficCheck、离屏打开窗口 |

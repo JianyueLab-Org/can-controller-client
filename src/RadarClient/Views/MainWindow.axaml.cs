@@ -363,7 +363,7 @@ public partial class MainWindow : Window
         FillInhibitedMenu();
     }
 
-    /// <summary>键盘设置里该命令当前的按键，没有设置时不显示。</summary>
+    /// <summary>按键设置里该命令当前的按键，没有设置或设成鼠标键时不显示。</summary>
     private static KeyGesture? Gesture(string command) =>
         KeyCommands.Get(command) is { Key: not Key.None } k ? new KeyGesture(k.Key, k.Modifiers) : null;
 
