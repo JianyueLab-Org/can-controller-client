@@ -54,7 +54,7 @@ public partial class MainWindow
     public void HandleCrcShortcut(KeyEventArgs e)
     {
         if (e.Handled || e.KeyModifiers != KeyModifiers.Control) return;
-        string? name = e.Key switch { Key.M => "MessagesWindow", Key.L => "ControllerListWindow", Key.I => "VoiceSwitchWindow", _ => null };
+        string? name = e.Key switch { Key.M => "MessagesWindow", Key.L => "ControllerListWindow", Key.I => VoicePanelName, _ => null };
         if (name == null) return;
         e.Handled = true;
         ToggleWindow(name);
@@ -186,12 +186,12 @@ public partial class MainWindow
         RedrawAsd();
     }
 
-    /// <summary>点顶部频率：打开 VSCS（用户要求，原在 窗口 → 其他）。</summary>
+    /// <summary>点顶部频率：打开选中的语音面板（语音开关或 Landline）。</summary>
     private void OnFrequencyPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         e.Handled = true;
-        OpenWindow("VSCSWindow");
+        OpenWindow(VoicePanelName);
     }
 
     /// <summary>新出现的紧急应答机（7500 / 7600 / 7700）响一次 CRC SpecialCode。</summary>

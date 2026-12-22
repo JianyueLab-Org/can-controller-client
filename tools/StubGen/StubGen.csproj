@@ -9,7 +9,7 @@
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="RossCarlson.Vatsim.Network" HintPath="../../src/vatSys/lib/RossCarlson.Vatsim.Network.dll" Private="true" />
+    <Reference Include="RossCarlson.Vatsim.Network" HintPath="../../src/RadarCore/lib/RossCarlson.Vatsim.Network.dll" Private="true" />
     <!-- vatSys 兼容层引用了 SharpDX.Mathematics，反射它的成员时需要 -->
     <PackageReference Include="SharpDX.Mathematics" Version="4.2.0" />
   </ItemGroup>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 语音模块的检查（不连语音服务器）：sync 计划、距离静音、服务器目录 / 数据源解析、内话线路状态，
+       以及真的起一次语音引擎（can-audio 检出或打包好的 can-voice）走一遍协议。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>$(AppTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/RadarCore/RadarCore.csproj" />
+    <ProjectReference Include="../../src/RadarClient/RadarClient.csproj" />
+  </ItemGroup>
+</Project>

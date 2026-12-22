@@ -79,7 +79,75 @@ public partial class MainWindow : Window
         await _pythonCan.StartAsync();
         if (_shuttingDown) return;
         _ = CheckUpdateQuietlyAsync();
+        // 语音（地空 + 内话）：FSD 上线后自动连接，PTT 用全局按键
+        Voice.VoiceEngine.Instance.Initialize();
+        Voice.PttInput.Start();
+        Voice.PttInput.AttachWindow(this);
+        Account.Navigraph.StateChanged += OnNavigraphStateChanged;
+        UpdateNavigraphMenu();
         await Vm.LoadInitialProfileAsync();
+    }
+
+    // ---------- Navigraph（vatSys MainForm 的 NavigraphOIDC 部分） ----------
+
+    private void OnNavigraphStateChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(UpdateNavigraphMenu);
+
+    /// <summary>vatSys SetNavigraphMenuItems：登录中不可点；已关联显示“取消关联（用户名）”，检查更新只在已关联时可用。</summary>
+    private void UpdateNavigraphMenu()
+    {
+        NavigraphLinkMenu.IsEnabled = !Account.Navigraph.SigningIn;
+        NavigraphLinkMenu.Header = Account.Navigraph.SigningIn ? "正在登录…"
+            : Account.Navigraph.SignedIn ? $"取消关联 Navigraph 账号（{Account.Navigraph.SignedInAs}）"
+            : "关联 Navigraph 账号…";
+        NavigraphCheckMenu.IsEnabled = Account.Navigraph.SignedIn && !Account.Navigraph.SigningIn;
+    }
+
+    private Windows.NavigraphWindow? OpenNavigraph()
+    {
+        OpenWindow("NavigraphWindow");
+        if (!_openWindows.TryGetValue("NavigraphWindow", out var w) || w is not Windows.NavigraphWindow window) return null;
+        window.RestartRequested = RestartForNavData;
+        return window;
+    }
+
+    private async void OnNavigraphLink(object? sender, RoutedEventArgs e)
+    {
+        if (OpenNavigraph() is not { } window || Account.Navigraph.SignedIn) return; // 已关联：在窗口里点“取消关联”（要确认）
+        await window.LinkAsync();
+    }
+
+    private async void OnNavigraphCheck(object? sender, RoutedEventArgs e)
+    {
+        if (OpenNavigraph() is { } window) await window.CheckAsync(quiet: false);
+    }
+
+    /// <summary>
+    /// vatSys TryNavigraphSignIn：启动时用保存的令牌静默登录并检查；有新数据时问“下载并重启？”。
+    /// 没有关联、离线、出错都不打扰用户（错误窗口里也不记网络错误）。
+    /// </summary>
+    private async Task NavigraphStartupAsync()
+    {
+        try
+        {
+            if (!await Account.Navigraph.SignInSilentlyAsync() || _shuttingDown) return;
+            if (await Account.Navigraph.CheckAsync() is not { UpdateAvailable: true } check || _shuttingDown) return;
+            var message = $"当前周期 {(vatsys.Airspace2.Cycle.Length > 0 ? vatsys.Airspace2.Description : "无")}\n新周期 {check.Latest.Name}\n\n下载并重启？";
+            if (!await Windows.GenericConfirmationWindow.Show(this, "Navigraph 数据有更新", message)) return;
+            if (OpenNavigraph() is not { } window) return;
+            window.ShowCheck(check);
+            await window.InstallAsync();
+        }
+        catch (Exception ex) when (Account.Navigraph.IsNetworkError(ex)) { }
+    }
+
+    /// <summary>新的导航数据装好后重启（vatSys UpdateRestartRequested）。在线时先确认、断开。</summary>
+    private async Task<bool> RestartForNavData()
+    {
+        if (!await ConfirmLeaveOnline("Navigraph", "导航数据已更新，重启后生效。当前仍在线，现在重启会断开连接。确定吗？")) return false;
+        _closeConfirmed = true;
+        if (CanFsd.State != CanFsdState.Disconnected) await CanFsd.DisconnectAsync();
+        MainWindowViewModel.Restart();
+        return true;
     }
 
     /// <summary>启动时后台查一次更新，有新版才弹窗；查不到（接口未上线、离线）什么都不显示。</summary>
@@ -115,10 +183,12 @@ public partial class MainWindow : Window
         }
         _trafficTimer.Start();
         // 同 CRC 默认布局：启动后打开消息、管制员列表、语音开关
-        foreach (var name in new[] { "MessagesWindow", "ControllerListWindow", "VoiceSwitchWindow" })
+        foreach (var name in new[] { "MessagesWindow", "ControllerListWindow", VoicePanelName })
             if (!_openWindows.ContainsKey(name)) OpenWindow(name);
         // 与 vatSys 一样，加载过程中有错误就打开错误窗口
         if (Errors.Current.Count > 0) OpenWindow("ErrorWindow");
+        // vatSys 在主窗口构造时静默登录 Navigraph；这里等配置包（NavData）载入后再比较周期
+        _ = NavigraphStartupAsync();
     }
 
     /// <summary>加载 vatSys 插件（Windows 版本）。在 GUI 线程进行：插件构造函数里常会建 WinForms 控件。</summary>
@@ -246,6 +316,7 @@ public partial class MainWindow : Window
         {
             _trafficTimer.Stop();
             await CanFsd.DisconnectAsync();
+            await Voice.VoiceEngine.Instance.ShutdownAsync();
             if (_pythonCan != null) await _pythonCan.DisposeAsync();
         }
         finally
@@ -447,8 +518,23 @@ public partial class MainWindow : Window
         if (_openWindows.TryGetValue("ClearanceWindow", out var w) && w is Windows.ClearanceWindow c) c.Select(fdr);
     }
 
+    /// <summary>选中的语音面板：语音开关（简易）或 Landline（高级）。</summary>
+    internal static string VoicePanelName => ClientSettings.Current.AdvancedVoicePanel ? "LandlineWindow" : "VoiceSwitchWindow";
+
     private void OpenWindow(string name)
     {
+        // 语音开关与 Landline 互相替代：打开一个就关掉另一个，并记住选择
+        if (name is "VoiceSwitchWindow" or "LandlineWindow")
+        {
+            var advanced = name == "LandlineWindow";
+            if (ClientSettings.Current.AdvancedVoicePanel != advanced)
+            {
+                ClientSettings.Current.AdvancedVoicePanel = advanced;
+                ClientSettings.Current.Save();
+                Voice.VoiceEngine.Instance.OnPanelChanged();
+            }
+            if (_openWindows.TryGetValue(advanced ? "VoiceSwitchWindow" : "LandlineWindow", out var other)) other.Close();
+        }
         if (_openWindows.TryGetValue(name, out var existing))
         {
             existing.Activate();
@@ -465,6 +551,7 @@ public partial class MainWindow : Window
             asd.IsGround = ground;
             asd.OnProfileLoaded();
             AsdView.AttachWindowKeys(window, asd);
+            Voice.PttInput.AttachWindow(window);
             Windows.RadarWindowMenus.Build(window, asd, ground, ground ? null : Asd.DisplayPosition);
         }
 #if WINDOWS

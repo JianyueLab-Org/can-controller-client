@@ -21,7 +21,7 @@ internal static class Program
         var profiles = Path.Combine(dir.Path, "vatSys Files");
         Directory.CreateDirectory(Path.Combine(profiles, "Profiles"));
         Environment.SetEnvironmentVariable("CAN_CLIENT_DATA", data);
-        Environment.SetEnvironmentVariable("CAN_VATSYS_FILES", profiles);
+        Environment.SetEnvironmentVariable("CAN_DATA_FILES", profiles);
         AppBuilder.Configure<RadarClient.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
         var main = new MainWindow { DataContext = new MainWindowViewModel() };
         main.Show();

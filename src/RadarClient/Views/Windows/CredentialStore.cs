@@ -17,13 +17,24 @@ namespace RadarClient.Views.Windows;
 /// </summary>
 public static class CredentialStore
 {
-    private const string Service = "com.jianyuelab.can-controller.local";
-    private const string Account = "fsd-password";
-    private const string Label = "CAN Controller FSD 密码";
+    /// <summary>凭据库里的一个条目（服务名、账号名、显示名）。</summary>
+    public sealed record Slot(string Service, string Account, string Label);
+
+    /// <summary>FSD 密码。</summary>
+    public static readonly Slot Fsd = new("com.jianyuelab.can-controller.local", "fsd-password", "CAN Controller FSD 密码");
+
+    /// <summary>Navigraph 刷新令牌（同 vatSys Settings.NavigraphRefreshToken，vatSys 用 DPAPI 存在用户设置里）。</summary>
+    public static readonly Slot Navigraph = new("com.jianyuelab.can-controller.navigraph", "navigraph-refresh-token", "CAN Controller Navigraph 令牌");
 
     /// <summary>读出本机保存的密码；没有保存（或保存的不是本机本用户写的）返回 null，凭据库不可用时抛 IOException。</summary>
-    public static string? Read()
+    public static string? Read() => Read(Fsd);
+
+    /// <summary>保存密码；null 或空串表示删除。凭据库不可用时抛 IOException，调用方不应改存明文。</summary>
+    public static void Save(string? password) => Save(Fsd, password);
+
+    public static string? Read(Slot slot)
     {
+        var (Service, Account, _) = slot;
         var machine = MachineId();
         string? password;
         if (OperatingSystem.IsWindows())
@@ -31,7 +42,7 @@ public static class CredentialStore
             password = null;
             if (WinRead(Service) is { } blob)
             {
-                var plain = Dpapi(blob, Entropy(machine), protect: false);
+                var plain = Dpapi(blob, Entropy(slot, machine), slot.Label, protect: false);
                 if (plain is null) WinDelete(Service); // 别的电脑或别的用户写的，解不开就作废
                 else
                 {
@@ -42,41 +53,42 @@ public static class CredentialStore
         }
         else if (OperatingSystem.IsMacOS())
         {
-            password = Keychain(Service, MachineAccount(machine), null, read: true);
+            password = Keychain(Service, MachineAccount(slot, machine), null, read: true);
             if (password is null) KeychainDeleteAll(Service); // 别处拷来的条目不用，删掉
         }
         else if (OperatingSystem.IsLinux())
         {
-            password = SecretTool(["lookup", .. Attributes(machine)], null);
+            password = SecretTool(["lookup", .. Attributes(slot, machine)], null);
             if (password is null) SecretTool(["clear", "service", Service, "account", Account], null);
         }
         else return null;
         return string.IsNullOrEmpty(password) ? null : password;
     }
 
-    /// <summary>保存密码；null 或空串表示删除。凭据库不可用时抛 IOException，调用方不应改存明文。</summary>
-    public static void Save(string? password)
+    public static void Save(Slot slot, string? password)
     {
-        if (string.IsNullOrEmpty(password)) { Delete(); return; }
+        var (Service, Account, Label) = slot;
+        if (string.IsNullOrEmpty(password)) { Delete(slot); return; }
         var machine = MachineId();
         if (OperatingSystem.IsWindows())
         {
             var plain = Encoding.UTF8.GetBytes(password);
-            try { WinWrite(Service, Dpapi(plain, Entropy(machine), protect: true) ?? throw new IOException("无法加密密码。")); }
+            try { WinWrite(slot, Dpapi(plain, Entropy(slot, machine), Label, protect: true) ?? throw new IOException("无法加密密码。")); }
             finally { CryptographicOperations.ZeroMemory(plain); }
         }
-        else if (OperatingSystem.IsMacOS()) Keychain(Service, MachineAccount(machine), password, read: false);
+        else if (OperatingSystem.IsMacOS()) Keychain(Service, MachineAccount(slot, machine), password, read: false);
         else if (OperatingSystem.IsLinux())
         {
             // 先清掉同名条目（包括从别的电脑拷来的），再存本机的
             SecretTool(["clear", "service", Service, "account", Account], null);
-            SecretTool(["store", "--label=" + Label, .. Attributes(machine)], password);
+            SecretTool(["store", "--label=" + Label, .. Attributes(slot, machine)], password);
         }
         else throw new IOException("当前平台尚未启用系统凭据保存。");
     }
 
-    private static void Delete()
+    private static void Delete(Slot slot)
     {
+        var (Service, Account, _) = slot;
         if (OperatingSystem.IsWindows()) WinDelete(Service);
         else if (OperatingSystem.IsMacOS()) KeychainDeleteAll(Service);
         else if (OperatingSystem.IsLinux()) SecretTool(["clear", "service", Service, "account", Account], null);
@@ -115,15 +127,15 @@ public static class CredentialStore
         return id.Trim().ToLowerInvariant();
     }
 
-    private static byte[] Entropy(string machine) => SHA256.HashData(Encoding.UTF8.GetBytes($"{Service}|dpapi|{machine}"));
+    private static byte[] Entropy(Slot slot, string machine) => SHA256.HashData(Encoding.UTF8.GetBytes($"{slot.Service}|dpapi|{machine}"));
 
-    private static string MachineTag(string machine) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{Service}|{machine}")))[..32].ToLowerInvariant();
+    private static string MachineTag(Slot slot, string machine) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{slot.Service}|{machine}")))[..32].ToLowerInvariant();
 
-    private static string MachineAccount(string machine) => $"{Account}@{MachineTag(machine)}";
+    private static string MachineAccount(Slot slot, string machine) => $"{slot.Account}@{MachineTag(slot, machine)}";
 
-    private static string[] Attributes(string machine) =>
-        ["service", Service, "account", Account, "machine", MachineTag(machine)];
+    private static string[] Attributes(Slot slot, string machine) =>
+        ["service", slot.Service, "account", slot.Account, "machine", MachineTag(slot, machine)];
 
     // —— Windows：DPAPI + 凭据管理器 ——
 
@@ -167,7 +179,7 @@ public static class CredentialStore
     [DllImport("kernel32.dll")] private static extern IntPtr LocalFree(IntPtr memory);
 
     /// <summary>DPAPI 加密 / 解密；解不开（换了电脑、换了用户、数据被改）返回 null。</summary>
-    private static byte[]? Dpapi(byte[] input, byte[] entropy, bool protect)
+    private static byte[]? Dpapi(byte[] input, byte[] entropy, string label, bool protect)
     {
         var inputHandle = GCHandle.Alloc(input, GCHandleType.Pinned);
         var entropyHandle = GCHandle.Alloc(entropy, GCHandleType.Pinned);
@@ -177,7 +189,7 @@ public static class CredentialStore
             var salt = new DataBlob { Size = entropy.Length, Data = entropyHandle.AddrOfPinnedObject() };
             DataBlob output;
             var ok = protect
-                ? CryptProtectData(ref dataIn, Label, ref salt, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output)
+                ? CryptProtectData(ref dataIn, label, ref salt, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output)
                 : CryptUnprotectData(ref dataIn, IntPtr.Zero, ref salt, IntPtr.Zero, IntPtr.Zero, CryptProtectUiForbidden, out output);
             if (!ok) return null;
             try
@@ -212,15 +224,16 @@ public static class CredentialStore
         finally { CredFree(pointer); }
     }
 
-    private static void WinWrite(string target, byte[] blob)
+    private static void WinWrite(Slot slot, byte[] blob)
     {
+        var target = slot.Service;
         var memory = Marshal.AllocHGlobal(blob.Length);
         try
         {
             Marshal.Copy(blob, 0, memory, blob.Length);
             var credential = new Credential
             {
-                Type = CredTypeGeneric, TargetName = target, UserName = Account, Comment = Label,
+                Type = CredTypeGeneric, TargetName = target, UserName = slot.Account, Comment = slot.Label,
                 CredentialBlobSize = (uint)blob.Length, CredentialBlob = memory, Persist = CredPersistLocalMachine
             };
             if (!CredWrite(ref credential, 0)) throw new IOException("无法保存 Windows 凭据。");

@@ -5,9 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/vatSys/CanFsd.cs" Link="CanFsd.cs" />
-    <Compile Include="../../src/vatSys/CanFsdPackets.cs" Link="CanFsdPackets.cs" />
-    <Compile Include="../../src/vatSys/CanFsdTracks.cs" Link="CanFsdTracks.cs" />
-    <Compile Include="../../src/vatSys/CanFsdLabels.cs" Link="CanFsdLabels.cs" />
+    <Compile Include="../../src/RadarCore/CanFsd.cs" Link="CanFsd.cs" />
+    <Compile Include="../../src/RadarCore/CanFsdPackets.cs" Link="CanFsdPackets.cs" />
+    <Compile Include="../../src/RadarCore/CanFsdTracks.cs" Link="CanFsdTracks.cs" />
+    <Compile Include="../../src/RadarCore/CanFsdLabels.cs" Link="CanFsdLabels.cs" />
   </ItemGroup>
 </Project>

@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 [assembly: InternalsVisibleTo("TrafficCheck")]
+[assembly: InternalsVisibleTo("VoiceCheck")]
 
 namespace vatsys;
 

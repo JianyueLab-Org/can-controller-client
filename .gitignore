@@ -20,5 +20,9 @@ publish/
 out/
 dist/
 
+# 语音引擎：can-audio 检出（tools/sync-voice.ps1）和打包好的 can-voice（tools/build-voice.ps1）
+can-audio/
+src/RadarClient/VoiceEngine/
+
 # CRC 的提示音不进仓库（tools/import-crc-sounds.ps1 从本机 CRC 复制）
 src/RadarClient/wav/*.wav

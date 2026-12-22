@@ -5,7 +5,7 @@ using System.Linq;
 namespace vatsys;
 
 // VSCS（语音通信控制系统）的数据模型，移植自 vatSys VSCSFrequency / VSCSLine / Audio 的 VSCS 部分。
-// FSD 提供频率文字，语音和内话分别依赖 AFV 和 Mumble。
+// FSD 提供频率文字；语音（地空）和内话（地地）都由宿主的语音模块经 CAN 语音服务器实现，见 VoiceHost。
 
 public enum VSCSLineStates { None, Open, Closed, Inbound, Outbound }
 
@@ -148,13 +148,22 @@ public sealed partial class VSCSLine
 {
     private VSCSLineStates state = VSCSLineStates.Closed;
 
-    public VSCSLineTypes Type { get; }
+    public VSCSLineTypes Type { get; internal set; }
     public string Name { get; }
     public SectorsVolumes.Sector Sector { get; }
     public bool External { get; internal set; }
 
-    /// <summary>对方管制员（vatSys NetworkATC）。未连线时没有线路，这里保留名字以便以后接入。</summary>
-    public object ATCInfo { get; }
+    /// <summary>对方管制员（vatSys NetworkATC）。对方打进来、但不在在线列表里时为 null。</summary>
+    public object ATCInfo { get; internal set; }
+
+    /// <summary>当前这通电话的编号（没有通话时为 null），由主叫生成，两端一致。</summary>
+    public string CallId { get; internal set; }
+
+    /// <summary>当前这通电话是不是热线（OVR，对方自动接通）；冷线（IA）要对方接听。</summary>
+    public bool Hot { get; internal set; }
+
+    /// <summary>对方的 CAN ID（语音服务器上的用户名），宿主查到后填。</summary>
+    public string Cid { get; internal set; } = "";
 
     public event EventHandler StateChanged;
 
@@ -258,7 +267,7 @@ public static partial class Audio
     /// <summary>FSD 文字席位使用配置包定义的扇区频率。</summary>
     public static void LoadFrequency(string stationName, bool searchGroup)
     {
-        if (!TryLoadFrequency(stationName, "", out var error)) Errors.Add(new Exception(error), "VSCS");
+        if (!TryLoadFrequency(stationName, "", out var error)) Errors.Add(new Exception(error), "语音");
     }
 
     /// <summary>
@@ -312,7 +321,7 @@ public static partial class Audio
             if (vscsFrequencies.Any(f => f.Name == freq.Name)) return;
             if (vscsFrequencies.Count + 1 > MaxFrequencies)
             {
-                Errors.Add(new Exception("Maximum number of frequencies " + MaxFrequencies), "VSCS");
+                Errors.Add(new Exception($"最多只能有 {MaxFrequencies} 个频率"), "语音");
                 return;
             }
             vscsFrequencies.Add(freq);
@@ -337,37 +346,49 @@ public static partial class Audio
 
     // ---------- 内话线路 ----------
 
-    /// <summary>拨出（vatSys OutboundVSCSLine）：同名线路已打开时报错；未连接内话服务器时不能拨号。</summary>
-    public static void Call(VSCSLine line)
+    /// <summary>拨出（vatSys OutboundVSCSLine）按线路自身类型：热线直接接通，冷线等对方接听。</summary>
+    public static void Call(VSCSLine line) => Call(line, line?.Type == VSCSLineTypes.Hotline);
+
+    /// <summary>
+    /// 拨出：hot 为热线（FAA 语音交换的 OVR，对方自动接通），否则冷线（IA，对方振铃接听）。
+    /// 同一线路已经在通话时不重拨；未连接语音时不能拨号。
+    /// </summary>
+    public static void Call(VSCSLine line, bool hot)
     {
         if (line == null || !Mumble.IsConnected) return;
-        if (line.State == VSCSLineStates.Outbound) return;
-        if (VSCSLines.Any(l => l.Name == line.Name && (l.Type == VSCSLineTypes.Coldline || l.Type == VSCSLineTypes.Hotline) && l.State != VSCSLineStates.Closed))
-        {
-            Errors.Add(new Exception("Line to " + line.Name + " already open."), "VSCS");
-            return;
-        }
+        if (line.State != VSCSLineStates.Closed) return;
+        line.CallId = Guid.NewGuid().ToString("N")[..16];
+        line.Hot = hot;
         line.State = VSCSLineStates.Outbound;
+        VSCSLinesChanged?.Invoke(null, EventArgs.Empty);
+        LineRequested?.Invoke(line, "call");
     }
 
-    /// <summary>接听（vatSys OpenVSCSLine）。</summary>
+    /// <summary>接听来电（vatSys OpenVSCSLine）。</summary>
     public static void Answer(VSCSLine line)
     {
-        if (line == null || line.State == VSCSLineStates.Open) return;
+        if (line == null || line.State != VSCSLineStates.Inbound) return;
         line.State = VSCSLineStates.Open;
         VSCSLinesChanged?.Invoke(null, EventArgs.Empty);
+        LineRequested?.Invoke(line, "answer");
     }
 
-    /// <summary>挂断（vatSys CloseVSCSLine）。</summary>
+    /// <summary>挂断 / 拒接 / 取消（vatSys CloseVSCSLine）。</summary>
     public static void HangUp(VSCSLine line)
     {
         if (line == null || line.State == VSCSLineStates.Closed) return;
         line.State = VSCSLineStates.Closed;
         VSCSLinesChanged?.Invoke(null, EventArgs.Empty);
+        if (line.CallId != null) LineRequested?.Invoke(line, "hangup");
+        line.CallId = null;
+        line.Hot = false;
     }
+
+    /// <summary>宿主的语音模块执行内话操作：call / answer / hangup（线路状态已经改好）。</summary>
+    public static event Action<VSCSLine, string> LineRequested;
 }
 
-/// <summary>语音服务器（AFV）连接状态。尚未实现，始终未连接。</summary>
+/// <summary>语音服务器（地空话音）连接状态，由宿主的语音模块经 VoiceHost 设置。</summary>
 public static partial class AFV
 {
     public static bool IsConnected { get; internal set; }
@@ -376,10 +397,10 @@ public static partial class AFV
     public static bool UseHfSquelch { get; set; }
 }
 
-/// <summary>内话（vatSys 用 Mumble 做地对地电话）。尚未实现，始终未连接。</summary>
+/// <summary>内话（地对地电话）是否可用：和地空话音同一条语音连接，由 VoiceHost 设置。</summary>
 internal static class Mumble
 {
-    public static bool IsConnected => false;
+    public static bool IsConnected { get; internal set; }
 }
 
 /// <summary>网络状态中 VSCS 用到的部分。尚未连接网络。</summary>

@@ -12,7 +12,7 @@
 | 3 | 指配应答机：自动分配（SSRAssignment.xml）、飞行计划窗口 SSR 字段 | `SquawkAssignment`、`FDP2.SetASSR` | ✅ 规则匹配、排除组、占用检查同 vatSys；飞行计划窗口 SSR 留空 = 自动分配；进程单 ASSR 点击 → 自动分配菜单；顺带补了进程单全局 / 本地操作信息（显示与就地输入）和 ATD 项。TrafficCheck |
 | 4 | 管制员消息 / 私聊（ChatWindow、呼号输入框）、系统消息 | `ChatWindow`、`MainForm.pmCallsignTextField_OnReturn` | ✅ 三种聊天窗口（系统 / 管制员 @49999 / 私聊），未读数、私聊列表（中键删除）、发送 → 呼号与在线管制员；分流照 vatSys。TrafficCheck + 截图 |
 | 5 | 广播（BroadcastWindow）、请求监督员（RequestHelpWindow） | `Network.SendBroadcast/SendSupervisorMessage` | ✅ 广播须监督员等级；请求监督员发 Wallop（*S），空内容同 vatSys |
-| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/vatSys/Inhibit.cs`）；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 禁用过滤。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测；快速标记的抑制等快速标记（第 24 项） |
+| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/RadarCore/Inhibit.cs`）；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 禁用过滤。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测；快速标记的抑制等快速标记（第 24 项） |
 | 7 | 查找呼号 / 航路点（菜单输入框 + Find 键，`PaintFoundLocation`） | `MainForm.findTextField`、`ASDControlDX.ShowFoundItem` | ⬜ |
 | 8 | 航路显示 / 隐藏 / 改航（Route、HideRoutes、Reroute 键） | `ASDControlDX.PaintRoutes` | ⬜ |
 | 9 | 列表 → 隐藏未知航班 | `hideUnknownFlights` | ⬜ |
@@ -56,7 +56,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 放行页面（窗口 → 放行；航班菜单“放行…”）：`src/vatSys/Clearance.cs` + `Views/Windows/ClearanceWindow.cs` | ✅ 逻辑类似 VATPRC CLR 插件但全部自写（**不读、不用该插件及其数据文件**，许可禁止）。离场程序取 NavData `sids.txt`，起始高度按机场 / 跑道在页面里设（默认 900 米），检查跑道、SID 与首点、公制高度层与东西向、应答机；放行写航路首段（DEP/RWY SID）、SSR、CFL 并同步 FSD。“已放行”只在本席。指令用模板（`clearance.json` 的 "*" 项，页面“模板…”编辑，`[ ]` 可选段）。无翼展检查（没有可用数据源）。默认指令按用户给的格式：“…可以按计划航路放行去{目的地}，跑道…，…离场，起始高度修正海压…m，修正海压…，离地后联系…，应答机…”，英文同构。QNH 联机时向服务器要 METAR（`$AX…:SERVER:METAR:机场` → `$AR`），可手填；离地后联系的席位按机场设置（选扇区自动填英文名与频率，中文名手填） |
+| 放行页面（窗口 → 放行；航班菜单“放行…”）：`src/RadarCore/Clearance.cs` + `Views/Windows/ClearanceWindow.cs` | ✅ 逻辑类似 VATPRC CLR 插件但全部自写（**不读、不用该插件及其数据文件**，许可禁止）。离场程序取 NavData `sids.txt`，起始高度按机场 / 跑道在页面里设（默认 900 米），检查跑道、SID 与首点、公制高度层与东西向、应答机；放行写航路首段（DEP/RWY SID）、SSR、CFL 并同步 FSD。“已放行”只在本席。指令用模板（`clearance.json` 的 "*" 项，页面“模板…”编辑，`[ ]` 可选段）。无翼展检查（没有可用数据源）。默认指令按用户给的格式：“…可以按计划航路放行去{目的地}，跑道…，…离场，起始高度修正海压…m，修正海压…，离地后联系…，应答机…”，英文同构。QNH 联机时向服务器要 METAR（`$AX…:SERVER:METAR:机场` → `$AR`），可手填；离地后联系的席位按机场设置（选扇区自动填英文名与频率，中文名手填） |
 | VSCS 加频率：配置包扇区、在线管制员，找不到的席位可自定义频率（118–136.975） | ✅ 连上 FSD 即可加（原来要 AFV，从未可用）；语音仍未接，频率只用于文字和主频率 |
 | 标牌归属：后上线时由 WhoHas 的 IH 回答得知他席已接管的航班（vatSys IHaveTargetReceived），不再显示为无人跟踪而可修改 | ✅ TrafficCheck、FsdCheck |
 | 只能移交给在线的管制席：移交列表只列在线席位，`Traffic.CoordinateAsync` 也拒绝不在线的对象（离线模拟同样） | ✅ TrafficCheck |

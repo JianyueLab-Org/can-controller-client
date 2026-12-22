@@ -7,9 +7,10 @@
 
 以下为本轮更新，后文的历史待办如有出入以此处为准。
 
+- **去 vatSys 命名（2026-12-21，用户要求）**：文件夹、项目文件、脚本、环境变量和界面文字不再用 vatSys 的名字，代码可以保留。`src/vatSys` → `src/RadarCore`（RadarCore.csproj），`src/VATSYSControls` → `src/LegacyControls`（LegacyControls.csproj），`tools/import-vatsys-files.ps1` → `tools/import-legacy-files.ps1`，环境变量 `CAN_VATSYS_FILES` → `CAN_DATA_FILES`、`CAN_VATSYS_INSTALL` → `CAN_LEGACY_INSTALL`（旧名不再认）。**程序集名 `vatSys.dll` / `VATSYSControls.dll`、命名空间 `vatsys`、样式类 `Window.vatsys`、Navigraph 格式 `vatsys_v1` 不能改**（插件按程序集名绑定，格式是 Navigraph 的接口值）。新加的界面文字用“原版”等说法，不写 vatSys。VCH 里两个颜色标签改成了 Profile / Profile Colour（只改了本仓库）。下文旧路径按此对应。
 - **未实现功能以 `docs/TODO.md` 为准**（用户要求逐项实现，做完一项更新状态）。第 9 节是旧记录。
 - **仓库已从 SHA-256 转成 SHA-1**（2026-12-03，GitHub 仓库重建）。CI 改回 `actions/checkout`。本地编译若报 SourceLink 错误，加 `-p:EnableSourceLink=false`。
-- **标牌数据同步 FSD**（`src/vatSys/LabelSharing.cs`、`CanFsdLabels.cs`），照 vatSys Network：CFL → `$CQ…:TA`（高度块 = (下限<<32)+上限，等于 RFL 时 0）、操作信息 → SC、全局操作信息 → GD、应答机 → BC、起降跑道写在航路首尾后 `$AM` 发 SERVER；新计划发 WH，持有者用 `#PC…CCP:IH/SC/BC/TA/GD` 回答。`FDR.HavePermission` = 本席跟踪或无人跟踪（联机还须非观察员）；收到非跟踪者的修改忽略；联机修改经 ping 夹住等服务器确认，被拒绝恢复原值。PRL、绕飞、SAR、目视标志与 vatSys 一样只在本席。测试：`tools/FsdCheck`（`check-can-server.ps1` 要用 pwsh 运行）、`tools/TrafficCheck`。
+- **标牌数据同步 FSD**（`src/RadarCore/LabelSharing.cs`、`CanFsdLabels.cs`），照 vatSys Network：CFL → `$CQ…:TA`（高度块 = (下限<<32)+上限，等于 RFL 时 0）、操作信息 → SC、全局操作信息 → GD、应答机 → BC、起降跑道写在航路首尾后 `$AM` 发 SERVER；新计划发 WH，持有者用 `#PC…CCP:IH/SC/BC/TA/GD` 回答。`FDR.HavePermission` = 本席跟踪或无人跟踪（联机还须非观察员）；收到非跟踪者的修改忽略；联机修改经 ping 夹住等服务器确认，被拒绝恢复原值。PRL、绕飞、SAR、目视标志与 vatSys 一样只在本席。测试：`tools/FsdCheck`（`check-can-server.ps1` 要用 pwsh 运行）、`tools/TrafficCheck`。
 
 - **2026-12-06（CRC 窗口、快捷短语、VCH）**：消息 / 管制员列表 / 语音开关改为 CRC 同款工具窗口（Ctrl+M / L / I，`Views/Windows/CrcToolWindow.cs`、`MessageCenter.cs`、`MessagesWindow.cs`、`ControllerListWindow.cs`、`VoiceSwitchWindow.cs`），参考 `G:\vNAS-for-CAN\CRC-source-code`（只读）。外观与其他子窗口统一（Window.vatsys + TitleBar，颜色取主题令牌，见 `CrcToolWindow` 的静态画刷；语音开关按钮用主题按钮的 .on / .tx / .rx），不再用 CRC 的黑底配色。快捷短语 `src/RadarClient/Aliases.cs`，读程序目录 `Aliases\Alias.txt`（CRC 格式）。CRC 音效 `Sounds.cs`，wav 用 `tools/import-crc-sounds.ps1` 导入，不进 git。服务器列表走 API（`ServerDirectory.cs`）。PostJurisdiction 20 秒结束（vatSys），可关闭移交后闪烁。地面请求等逻辑用用户自己的 VCH（`plugins/VCH`，源码来自 `G:\vatSys\VCH`，GPL v3），编译进 `Plugins\VCH\CanVCH.dll`；改 VCH 时两边同步。测试时 ATOP 插件每次启动会在默认浏览器开一个 localhost:8180 页面。
 - **本轮追加（详见 `docs/TODO.md` 末尾“清单外”）**：放行页面（自写，不碰 VATPRCPlugin 的任何文件，指令为可编辑模板）；VSCS 可自定义频率；IH 设他席归属；移交只对在线席位（列表也只列在线的）；`ModifyRoute` / `TryCreateFDR` 走 FSD。子窗口用代码建（无 NameScope）时 `OpenWindow` 不能用 `FindControl`，已改为 `NameScope.GetNameScope(window)?.Find`。
@@ -17,26 +18,28 @@
 - **CAN 扇区与插件（2026-12-15）**：扇区配置包和扇区插件都在 `../can-sector`（插件源码 `plugins/`，构建脚本 `tools/build-plugins.ps1` 编译后放进各配置包的 `CanPlugins\`）。客户端在载入配置包后从 `<配置包>\CanPlugins` 加载原生插件（`MainWindow.LoadPlugins`）。扇区插件用到的客户端钩子：`AsdView.LabelTypeFilter`、`AsdView.ExtraRotation` / `PositionLoaded`、`MainWindow.ChildWindowName`；主窗口地图勾选同步是递归的。
 - **启动先登录（2026-12-15）**：`App` 依次打开 `LoginWindow`（CID / 密码，与连接窗口共用 connection.json 和凭据库）、`ProfileSetupWindow`（仿 CRC NewProfileDialog，选配置包），然后才是主窗口。“管理配置包…”（`ProfileManageWindow`，仿 CRC Manage Installed ARTCCs）只在登录后可用，目前是预留页面。账号与配置包管理 API 未就绪，全部放在 `Account/CanAccount.cs`（现在只做本地格式检查），接 API 时只改这个文件。设置 → 切换配置…（唯一入口，原“切换配置”子菜单和 ProfileSelectWindow 入口已去掉）在线时先确认、断开，再重启并带 `--signed-in <CID> --choose-profile` 回到配置包选择页；在线时关闭主窗口也先确认。重启带 `--signed-in <CID>` 时跳过登录；`CAN_SKIP_LOGIN=1` 供测试跳过。密码安全照 can-pilot：密码不进 connection.json，只在勾选时存系统凭据库（`CredentialStore`，不可用时不保存、绝不改存明文）；登录 / 连接时 `Account.Privacy.Protect` 登记 CID、密码、姓名、呼号，error_log.txt 写入前 `Privacy.Sanitize` 脱敏；connection.json、error_log.txt 用 `PrivateFiles` 写（Linux / macOS 仅本人读写）；登录窗口和连接窗口一样对 CAN 插件不可见。
 - **检查更新（接口未上线，先放进去）**：`Extensions/UpdateChecker.cs`，客户端 ID `can-sector`。`GET https://api.ceruleanavi.net/api/v1/clients/latest?client=can-sector&version=<本地版本>` → `update.available / update.latest`、`apps["can-sector"].download / sha256 / size`（回包可包在 data 里）；download 缺省时用 `GET /api/v1/clients/download/can-sector?v=<版本>`。只走 HTTPS，没有 sha256 不下载，下载到程序目录 `Updates\` 并校验大小与 SHA-256，不自动替换程序。启动时后台查一次（有新版才弹 `UpdateWindow`），设置 → 检查更新手动查。本地版本取 InformationalVersion（如 0.1.0-beta.12），比较时正式版高于同号 beta。
+- **Navigraph 导航数据（2026-12-21，等客户端 ID）**：照 vatSys `NavigraphOIDC`（`I:\VS Code Project\vatSys-for-can-main\vatSys\vatsys\NavigraphOIDC.cs`），`Account/Navigraph.cs` + `Views/Windows/NavigraphWindow`，菜单 设置 → Navigraph（关联 / 取消关联、检查导航数据更新）。配置包载入后用刷新令牌静默登录并检查，有新周期问“下载并重启？”。与 vatSys 不同：登录用设备码 + PKCE（`identity.api.navigraph.com/connect/deviceauthorization`、`/token`），不用 vatsys:// 协议；数据走 `api.navigraph.com/v1/navdata/packages?format=vatsys_v1`；每个文件按 hash 校验 SHA-256，先下到 `NavData.download` 再整体替换 NavData（旧目录里包中没有的文件保留）；刷新令牌存系统凭据库（`CredentialStore.Navigraph`，CredentialStore 已改为按 Slot 存多个条目）。**客户端 ID / 密钥留空**（`Navigraph.DefaultClientId / DefaultClientSecret`），用户向 Navigraph 申请后再填；也可用 `-p:NavigraphClientId=` 或环境变量 `CAN_NAVIGRAPH_CLIENT_ID / SECRET`。不能借用 vatSys 的 client id。尚未用真实账号测过。
+- **语音与内话（2026-12-21，用户要求）**：照 JianyueLab-Org/can-audio 接入。Python 语音引擎只在 can-audio 维护（controller/bridge.py，JSON Lines，协议见那边 controller/README.md），本仓库不放 Python：从源码运行时找同级或仓库里的 `can-audio/`（`tools/sync-voice.ps1`，可用 `CAN_AUDIO_DIR` / `CAN_PYTHON`），发行包是 `tools/build-voice.ps1` 打包的 `Voice/can-voice.exe`（CI 从 can-audio main 打包）。客户端部分在 `src/RadarClient/Voice/`：`VoiceBridge`（进程）、`VoiceEngine`（FSD 上线后用同一 CID / 密码连 audio 服务器，密码只在内存；VSCSFrequency 的 RX/TX/XC 编成 sync，观察员不能发；rx/tx/line 事件经 RadarCore `VoiceHost` 写回 VSCS 数据；每 15 秒读 data.ceruleanavi.net 做呼号 → CID 和距离静音）、`PttInput`（PTT1/2 地空、通话中发内话，PTT3/4 内话；Windows 低级键盘钩子全局生效）、`VoiceSettings`（voice.json）。内话是 can-audio 新增的 `line` 命令 / 事件（Mumble 私聊信令 + 会话 VoiceTarget），线路表 = 在线正式管制席位（`VoiceHost.RefreshLines`），IA 冷线振铃、OVR 热线自动接通。**VSCS 改名为 Landline**（`Views/LandlineView.cs`、`Views/Windows/LandlineWindow`，界面文字汉化（TX / RX 保留原名，用户要求），仿 FAA TRACON 语音交换触摸屏：黑底灰框方键，用户要求不再用 vatSys 样式）。**Landline 与语音开关互相替代**：语音开关是简易面板（只有频率，不接内话：来电自动拒接、PTT3/4 不发），Landline 是高级面板（地空频率 + 内话）；打开一个就关掉另一个，选择存在 client-settings.json 的 `AdvancedVoicePanel`，启动、Ctrl+I、点顶部频率都开选中的那个（`MainWindow.VoicePanelName`）。插件 API 的 `VSCSFrequency` / `Audio.VSCS*` 等名字不能改。音频设置窗口重写（设备、音量、降噪、麦克风校准）。改协议要两个仓库一起改。检查：`tools/VoiceCheck`；can-audio 的 `controller/test_landline.py`。未做：按频率走扬声器（引擎只有一路输出）、真实服务器上的联调。
 - **启动后默认打开 CRC 三个工具窗口**（消息、管制员列表、语音开关，配置包加载完后）。管制员列表每行都显示频率：已开频为发射频率（多个时提示全列），未开频显示灰色 199.998，观察员也显示。
-- **VSCS / 语音开关分工**：VSCS 去掉了频率按钮列、频率配置页和加 / 改 / 删频率（与语音开关重复，用户要求），只管内话、监听、音频设置；频率全在语音开关（添加次要频率含“自定义”名称 + 频率）。语音开关去掉了“扩展主频率”。键盘设置录入中按 Esc 去除该键。
+- **Landline / 语音开关**（旧记录：VSCS 曾只管内话，2026-12-21 起改为 Landline 高级面板，见上）：添加次要频率对话框两边共用（含“自定义”名称 + 频率）。语音开关去掉了“扩展主频率”。键盘设置录入中按 Esc 去除该键。
 - **航路显示、可见中心、拉线（`Views/AsdView.Overlays.cs`、`AsdView.Brl.cs`）**：航路 = Route 键（小键盘 -）/ 呼号菜单“显示航路”，HideRoutes（Shift+小键盘 -）全隐藏；`RouteParser` 自己解析 FDR.Route（航路按前后点截取，FDP2 未移植），从飞机画到未飞过的点并标预计时间。可见中心 = `vatSys/VisibilityCenters.cs`（最多 4 个，自动模式固定在席位默认中心、不随平移跑——用户要求），`VisCenterWindow` 手动加 / 删 / 在雷达上点放；主中心随 `%` 发，次要中心在服务器 CAPS 带 SECPOS=1 时发 `'` 包（`CanFsd.UpdateSecondaryCenters`）；范围圈未连线时用 connection.json 的范围。拉线 = vatSys BRL（改名“拉线”）：BRL 键（退格）/ 工具 → 拉线，信息框距离、磁航向（反向）、挂航迹时的时间，左键点框重拉、中键删，工具 → 清除拉线。`GraphicRTE`、`MMI.VisCenters` 已从 Generated.cs 移到手写代码。
-- **数据全部在程序目录，不读 vatSys 的目录**（用户要求）：`Files\Profiles`、`Files\NavData`、`Files\Default*.xml`（原 ProgramData\Sawbe.com\vatSys）、`Plugins\`（原 vatSys bin\Plugins，不再查注册表）、`wav\`。从已装 vatSys 复制一次：`tools/import-vatsys-files.ps1 -Target <程序目录>`。`CAN_VATSYS_FILES` 仍可指到别处（测试用）。第 3 节的 vatSys 数据目录现在只作参考来源。
+- **数据全部在程序目录，不读 vatSys 的目录**（用户要求）：`Files\Profiles`、`Files\NavData`、`Files\Default*.xml`（原 ProgramData\Sawbe.com\vatSys）、`Plugins\`（原 vatSys bin\Plugins，不再查注册表）、`wav\`。从已装 vatSys 复制一次：`tools/import-legacy-files.ps1 -Target <程序目录>`。`CAN_DATA_FILES` 仍可指到别处（测试用）。第 3 节的 vatSys 数据目录现在只作参考来源。
 - **默认没有模拟航班**：`Traffic.SimulationEnabled`，环境变量 `CAN_SIMULATED_TRAFFIC=1` 打开；TrafficCheck 自己打开。
 - **标牌 / 进程单的点击照 vatSys**（`Views/TagMenus.cs`，旧的 TrackMenu 已删）：呼号 → AircraftContextMenu（飞行计划、CPDLC、SELCAL、移交、接受）；移交 → `HandoffWindow`（扇区按钮、无、其他、分页）；CFL → CFLMenu 列表（VISUAL、BLK、快速高度）；PRL → LevelMenu（同 vatSys，只对未关联航迹的计划）；绕飞 → DiversionMenu；SAR → TimeMenu；跑道 → 跑道菜单；操作信息 → 就地输入框。小键盘 + 打开移交窗口，回车 = MMI.AcceptJurisdiction（接管 / 接受 / 撤回）。状态转换仍走 Traffic（EuroScope 阶段）；vatSys 菜单里没有“拒绝”，标牌上不再提供。单个 CFL 存在 `CFLUpper`（同 vatSys）。航路 / 直飞 / 改航 / 激活 / 起飞 / 结束 这些 vatSys 菜单项依赖未移植的 FDP2，暂未放入。
 - **顶部席位 / 频率照 vatSys**：席位显示未连线时是席位名、连线后是登录呼号（用户 2026-12-06 要求），连线时反色（`Vm.Online`）；频率列出全部发射频率，未开频为 199.998。**上线不自动开收发**（用户要求）：`Network.FindStation` 把台站频率放进 VSCS 但不点发射，登录频率也是 199.998。
 - 第二 ASD / 地面窗口有自己的席位、地图菜单（`Views/Windows/RadarWindowMenus.cs`，同 vatSys ASDWindow / ASMGCSWindow，标题 “ASD: / Ground: 名称”）。
-- **按键**：`src/RadarClient/KeyCommands.cs`，名称和默认值同 vatSys Properties.Keys / InputMaps，用户修改存 `keys.json`；AsdView 按它分派。主窗口 / 第二 ASD / 地面窗口用 `AsdView.AttachWindowKeys` 把窗口里没人处理的按键交给雷达（焦点在输入框、菜单时除外），不必先点雷达；雷达和键盘设置窗口关闭输入法，中文输入法下的 ImeProcessed 用 `KeyBinding.EffectiveKey` 按物理键位还原。键盘设置窗口：左键点按钮后按键录入（可带修饰键，单独 Shift / Ctrl 松开时录入），中键清除，冲突报错，恢复默认要确认（GenericConfirmationWindow 已实现）。PTT 等语音键只保存，语音未接。
+- **按键**：`src/RadarClient/KeyCommands.cs`，名称和默认值同 vatSys Properties.Keys / InputMaps，用户修改存 `keys.json`；AsdView 按它分派。主窗口 / 第二 ASD / 地面窗口用 `AsdView.AttachWindowKeys` 把窗口里没人处理的按键交给雷达（焦点在输入框、菜单时除外），不必先点雷达；雷达和键盘设置窗口关闭输入法，中文输入法下的 ImeProcessed 用 `KeyBinding.EffectiveKey` 按物理键位还原。键盘设置窗口：左键点按钮后按键录入（可带修饰键，单独 Shift / Ctrl 松开时录入），中键清除，冲突报错，恢复默认要确认（GenericConfirmationWindow 已实现）。PTT1–4 接语音（见“语音与内话”），MicMuteToggle / PushToMute 只保存。
 - 已接功能的小窗口：FlightPlanWindow（呼号回车载入，本地没有时 `$CQ…:SERVER:FP` 查询；STS、接受 / 移交；修改 / 新建以完整 `$AM` 发服务器，确认后才改本地，`FDP2.SubmitFlightPlanAsync`；系统键改 SSR / 操作信息 / PRL / CFL / 跑道；激活、起飞、关联、取消未做）、ProfileSelectWindow、GenericConfirmationWindow、KeyboardSettingsWindow。其余仍只有界面（`grep -l 只有界面 Views/Windows/*.cs`）。
 - **不用 VATPRCPlugin**（用户要求；其许可禁止反编译和衍生作品，不要反编译或照抄它）。公制高度层由自写的 CAN 插件提供：`plugins/CANPlugin`（ICanPlugin，只适配 CAN 客户端，不兼容原版 vatSys；界面用客户端样式）。它通过 `vatsys.Plugin.Plugins.RegisterHost` 提供 `LABEL_ITEM_CFL/RFL/MCL/GS_METRIC`，标牌 / 进程单公制 CFL 左键打开 S / FT 双制式菜单（位置取 `Views/LabelClick`）。客户端编译后由 `RadarClient.csproj` 的 `BuildCanPlugins` 编译并放到输出 / 发布目录的 `CanPlugins/CANPlugin`。用户要求只做基础功能。
-- **CI / 发布**：`.github/workflows/build.yml`。main 推送或 PR：Windows 编译 + win-x64 单文件发布、Linux 编译检查；main 推送通过后自动发布预发布 `v<VersionPrefix>-beta.<运行编号>`（`Directory.Build.props` 的 VersionPrefix，目前 0.1.0）；推 `v*` 标签发布正式版。压缩包顶层文件夹为 `can-radar`，内含空的 `Files/Profiles`、`Files/NavData`（用户放配置包和导航数据；用 ZipFile 打包，Compress-Archive 会丢空文件夹）。`publish/`、`out/`、`dist/` 不进 git。仓库 github.com/JianyueLab-Org/can-controller-client（私有）。
+- **CI / 发布**：`.github/workflows/build.yml`。main 推送或 PR：Windows 编译 + win-x64 单文件发布、Linux 编译检查；main 推送通过后自动发布预发布 `v<VersionPrefix>-beta.<运行编号>`（`Directory.Build.props` 的 VersionPrefix，目前 0.1.0）；推 `v*` 标签发布正式版。压缩包顶层文件夹为 `can-radar`，内含空的 `Files/Profiles`、`Files/NavData`（用户放配置包和导航数据；用 ZipFile 打包，Compress-Archive 会丢空文件夹）。`publish/`、`out/`、`dist/` 不进 git。仓库 github.com/JianyueLab-Org/can-controller-client（公开）。Windows 发布前从 can-audio main 打包语音引擎到 `Voice/`。
 - 连接窗口服务器只显示名称（CAN、CAN备用、Sweatbox 208.68.182.70）。子窗口标题栏整条可拖动。程序与窗口图标是 ceruleanavi.net 标志（`Assets/logo.png`、`logo.ico`）。
 - 插件兼容新增：SharpDX.Direct2D1（VATPRC、RDF 构造时引用）、System.Speech（ATISPlugin）、`Profile.shortName` 私有字段（CPDLCPlugin 反射读）、`Network.Me` 未连线时非空（ATOP、PACOTS）、`MET.Instance` / `RestrictedAreas.Instance` 有实例（ATISPlugin）、允许 BinaryFormatter 读插件自带资源（OzStrips 窗口）。13 个配置包逐个加载核对过：插件全部能构造；剩下的是用 Harmony 补丁 vatSys 内部类型（ASDControlDX 等，VATPRC / RDF / LiveArea）的功能，属结构性限制。
 
 - 用户最后确认：**接管 / 移交的动作和状态转换按 EuroScope，飞机标牌的外观与操作按 vatSys**。当前配置包的标签、航迹符号和进程单样式分别取自 Labels.xml、Tracks.xml 和 Strips.xml。主 ASD、第二 ASD 与地面显示复用 AsdView。
-- 未连线时 Traffic 驱动本地模拟航班。连接页配置 CAN 主备服务器（端口 6809），可取消、断开及调整在线可见范围和管制员信息。FSD 处理席位位置、文字、飞行计划和航迹。AFV 与内话保持独立。离线移交由模拟对席应答，在线协调等待 can-fsd 处理。
+- 未连线时 Traffic 驱动本地模拟航班。连接页配置 CAN 主备服务器（端口 6809），可取消、断开及调整在线可见范围和管制员信息。FSD 处理席位位置、文字、飞行计划和航迹。语音和内话经 can-audio 引擎（见上“语音与内话”）。离线移交由模拟对席应答，在线协调等待 can-fsd 处理。
 - vatSys 插件在 CAN 私有缓存中加载，已知会抢端口或修改原版共享状态的插件会跳过。请在「信息 → 插件」核对实际来源和原因。不要在 vatSys 数据目录创建或删除插件转换副本。
 - CAN 插件安装在程序旁的 CanPlugins，支持独立 Python 进程和进程内 .NET 插件，接口说明见 src/RadarClient/CanPlugins/README.md 与 docs/CAN_PYTHON_UI_API.md。
-- 联调与回归入口在 tools/FsdCheck、TrafficCheck、LegacyPluginCheck、PythonPluginCheck、PluginUiCheck。可用 CAN_CLIENT_DATA 和 CAN_VATSYS_FILES 指定隔离的设置目录和 vatSys 数据来源。
+- 联调与回归入口在 tools/FsdCheck、TrafficCheck、LegacyPluginCheck、PythonPluginCheck、PluginUiCheck。可用 CAN_CLIENT_DATA 和 CAN_DATA_FILES 指定隔离的设置目录和 vatSys 数据来源。
 
 ---
 
@@ -73,7 +76,7 @@ dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
 | 路径 | 内容 |
 |---|---|
 | `G:\vatSys\source-code\vatSys\vatsys\` | vatSys 反编译源码（ILSpy，可编译）。移植时以它为准 |
-| `G:\vatSys\source-code\VATSYSControls\` | vatSys 控件库源码（已复制进 `src/VATSYSControls`） |
+| `G:\vatSys\source-code\VATSYSControls\` | vatSys 控件库源码（已复制进 `src/LegacyControls`） |
 | `G:\vatSys\source-code\RossCarlson.Vatsim.Network\` | vatSys 用的 FSD 网络库源码（尚未接入，见第 9 节） |
 | `G:\vatSys\vatSys\` | vatSys 安装目录：`bin\`（exe、依赖 DLL、`bin\Plugins`）、`wav\`（提示音） |
 | `%USERPROFILE%\Documents\vatSys Files\` | vatSys 数据：`Profiles\<配置包>\`（Maps、Airspace.xml、Positions.xml、Sectors.xml、Volumes.xml、Colours.xml、Strips.xml、Plugins…）、`NavData\` |
@@ -90,14 +93,14 @@ dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
 | 项目 | 作用 |
 |---|---|
 | `src/RadarClient` | 主程序（Avalonia）。`Views/AsdView.cs` 雷达显示，`Views/VscsView.cs` VSCS 面板，`Views/MainWindow*` 菜单栏 + 雷达，`Views/Windows/*` 仿 vatSys 子窗口，`Views/PluginMenus.cs` 插件菜单桥接 |
-| `src/vatSys` | **vatSys 兼容层**，程序集名 `vatSys`、命名空间 `vatsys`、版本 9.0.0.0（高于任何 vatSys，插件引用都能绑定）。既是主程序的数据层，也是插件看到的“vatSys.exe” |
-| `src/VATSYSControls` | vatSys 控件库原样复制（仅 Windows），有插件引用它 |
+| `src/RadarCore` | **vatSys 兼容层**，程序集名 `vatSys`、命名空间 `vatsys`、版本 9.0.0.0（高于任何 vatSys，插件引用都能绑定）。既是主程序的数据层，也是插件看到的“vatSys.exe” |
+| `src/LegacyControls` | vatSys 控件库原样复制（仅 Windows），有插件引用它 |
 | `src/System.Web.Extensions` | .NET Framework `JavaScriptSerializer` 的替代实现（Newtonsoft.Json），插件用它读写 JSON |
 | `tools/StubGen` | 按插件实际引用生成兼容层缺失成员 / 检查引用是否都能解析（见 6.2） |
 | `tools/gen.py` + `tools/extract.py` | 从 vatSys 各窗口 `InitializeComponent` 生成 `Views/Windows/*.axaml`（见 6.1） |
 | `tools/snap-windows.ps1` | 截取进程所有顶层窗口，用于验证界面 |
 
-### 4.2 vatSys 兼容层（`src/vatSys`）
+### 4.2 vatSys 兼容层（`src/RadarCore`）
 
 形状与 vatSys 原 API 相同（**全局静态**）：`Airspace2`、`DisplayMaps.Maps`、`SectorsVolumes`、`LogicalPositions.Positions`、`Colours.GetColour`、`MMI`、`Errors`、`Profile`、`Helpers`、`Conversions`、`Coordinate`。
 
@@ -119,11 +122,11 @@ dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
 
 36 个窗口由 `tools/gen.py` 从 vatSys 源码生成：尺寸、控件位置与原窗口一致，文字中文。只有界面，绝大多数没有功能。已接功能：`AboutWindow`、`SectorsWindow`（与 vatSys SectorsWindow 逻辑一致）、`ErrorWindow`（列出 `Errors.Current`）、`ASDWindow`（第二 ASD，真实地图）、`ASMGCSWindow`（地面显示）、`VSCSWindow`（见 4.7）。需要宿主的窗口实现 `IHostWindow.Load(MainWindow)`。窗口每种只开一个（`MainWindow.OpenWindow`）。菜单项的 `Tag` 是窗口类名。
 
-### 4.5 插件加载（`src/vatSys/Plugin/Plugins.cs`）
+### 4.5 插件加载（`src/RadarCore/Plugin/Plugins.cs`）
 
 流程同 vatSys：扫描 `配置包\Plugins` 与 `主目录\Plugins`（含子目录）的 `*.dll` → 加载 → MEF 找 `vatsys.Plugin.IPlugin`。在 GUI 线程调用（插件构造函数会建 WinForms 控件），由 `MainWindow.LoadPlugins` 在配置包加载完后调用。与 vatSys 的不同：
 
-1. **x86 插件**：LegacyPluginStore 在 CAN 私有目录镜像相邻资源和依赖，只对私有纯 IL 副本处理“仅 32 位”标记。导入范围含当前配置包、程序旁 Plugins 及 Windows 注册的 vatSys 安装。便携安装可用 CAN_VATSYS_INSTALL 指定。
+1. **x86 插件**：LegacyPluginStore 在 CAN 私有目录镜像相邻资源和依赖，只对私有纯 IL 副本处理“仅 32 位”标记。导入范围含当前配置包、程序旁 Plugins 及 Windows 注册的 vatSys 安装。便携安装可用 CAN_LEGACY_INSTALL 指定。
 2. **依赖**从插件目录解析（同样做 x86 转换）；Newtonsoft.Json、SharpDX.Mathematics 由主程序 / 兼容层自带。
 3. **每个 DLL 单独组合**，一个插件构造失败不影响其他（vatSys 会全部丢失）。
 4. 加载失败、插件异常都进 `Errors`；界面线程与 WinForms 的未处理异常也被接住记入，不让程序退出。
@@ -136,7 +139,7 @@ dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
 
 `Helpers.GetProgramFolder()` = exe 所在目录（vatSys 是 bin 的上一级）。`Plugins\`（vatSys `bin\Plugins`）、`wav\`（vatSys `程序目录\wav`，README 列了 vatSys 用的提示音文件名；声音尚未实现，文件没有复制）。csproj 把这两个目录复制到输出 / 发布目录且不打进单文件。
 
-### 4.7 VSCS（`Views/VscsView.cs`、`Views/Windows/VSCSWindow.axaml.cs`、`src/vatSys/VSCS.cs`）
+### 4.7 VSCS（`Views/VscsView.cs`、`Views/Windows/VSCSWindow.axaml.cs`、`src/RadarCore/VSCS.cs`）
 
 - **逻辑**移植自 vatSys `VSCSControlDX`（原为 Direct2D 自绘）与 `VSCSWindow`：频率按钮（按列排，超出高度换列）→ 菜单列（设置 / 协调 / 文字 / 合并）→ 页面（设置、协调热线冷线、监听、直接文字、频率配置、加 / 改 / 删频率）；按钮 80×60、间距 3；按下显示下凹、松开执行、只响应左键；线路呼入呼出 500 ms 闪烁；页面横向滚动（底部滚动条，滚轮步长 40；面板下方 28 像素始终留给滚动条）；“设备”打开音频设置窗口；窗口可调大小，最小 610×318。
 - **外观**按用户要求用 can-client-ui 主题（扁平圆角、主题令牌 `Brush.Tx`/`Brush.Rx`/`Brush.Line.*`/`Brush.Warning`/`Brush.Accent.Subtle`），**不用** vatSys 配置包的 VSCS 灰色凸起按钮配色。
@@ -157,7 +160,7 @@ dotnet publish src/RadarClient -c Release -r win-x64 --self-contained \
 - **兼容 vatSys 插件**（用户选择做兼容层，接受仅 Windows 支持）。
 - **接管和移交按 EuroScope 的动作与阶段**。**标牌使用 vatSys 的样式和操作，进程单按 vatSys**。离线使用本地模拟航班，联机使用 CAN FSD 会话，移交结果同步到标牌与进程单。
 - 切换配置包重启程序（同 vatSys）。
-- **VSCS 用 can-client-ui 的风格**，逻辑与布局照 vatSys；用户主动连接 CAN FSD 时支持频率文字。语音及内话目前离线。
+- **语音面板二选一**（2026-12-21 用户要求）：语音开关（简易，仅频率）或 Landline（原 VSCS，高级，频率 + 内话，仿 FAA TRACON 语音交换触摸屏，中文）。语音与内话经 can-audio 引擎连接 CAN 语音服务器。
 
 ## 6. 工具与验证
 
@@ -174,8 +177,8 @@ python tools/gen.py      # 读 G:\vatSys\source-code\vatSys\vatsys\*Window.cs，
 ```bash
 # 检查：所有插件引用的 vatSys 成员是否都能解析（退出码 0 = 全部可解析）
 cd tools/StubGen
-dotnet run -- ../../src/vatSys/bin/Debug/net10.0-windows/vatSys.dll - G:/vatSys/source-code/vatSys/vatsys "<插件目录>" G:/vatSys/vatSys/bin/Plugins
-# 重新生成：先删 src/vatSys/Generated.cs，编译 vatSys，再把 "-" 换成 ../../src/vatSys/Generated.cs，然后再编译
+dotnet run -- ../../src/RadarCore/bin/Debug/net10.0-windows/vatSys.dll - G:/vatSys/source-code/vatSys/vatsys "<插件目录>" G:/vatSys/vatSys/bin/Plugins
+# 重新生成：先删 src/RadarCore/Generated.cs，编译 vatSys，再把 "-" 换成 ../../src/RadarCore/Generated.cs，然后再编译
 ```
 
 插件目录例：`%USERPROFILE%\Documents\vatSys Files\Profiles\ZBPE FIR Beijing\Plugins`。签名依赖外部程序集（目前只剩 `Network.Facility` / `NetworkATC.Facility`，类型在 RossCarlson.Vatsim.Network）的成员会被跳过并列出。新插件引用了新成员时重新跑一遍。
@@ -266,7 +269,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\snap-windows.ps1 -
 | 列表 → 隐藏未知航班 | `hideUnknownFlights` | ⬜ |
 | 进程单 → 设置… / 恢复隐藏 | StripSetupWindow / `restoreHiddenStrips` | ⬜（见第 8 节） |
 | GRIB 高空风：查看 / 全局禁用 | GRIBWindow / `disableGRIB` | ⬜（GRIB.cs 未移植） |
-| Navigraph 账号 / 检查更新 | `loginToolStripMenuItem` 等 | ⬜（本程序菜单里没放 Navigraph；检查更新是空项） |
+| Navigraph 账号 / 检查更新 | `loginToolStripMenuItem` 等 | 🟡 已实现（设置 → Navigraph），等 Navigraph 客户端 ID；检查更新走 CAN 接口 |
 | 切换配置 | `changeProfileToolStripMenuItem_Click` | ✅（子菜单 + 重启）；⬜ ProfileSelectWindow 未接，未下载在线空配置包 |
 
 **窗口菜单**

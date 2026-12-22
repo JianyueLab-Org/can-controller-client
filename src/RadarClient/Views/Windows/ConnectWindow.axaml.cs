@@ -260,6 +260,8 @@ public partial class ConnectWindow : Window
         _configuring = false;
         StoreRememberedPassword(RememberPasswordBox.IsChecked == true ? password : null);
         Save(login);
+        // 语音服务器用同一个 CAN 账号；只留在内存里
+        Voice.VoiceEngine.Instance.SetCredentials(login.Cid, password);
         try { await CanFsd.ConnectAsync(login, password, (serverDropDown.SelectedItem as FsdServer)?.Port ?? 6809); }
         catch (InvalidOperationException) { RefreshState(); }
     }
