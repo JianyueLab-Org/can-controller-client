@@ -72,6 +72,8 @@ public static partial class Airspace2
     private static readonly Dictionary<string, Airway> navigraphAirways = new();
     private static readonly Dictionary<string, List<Intersection>> navigraphIntersections = new();
     internal static readonly Dictionary<string, Airport> Airports = new();
+    /// <summary>配置包 Airspace.xml 的 SystemRunways 列出的机场。</summary>
+    internal static readonly SortedSet<string> SystemAirports = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Airway> Airways = new();
     private static readonly Dictionary<string, List<Intersection>> Intersections = new();
 
@@ -172,6 +174,10 @@ public static partial class Airspace2
                 catch (Exception ex) { Errors.Add(new Exception($"航路点 {p.GetAttribute("Name")}：{ex.Message}"), "Airspace.xml"); }
             }
         }
+
+        if (root.GetElementsByTagName("SystemRunways") is { Count: > 0 } system)
+            foreach (XmlElement e in ((XmlElement)system[0]).GetElementsByTagName("Airport"))
+                if (e.GetAttribute("Name").Trim().ToUpperInvariant() is { Length: 4 } name) SystemAirports.Add(name);
 
         if (root.GetElementsByTagName("Airports") is { Count: > 0 } apts)
         {

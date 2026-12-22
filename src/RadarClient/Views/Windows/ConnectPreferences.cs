@@ -2,12 +2,29 @@ using System.Text.Json;
 
 namespace RadarClient.Views.Windows;
 
-// 仅记住表单的非密码字段。勾选“记住密码”时密码另存系统凭据库（CredentialStore），不进这个文件。
+// 仅记住表单的非密码字段。密码只在本次运行的内存里（CanAccount.Password）。
+// RememberPassword 是以前版本留下的标记：为 true 表示系统凭据库里还有旧密码，删掉后改成 false。
 internal sealed record ConnectPreferences(string Host = "", string Callsign = "", string RealName = "",
     string Cid = "", int Rating = 1, int Facility = 0, int Range = 200, string ControllerInfo = "",
     string? Profile = null, string? Position = null, int Port = 6809, bool RememberPassword = false)
 {
     private static string FilePath => Path.Combine(vatsys.Helpers.GetClientDataFolder(), "connection.json");
+
+    /// <summary>常规设置里改了姓名或服务器（打开着的连接窗口要跟着变）。</summary>
+    internal static event Action? Changed;
+    internal static void NotifyChanged() => Changed?.Invoke();
+
+    /// <summary>清除以前版本“记住密码”存进系统凭据库的密码；失败时保留标记，下次启动再试。</summary>
+    internal static void ForgetOldPassword()
+    {
+        if (!Load().RememberPassword) return;
+        try
+        {
+            CredentialStore.DeleteOldPassword();
+            (Load() with { RememberPassword = false }).TrySave();
+        }
+        catch (IOException) { }
+    }
 
     internal static ConnectPreferences Load()
     {

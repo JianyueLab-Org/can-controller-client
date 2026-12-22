@@ -39,6 +39,7 @@
   </Style>
   <!-- 席位显示（vatSys positionToolStripDisplay）：连线后反色 -->
   <Style Selector="Border.position">
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="Margin" Value="0,4" />
     <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />

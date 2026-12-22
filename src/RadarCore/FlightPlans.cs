@@ -133,6 +133,7 @@ public static partial class FDP2
     {
         callsign = (callsign ?? "").Trim().ToUpperInvariant();
         var fdr = GetFDRs.FirstOrDefault(f => string.Equals(f.Callsign, callsign, StringComparison.OrdinalIgnoreCase));
+        if (Network.IsObserver) throw new FDRParseException(Network.ObserverMessage, callsign);
         if (fdr != null && !fdr.HavePermission) throw new FDRParseException("本席没有修改该计划的权限（他席跟踪中）", callsign);
         bool icao = p.Wake != "" && (p.Equip != "" || p.Surv != "");
         string equipment = EquipmentString(p.Count, p.Type, p.Wake, p.Equip, p.Surv, icao);

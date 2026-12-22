@@ -101,6 +101,14 @@ Check(hot.State == VSCSLineStates.Closed && !AFV.IsConnected, "语音断开时�
 Audio.Call(hot, hot: true);
 Check(hot.State == VSCSLineStates.Closed, "语音未连接时不能拨号");
 
+// ---------- 内话拨号（Landline 拨号盘） ----------
+(string Name, string Freq, string Cid)[] directory =
+    [("ZSSS_APP", "125350", "1000"), ("ZSSS_TWR", "118100", "2000"), ("ZSPD_TWR", "118800", "118100"), ("ZBAA_CTR", "", "4000")];
+string Dial(string number) => string.Join(",", RadarClient.Views.LandlineView.MatchNumber(number, directory, d => d.Freq, d => d.Cid).Select(d => d.Name));
+Check(Dial("125350") == "ZSSS_APP" && Dial("1253") == "ZSSS_APP", "按主频率拨号，可只拨开头几位");
+Check(Dial("4000") == "ZBAA_CTR" && Dial("118100") == "ZSPD_TWR", "CAN ID 完全相同时优先");
+Check(Dial("118") == "ZSSS_TWR,ZSPD_TWR" && Dial("12") == "" && Dial("999") == "", "多个席位、位数太少、没有这个号码");
+
 // ---------- 真的起一次语音引擎 ----------
 if (!VoiceBridge.Available)
 {

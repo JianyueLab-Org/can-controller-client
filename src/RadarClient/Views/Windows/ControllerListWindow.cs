@@ -30,16 +30,20 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
         Network.OnlineATCChanged += OnChanged;
         Network.ValidATCChanged += OnChanged;
         Audio.VSCSFrequenciesChanged += OnChanged;
+        ClientSettings.Applied += Rebuild;
         Closed += (_, _) =>
         {
             Network.OnlineATCChanged -= OnChanged;
             Network.ValidATCChanged -= OnChanged;
             Audio.VSCSFrequenciesChanged -= OnChanged;
+            ClientSettings.Applied -= Rebuild;
         };
         Rebuild();
     }
 
     public void Load(MainWindow owner) { }
+
+    private static double Size => Math.Clamp(ClientSettings.Current.ControllerListFontSize, 8, 24);
 
     private void OnChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(Rebuild);
 
@@ -103,8 +107,8 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
             Stroke = Dim, StrokeThickness = 2,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 3, 0)
         };
-        var title = new TextBlock { Text = name, Foreground = Info, FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 0, 0, 0) };
-        var count = new TextBlock { Text = $" ({entries.Count})", Foreground = Muted, IsVisible = !expanded };
+        var title = new TextBlock { FontSize = Size, Text = name, Foreground = Info, FontWeight = FontWeight.SemiBold, Margin = new Thickness(4, 0, 0, 0) };
+        var count = new TextBlock { FontSize = Size, Text = $" ({entries.Count})", Foreground = Muted, IsVisible = !expanded };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Margin = new Thickness(1), Children = { arrow, title, count } };
         header.Cursor = new Cursor(StandardCursorType.Hand);
         header.PointerPressed += (_, e) =>
@@ -122,12 +126,12 @@ public sealed class ControllerListWindow : CrcToolWindow, IHostWindow
     {
         var fore = e.Mine ? Accent : Text;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12, 0, 0, 0) };
-        grid.Children.Add(new TextBlock { Text = e.Name, Foreground = fore, VerticalAlignment = VerticalAlignment.Center });
+        grid.Children.Add(new TextBlock { FontSize = Size, Text = e.Name, Foreground = fore, VerticalAlignment = VerticalAlignment.Center });
         {
             var line = new Border { BorderBrush = Res("Brush.Border", Line), BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(5, 0, -1, 0), VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(line, 1);
             grid.Children.Add(line);
-            var freq = new TextBlock { Text = e.Frequency, FontFamily = Mono, Foreground = e.Mine ? Accent : e.Primed ? Frequency : Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
+            var freq = new TextBlock { FontSize = Size, Text = e.Frequency, FontFamily = Mono, Foreground = e.Mine ? Accent : e.Primed ? Frequency : Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(5, 0, 0, 0) };
             Grid.SetColumn(freq, 2);
             grid.Children.Add(freq);
         }

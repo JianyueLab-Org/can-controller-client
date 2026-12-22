@@ -32,7 +32,7 @@ internal sealed record NavigraphCheck(NavigraphPackage Latest, bool UpdateAvaila
 /// 关联 Navigraph 账号、下载导航数据，流程照 vatSys NavigraphOIDC：
 /// <list type="number">
 /// <item>启动时用保存的刷新令牌静默登录，登录后静默检查更新；有新周期就问用户“下载并重启？”。</item>
-/// <item>设置 → Navigraph → 关联账号 / 取消关联、检查导航数据更新（没有新数据时提示已是最新）。</item>
+/// <item>设置 → Navigraph…：关联账号 / 取消关联、检查导航数据更新（没有新数据时提示已是最新）。</item>
 /// <item>取 format=vatsys_v1、package_status=current,outdated 的 package，优先 current；与已装的
 /// <see cref="Airspace2.Description"/> 不同时读包里的 cycle_info.txt，比 vatSys 的同样条件决定是否更新。</item>
 /// <item>文件按 key 写进 Files\NavData（zip 会解开），然后重启程序重新加载（vatSys 也是重启后生效）。</item>

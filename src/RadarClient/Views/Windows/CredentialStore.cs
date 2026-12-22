@@ -6,7 +6,7 @@ using System.Text;
 namespace RadarClient.Views.Windows;
 
 /// <summary>
-/// 记住的密码只存进操作系统的凭据库，不写进 JSON、日志或命令行参数；凭据库不可用时不保存，绝不回退为明文。
+/// 需要长期保存的令牌（Navigraph）只存进操作系统的凭据库，不写进 JSON、日志或命令行参数；凭据库不可用时不保存，绝不回退为明文。
 /// <list type="bullet">
 /// <item>Windows：先用 DPAPI（当前用户）加密，熵里混入本机 MachineGuid，再以“仅本机”方式存进凭据管理器（不随漫游配置同步）。
 /// 换电脑或换系统用户解不开（密码学上绑定），解不开的条目直接删除。</item>
@@ -20,18 +20,16 @@ public static class CredentialStore
     /// <summary>凭据库里的一个条目（服务名、账号名、显示名）。</summary>
     public sealed record Slot(string Service, string Account, string Label);
 
-    /// <summary>FSD 密码。</summary>
-    public static readonly Slot Fsd = new("com.jianyuelab.can-controller.local", "fsd-password", "CAN Controller FSD 密码");
+    /// <summary>以前版本“记住密码”存的 CAN 密码。现在密码只留在内存，这个条目只用来删除。</summary>
+    private static readonly Slot Fsd = new("com.jianyuelab.can-controller.local", "fsd-password", "CAN Controller FSD 密码");
 
     /// <summary>Navigraph 刷新令牌（同 vatSys Settings.NavigraphRefreshToken，vatSys 用 DPAPI 存在用户设置里）。</summary>
     public static readonly Slot Navigraph = new("com.jianyuelab.can-controller.navigraph", "navigraph-refresh-token", "CAN Controller Navigraph 令牌");
 
-    /// <summary>读出本机保存的密码；没有保存（或保存的不是本机本用户写的）返回 null，凭据库不可用时抛 IOException。</summary>
-    public static string? Read() => Read(Fsd);
+    /// <summary>删掉以前版本存的 CAN 密码；凭据库不可用时抛 IOException。</summary>
+    public static void DeleteOldPassword() => Delete(Fsd);
 
-    /// <summary>保存密码；null 或空串表示删除。凭据库不可用时抛 IOException，调用方不应改存明文。</summary>
-    public static void Save(string? password) => Save(Fsd, password);
-
+    /// <summary>读出本机保存的内容；没有保存（或保存的不是本机本用户写的）返回 null，凭据库不可用时抛 IOException。</summary>
     public static string? Read(Slot slot)
     {
         var (Service, Account, _) = slot;
@@ -65,6 +63,7 @@ public static class CredentialStore
         return string.IsNullOrEmpty(password) ? null : password;
     }
 
+    /// <summary>保存；null 或空串表示删除。凭据库不可用时抛 IOException，调用方不应改存明文。</summary>
     public static void Save(Slot slot, string? password)
     {
         var (Service, Account, Label) = slot;

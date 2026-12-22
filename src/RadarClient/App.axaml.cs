@@ -11,26 +11,21 @@ namespace RadarClient;
 
 public partial class App : Application
 {
-    /// <summary>重启（切换配置包）时带上，后面跟 CID：沿用本次登录，不再弹登录窗口。</summary>
-    public const string ResumeArgument = "--signed-in";
-
-    /// <summary>与 <see cref="ResumeArgument"/> 一起用：重启后先回到配置包选择页（设置 → 切换配置…）。</summary>
-    public const string ChooseProfileArgument = "--choose-profile";
-
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var args = desktop.Args ?? [];
-            if (ResumedCid(args) is { } cid)
+            // 测试工具（截图等）跳过登录
+            if (Environment.GetEnvironmentVariable("CAN_SKIP_LOGIN") == "1")
             {
-                CanAccount.Resume(cid);
-                desktop.MainWindow = args.Contains(ChooseProfileArgument) ? ProfileSetup(desktop, null) : CreateMainWindow();
+                CanAccount.SkipSignIn();
+                desktop.MainWindow = CreateMainWindow();
             }
             else
             {
+                // 每次启动（包括切换配置、更新导航数据后的重启）都要登录：密码只在内存里，不带到下一个进程。
                 // 登录 → 选择配置包（仿 CRC New Profile）→ 主窗口。
                 // 每一步先显示下一个窗口再关上一个，程序不会因“最后一个窗口关闭”退出。
                 var login = new LoginWindow();
@@ -42,8 +37,8 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>打开配置包选择页；previous 不为空时显示后关掉它。选好后打开主窗口。</summary>
-    private static Window ProfileSetup(IClassicDesktopStyleApplicationLifetime desktop, Window? previous)
+    /// <summary>打开配置包选择页；显示后关掉 previous。选好后打开主窗口。</summary>
+    private static void ProfileSetup(IClassicDesktopStyleApplicationLifetime desktop, Window previous)
     {
         var setup = new ProfileSetupWindow();
         setup.ProfileChosen += _ =>
@@ -53,22 +48,10 @@ public partial class App : Application
             main.Show();
             setup.Close();
         };
-        if (previous != null)
-        {
-            desktop.MainWindow = setup;
-            setup.Show();
-            previous.Close();
-        }
-        return setup;
+        desktop.MainWindow = setup;
+        setup.Show();
+        previous.Close();
     }
 
     private static MainWindow CreateMainWindow() => new() { DataContext = new MainWindowViewModel() };
-
-    private static string? ResumedCid(string[] args)
-    {
-        int i = Array.IndexOf(args, ResumeArgument);
-        if (i >= 0 && i + 1 < args.Length) return args[i + 1];
-        // 测试工具（截图等）跳过登录
-        return Environment.GetEnvironmentVariable("CAN_SKIP_LOGIN") == "1" ? "0" : null;
-    }
 }

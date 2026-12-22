@@ -3,11 +3,18 @@
         xmlns:views="using:RadarClient.Views"
         x:Class="RadarClient.Views.Windows.StripWindow"
         Classes="vatsys"
-        Title="进程单" Width="700" Height="350" MinWidth="320" MinHeight="120" CanResize="True" SizeToContent="Manual">
+        Title="进程单" Width="900" Height="520" MinWidth="240" MinHeight="110" CanResize="True" SizeToContent="Manual">
+  <Panel>
   <DockPanel>
     <views:TitleBar Name="Caption" DockPanel.Dock="Top" Title="进程单" />
-    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-      <StackPanel Name="Rows" Margin="5" Spacing="2" />
-    </ScrollViewer>
+    <Panel>
+      <ScrollViewer Name="Scroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+        <StackPanel Name="Rows" Margin="3" />
+      </ScrollViewer>
+      <!-- 呼号中键：在原位弹出展开的进程单，点别处收起 -->
+      <Popup Name="Extended" IsLightDismissEnabled="True" Placement="AnchorAndGravity" PlacementAnchor="TopLeft" PlacementGravity="BottomRight" />
+    </Panel>
   </DockPanel>
+  <views:ResizeGrips />
+  </Panel>
 </Window>

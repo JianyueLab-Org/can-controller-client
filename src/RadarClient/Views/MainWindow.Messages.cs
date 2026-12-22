@@ -14,7 +14,7 @@ namespace RadarClient.Views;
 /// 消息菜单与 CRC 样式的工具窗口：消息（<see cref="MessagesWindow"/>，Ctrl+M）、管制员列表（Ctrl+L）、语音开关（Ctrl+I）。
 /// 消息数据在 <see cref="MessageCenter"/>：“主”页收频率文字、管制员频道和系统消息，每个私聊一页。
 /// 未读：只有对应的菜单项和标签页亮；“消息”菜单本身在有未读时只把自己的标题变色，不影响子项。
-/// 私聊对象列在分隔线后，左键打开该页，中键关闭；“发送”子菜单为呼号输入和在线管制员列表。
+/// 已打开的私聊列在分隔线后，左键打开该页，中键关闭；“私聊”子菜单为呼号输入和在线管制员列表。
 /// 声音：移交、紧急应答机（CRC 的 HandoffRequest / HandoffAccepted / SpecialCode）。
 /// </summary>
 public partial class MainWindow
@@ -34,7 +34,6 @@ public partial class MainWindow
         MessageCenter.ShowRequested += () => OpenWindow("MessagesWindow");
         MessageCenter.TabsChanged += SyncPartners;
         SendMenu.SubmenuOpened += (_, _) => FillSendMenu();
-        MessagesMenu.SubmenuOpened += (_, _) => MessagesAreaMenu.IsChecked = _openWindows.ContainsKey("MessagesWindow");
 
         Traffic.HandoffRequested += _ => Sounds.Play(ClientSound.HandoffRequest);
         Traffic.HandoffAccepted += _ => Sounds.Play(ClientSound.HandoffAccepted);
@@ -42,12 +41,19 @@ public partial class MainWindow
         // CRC 快捷键（Ctrl+M / Ctrl+L / Ctrl+I）。在隧道阶段处理，输入框里也有效。
         AddHandler(KeyDownEvent, (_, e) => HandleCrcShortcut(e), RoutingStrategies.Tunnel);
 
+        SyncClientSettings();
+        ClientSettings.Applied += SyncClientSettings;
+        Closed += (_, _) => ClientSettings.Applied -= SyncClientSettings;
+        SyncPartners();
+    }
+
+    /// <summary>菜单勾选与 client-settings.json 一致（启动时、常规设置保存后）。</summary>
+    private void SyncClientSettings()
+    {
         var s = ClientSettings.Current;
         MMI.FlashPostJurisdiction = PostFlashMenu.IsChecked = s.FlashPostJurisdiction;
-        SoundsMenu.IsChecked = s.SoundsEnabled;
-        HandoffSoundsMenu.IsChecked = s.HandoffSounds;
-        AtcChatSoundMenu.IsChecked = s.AtcChatSound;
-        SyncPartners();
+        WeatherMenu.IsChecked = s.ShowRangeWeather;
+        Asd.InvalidateVisual(); // 天气字号、位置
     }
 
     /// <summary>CRC 工具窗口快捷键：Ctrl+M 消息（再按关闭）、Ctrl+L 管制员、Ctrl+I 语音开关。子窗口里按也有效。</summary>
@@ -74,8 +80,6 @@ public partial class MainWindow
         if (_openWindows.TryGetValue("MessagesWindow", out var w) && w is MessagesWindow m) { m.Activate(); m.FocusCommandLine(); }
     }
 
-    private void OnMessagesAreaClick(object? sender, RoutedEventArgs e) => ToggleWindow("MessagesWindow");
-
     private void OnMainMessagesClick(object? sender, RoutedEventArgs e) => ShowMessages(null);
 
     // ---------- 菜单未读显示 ----------
@@ -93,28 +97,30 @@ public partial class MainWindow
 
     private void UpdateMessageHeaders()
     {
-        SetItem(MainMessagesMenu, "主（频率 / 管制员 / 系统）", MessageCenter.Main.Waiting);
-        foreach (var item in MessagesMenu.Items.OfType<MenuItem>())
-            if (item.Tag is string callsign) SetItem(item, callsign, MessageCenter.Find(callsign)?.Waiting == true);
+        SetItem(MainMessagesMenu, "消息窗口", MessageCenter.Main.Waiting);
+        foreach (var (callsign, item) in _partners) SetItem(item, callsign, MessageCenter.Find(callsign)?.Waiting == true);
         if (MessageCenter.AnyWaiting && Brush("Brush.Warning") is { } w) _messagesHeader.Foreground = w;
         else _messagesHeader.ClearValue(TextBlock.ForegroundProperty);
     }
 
     // ---------- 私聊对象（菜单项与消息窗口的标签页一一对应） ----------
 
-    private MenuItem? PartnerItem(string callsign) => MessagesMenu.Items.OfType<MenuItem>()
-        .FirstOrDefault(i => i.Tag is string t && string.Equals(t, callsign, StringComparison.OrdinalIgnoreCase));
+    private readonly Dictionary<string, MenuItem> _partners = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>标签页变化（新建 / 关闭 / 未读）时同步菜单里的私聊项。</summary>
     private void SyncPartners()
     {
         var chats = MessageCenter.Tabs.Where(t => !t.IsMain).Select(t => t.Key).ToList();
-        foreach (var item in MessagesMenu.Items.OfType<MenuItem>().Where(i => i.Tag is string t && !chats.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList())
-            MessagesMenu.Items.Remove(item);
+        foreach (var callsign in _partners.Keys.Except(chats, StringComparer.OrdinalIgnoreCase).ToList())
+        {
+            MessagesMenu.Items.Remove(_partners[callsign]);
+            _partners.Remove(callsign);
+        }
+        PrivateMessagesSeparator.IsVisible = chats.Count > 0;
         foreach (var callsign in chats)
         {
-            if (PartnerItem(callsign) != null) continue;
-            var item = new MenuItem { Header = MenuText(callsign), Tag = callsign };
+            if (_partners.ContainsKey(callsign)) continue;
+            var item = _partners[callsign] = new MenuItem { Header = MenuText(callsign) };
             item.Click += (_, _) => { ShowMessages(callsign); MessagesMenu.Close(); };
             // vatSys pm_MouseUp：中键删除这个私聊（同时关闭消息窗口里的标签页）。
             item.AddHandler(PointerReleasedEvent, (_, e) =>
@@ -167,15 +173,14 @@ public partial class MainWindow
         dialog.Show(this);
     }
 
-    // ---------- 设置：声音、移交后闪烁 ----------
+    // ---------- 工具：天气、移交后闪烁；顶部频率 ----------
 
-    private void OnSoundOption(object? sender, RoutedEventArgs e)
+    private void OnWeatherClick(object? sender, RoutedEventArgs e)
     {
         var s = ClientSettings.Current;
-        if (sender == SoundsMenu) SoundsMenu.IsChecked = s.SoundsEnabled = !s.SoundsEnabled;
-        if (sender == HandoffSoundsMenu) HandoffSoundsMenu.IsChecked = s.HandoffSounds = !s.HandoffSounds;
-        if (sender == AtcChatSoundMenu) AtcChatSoundMenu.IsChecked = s.AtcChatSound = !s.AtcChatSound;
+        WeatherMenu.IsChecked = s.ShowRangeWeather = !s.ShowRangeWeather;
         s.Save();
+        UpdateTraffic();
     }
 
     private void OnPostFlashClick(object? sender, RoutedEventArgs e)

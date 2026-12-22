@@ -21,6 +21,8 @@ public sealed class ClearanceWindow : Window, IHostWindow
 {
     private readonly ComboBox _airport = new() { Width = 90 };
     private readonly ComboBox _runway = new() { Width = 70 };
+    /// <summary>高度单位：配置包规定用英尺（如日本）时为英尺，否则为米。</summary>
+    private static string Unit => CanClearance.UseFeet ? "英尺" : "米";
     private readonly TextBox _defaultClimb = new() { Width = 64 };
     private readonly CheckBox _showCleared = new() { Content = "显示已放行" };
     private readonly TextBox _qnh = new() { Width = 56, PlaceholderText = "METAR" };
@@ -57,7 +59,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         var bar = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(10, 6),
-            Children = { Label("机场"), _airport, Label("离场跑道"), _runway, Label("起始高度（米）"), _defaultClimb, save, _showCleared }
+            Children = { Label("机场"), _airport, Label("离场跑道"), _runway, Label($"起始高度（{Unit}）"), _defaultClimb, save, _showCleared }
         };
         DockPanel.SetDock(bar, Dock.Top);
         var metar = Button("取 METAR", () =>
@@ -254,10 +256,8 @@ public sealed class ClearanceWindow : Window, IHostWindow
     private void SaveDefaultClimb()
     {
         if (_airport.SelectedItem is not string apt) return;
-        if (!int.TryParse(_defaultClimb.Text, out var m) || m is < 150 or > 6000) { _defaultClimb.Text = ""; return; }
-        var s = CanClearance.Settings(apt);
-        if (_runway.SelectedItem is string rwy) s.InitialClimb[rwy] = m; else s.Default = m;
-        CanClearance.SaveSettings();
+        if (!int.TryParse(_defaultClimb.Text, out var m) || (CanClearance.UseFeet ? m is < 500 or > 20000 : m is < 150 or > 6000)) { _defaultClimb.Text = ""; return; }
+        CanClearance.SetInitialClimb(apt, _runway.SelectedItem as string, m);
         Invalidate(rebuildDetail: true);
     }
 
@@ -276,7 +276,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
             var p = CanClearance.Propose(f);
             string status = cleared ? "已放行" : p.HasErrors ? "需处理" : p.Checks.Count > 0 ? "提醒" : "可放行";
             string brush = cleared ? "Brush.Text.Muted" : p.HasErrors ? "Brush.Danger" : p.Checks.Count > 0 ? "Brush.Warning" : "Brush.Success";
-            var row = Row(f.Callsign, f.AircraftType, f.DesAirport, p.RflMetres > 0 ? p.RflMetres + "米" : f.RFL > 0 ? "FL" + f.RFL / 100 : "",
+            var row = Row(f.Callsign, f.AircraftType, f.DesAirport, p.Rfl > 0 && !CanClearance.UseFeet ? p.Rfl + "米" : f.RFL > 0 ? "FL" + f.RFL / 100 : "",
                 p.FirstFix, status, false, brush);
             rows.Add(new ListBoxItem { Content = row, Tag = f.Callsign, Padding = new Thickness(0) });
         }
@@ -344,7 +344,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         _rwyBox = new ComboBox { ItemsSource = dep?.Runways.Select(x => x.Name).ToList() ?? new List<string>(), SelectedItem = p.Runway, Width = 90 };
         _sidBox = new ComboBox { Width = 140 };
         FillSids(p);
-        _climbBox = new TextBox { Text = p.InitialClimbMetres.ToString(CultureInfo.InvariantCulture), Width = 90 };
+        _climbBox = new TextBox { Text = p.InitialClimb.ToString(CultureInfo.InvariantCulture), Width = 90 };
         _ssrBox = new TextBox { Text = f.AssignedSSRCode > 0 ? CanClearance.SquawkText(f.AssignedSSRCode) : "", Width = 90, PlaceholderText = "自动" };
         foreach (var c in new Control[] { _rwyBox, _sidBox, _climbBox, _ssrBox }) c.Classes.Add("wfield");
         var autoSsr = Button("自动分配", () =>
@@ -360,7 +360,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         }
         Add(0, "跑道", _rwyBox);
         Add(1, "离场程序", _sidBox);
-        Add(2, "起始高度", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _climbBox, Label("米") } });
+        Add(2, "起始高度", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _climbBox, Label(Unit) } });
         Add(3, "应答机", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _ssrBox, autoSsr } });
         _detail.Children.Add(grid);
 
@@ -368,7 +368,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         {
             if (SelectedFlight is not { } fl || _rwyBox.SelectedItem is not string rwy) return;
             _proposal = CanClearance.Propose(fl, rwy);
-            _climbBox.Text = _proposal.InitialClimbMetres.ToString(CultureInfo.InvariantCulture);
+            _climbBox.Text = _proposal.InitialClimb.ToString(CultureInfo.InvariantCulture);
             FillSids(_proposal);
             UpdateChecksOnly();
         };
@@ -395,7 +395,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
             try { await Network.SendTextMessageAsync(fl.Callsign, _phrase.Text ?? ""); Note("已发给 " + fl.Callsign + "。", false); }
             catch (Exception ex) { Note("发送失败：" + ex.Message, true); }
         });
-        send.IsEnabled = Network.IsConnected;
+        send.IsEnabled = Network.IsConnected && !Network.IsObserver;
         var template = Button("模板…", EditTemplate);
         _detail.Children.Add(new DockPanel
         {
@@ -413,7 +413,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         var plan = Button("飞行计划…", () => { if (SelectedFlight is { } fl) _main?.OpenFlightPlan(fl); });
         _detail.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0), Children = { issue, undo, plan } });
         _detail.Children.Add(_note);
-        _note.Text = f.HavePermission ? "" : "他席跟踪中，本席不能放行。";
+        _note.Text = f.HavePermission ? "" : Network.IsObserver ? Network.ObserverMessage : "他席跟踪中，本席不能放行。";
         issue.IsEnabled = f.HavePermission;
         UpdateChecksOnly();
     }
@@ -439,13 +439,12 @@ public sealed class ClearanceWindow : Window, IHostWindow
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             row.Children.Add(new TextBlock { Text = "改巡航高度为", VerticalAlignment = VerticalAlignment.Center });
-            foreach (var m in _proposal.SuggestedLevels)
+            foreach (var level in _proposal.SuggestedLevels)
             {
-                int metres = m;
-                row.Children.Add(Button($"{metres} 米", async () =>
+                row.Children.Add(Button(CanClearance.LevelText(level), async () =>
                 {
                     if (SelectedFlight is not { } fl) return;
-                    try { await CanClearance.SetRflAsync(fl, CanClearance.MetricToFeet(metres)); Note($"巡航高度已改为 {metres} 米。", false); }
+                    try { await CanClearance.SetRflAsync(fl, CanClearance.ToFeet(level)); Note($"巡航高度已改为 {CanClearance.LevelText(level)}。", false); }
                     catch (Exception ex) { Note("修改失败：" + ex.Message, true); }
                     UpdateChecksOnly();
                 }));
@@ -473,7 +472,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
     private async void Issue()
     {
         if (_proposal == null || SelectedFlight is not { } f) return;
-        if (!int.TryParse(_climbBox?.Text, out var climb) || climb is < 150 or > 12000) { Note("起始高度无效。", true); return; }
+        if (!int.TryParse(_climbBox?.Text, out var climb) || (CanClearance.UseFeet ? climb is < 500 or > 41000 : climb is < 150 or > 12000)) { Note("起始高度无效。", true); return; }
         int squawk = -1;
         if ((_ssrBox?.Text ?? "").Trim().Length > 0)
         {
@@ -521,7 +520,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         };
         var save = Button("保存", () => { CanClearance.SetPhraseTemplate(english, box.Text ?? ""); dialog.Close(); UpdatePhrase(); });
         save.Classes.Add("primary");
-        var reset = Button("恢复默认", () => box.Text = english ? CanClearance.DefaultPhraseEn : CanClearance.DefaultPhraseZh);
+        var reset = Button("恢复默认", () => box.Text = CanClearance.DefaultPhrase(english));
         var cancel = Button("取消", () => dialog.Close());
         dialog.Content = new StackPanel
         {

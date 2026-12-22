@@ -119,7 +119,7 @@ internal static class TagMenus
     }
 
     private static PixelPoint PointerScreen(Control anchor) =>
-        anchor is AsdView asd ? asd.PointerScreenPosition : anchor.PointToScreen(new Point(anchor.Bounds.Width / 2, anchor.Bounds.Height / 2));
+        anchor is AsdView asd ? asd.PointerScreenPosition : anchor is StripCard strip ? strip.PointerScreenPosition : anchor.PointToScreen(new Point(anchor.Bounds.Width / 2, anchor.Bounds.Height / 2));
 
     // ---------------------------------------------------------------- 弹出窗口公共部分（vatSys BaseForm 菜单）
 

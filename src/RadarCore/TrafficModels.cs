@@ -118,6 +118,11 @@ public static partial class FDP2
         public int CFLLower { get; set; } = -1;
         public int CFLUpper { get; set; } = -1;
         public bool CFLVisual { get; set; }
+        /// <summary>进程单 CPDLCStatus：只收（-）、文字（+）；PDCStatus：已发送（→）、已确认（✓）。目前由插件或进程单点击设置。</summary>
+        public bool ReceiveOnly { get; set; }
+        public bool TextOnly { get; set; }
+        public bool PDCSent { get; set; }
+        public bool PDCAcknowledged { get; set; }
         public int AssignedSSRCode { get; set; } = -1;
         public DateTime ETD { get; set; }
         public TimeSpan EET { get; set; }

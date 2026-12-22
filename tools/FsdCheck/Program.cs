@@ -121,6 +121,41 @@ using (var peer = await listener.AcceptTcpClientAsync(token))
 while (CanFsd.State != CanFsdState.Disconnected) await Task.Delay(10, token);
 Check(CanFsd.Current == null, "closed socket releases session");
 await TrackCheck.RunAsync(login, password, token);
+
+// 观察员：_OBS 呼号即使选了塔台类型也按观察员登录；管制操作全部拒绝且不发报文，私聊和管制员频道可用
+connecting = CanFsd.ConnectAsync(login with { Callsign = "TEST_OBS" }, password, port);
+using (var peer = await listener.AcceptTcpClientAsync(token))
+{
+    using var reader = new StreamReader(peer.GetStream(), utf8, leaveOpen: true);
+    await reader.ReadLineAsync(token);
+    Check(await reader.ReadLineAsync(token) == "%TEST_OBS:99998:0:50:4:31.00000:121.00000:0", "observer position");
+    await reader.ReadLineAsync(token);
+    await peer.GetStream().WriteAsync(utf8.GetBytes("$CRSERVER:TEST_OBS:CAPS:ATCINFO=1\r\n"), token);
+    await connecting.WaitAsync(token);
+    Check(CanFsd.Current.Facility == 0, "observer facility");
+    async Task Refused(string name, Func<Task> action)
+    {
+        try { await action().WaitAsync(token); }
+        catch (Exception ex) when (ex.Message.Contains("观察员")) { return; }
+        throw new InvalidOperationException("观察员应被拒绝：" + name);
+    }
+    foreach (var action in new[] { CanTrackAction.Assume, CanTrackAction.Offer, CanTrackAction.Accept, CanTrackAction.Cancel, CanTrackAction.Refuse, CanTrackAction.Release })
+        await Refused(action.ToString(), () => CanFsd.SendTrackAsync(action, "TEST1", "OTHER_TWR"));
+    await Refused("label", () => CanFsd.SendLabelAsync("TEST1", new[] { ("TA", "9000") }));
+    await Refused("route", () => CanFsd.AmendRouteAsync("TEST1", "FIX"));
+    await Refused("plan", () => CanFsd.AmendPlanAsync("TEST1", Enumerable.Repeat("", 15).ToArray()));
+    await Refused("frequency text", () => CanFsd.SendTextAsync("@18125", "x"));
+    await CanFsd.ReplyWhoHasAsync("OTHER_TWR", "TEST1", true, new[] { ("SC", "X") });
+
+    CanFsd.UpdateFrequencies(new[] { 118.1m });
+
+    // 前面都没有发出报文：下一行就是私聊
+    await CanFsd.SendTextAsync("OTHER_TWR", "hi");
+    Check(await reader.ReadLineAsync(token) == "#TMTEST_OBS:OTHER_TWR:hi", "observer private message, nothing sent before");
+    await CanFsd.SendTextAsync("@49999", "hi");
+    Check(await reader.ReadLineAsync(token) == "#TMTEST_OBS:@49999:hi", "observer ATC channel");
+    await CanFsd.DisconnectAsync().WaitAsync(token);
+}
 Console.WriteLine("CAN FSD 回环验证通过。");
 
 static void Check(bool result, string name)

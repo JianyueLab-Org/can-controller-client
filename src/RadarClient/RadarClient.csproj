@@ -56,8 +56,9 @@
 
   <!-- 主目录结构（仿 vatSys）：Plugins\、wav\、Files\（配置包、导航数据、默认颜色等）放在 exe 旁边；单文件发布时不打进 exe -->
   <ItemGroup>
+    <!-- Callsigns\ICAO_Airlines.txt：航空公司无线电呼号（Telephony.cs）；用户自己的 Custom.txt 不随程序发布，不会被覆盖 -->
     <!-- Aliases\：快捷短语（CRC 格式），程序读 Alias.txt，Alias.example.txt 是说明 -->
-    <None Include="Plugins\**\*;wav\**\*;Files\**\*;Aliases\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="Plugins\**\*;wav\**\*;Files\**\*;Aliases\**\*;Callsigns\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="CanPlugins\README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../../docs/CAN_PYTHON_UI_API.md" Link="CanPlugins/CAN_PYTHON_UI_API.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <!-- 语音引擎 can-voice(.exe)：tools/build-voice.ps1 从 can-audio 打包到 VoiceEngine\，放到程序目录的 Voice\（没有时从源码运行 can-audio） -->

@@ -72,20 +72,10 @@ public partial class MainWindowViewModel : ViewModelBase
         return SelectProfileAsync(path);
     }
 
-    /// <summary>重启程序；chooseProfile 为 true 时重启后回到配置包选择页（登录保留）。</summary>
-    public static void Restart(bool chooseProfile = false)
+    /// <summary>重启程序。密码不带到新进程，重启后重新登录、再选配置包。</summary>
+    public static void Restart()
     {
-        if (Environment.ProcessPath is { } exe)
-        {
-            var start = new ProcessStartInfo(exe) { UseShellExecute = false };
-            if (Account.CanAccount.CurrentCid is { } cid) // 重启后沿用本次登录
-            {
-                start.ArgumentList.Add(App.ResumeArgument);
-                start.ArgumentList.Add(cid);
-                if (chooseProfile) start.ArgumentList.Add(App.ChooseProfileArgument);
-            }
-            Process.Start(start);
-        }
+        if (Environment.ProcessPath is { } exe) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false });
         if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             desktop.Shutdown();
     }

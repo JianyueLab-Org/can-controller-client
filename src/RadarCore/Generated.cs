@@ -109,15 +109,11 @@ namespace vatsys
             public bool ESTed { get; set; }
             public global::vatsys.NetworkATC HandoffController { get; set; }
             public char PBNCapability { get; set; }
-            public bool PDCAcknowledged { get; set; }
-            public bool PDCSent { get; set; }
             public global::vatsys.FDP2.FDR.ExtractedRoute ParsedRoute { get; set; }
             public global::vatsys.Performance.PerformanceData PerformanceData { get; set; }
             public global::vatsys.FDP2.FDR.PositionPrediction PredictedPosition { get; set; }
             public bool RVSM { get; set; }
-            public bool ReceiveOnly { get; set; }
             public string RouteNoParse { get; set; } = "";
-            public bool TextOnly { get; set; }
             public partial class ExtractedRoute
             {
                 public bool Any(global::System.Func<global::vatsys.FDP2.FDR.ExtractedRoute.Segment, bool> p0) => default;

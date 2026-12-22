@@ -8,6 +8,20 @@
         <TextBlock Text="排序" VerticalAlignment="Center" /><ComboBox Grid.Column="1" Name="SortBox" />
         <TextBlock Grid.Column="2" Text="分区" VerticalAlignment="Center" /><ComboBox Grid.Column="3" Name="ModeBox" />
       </Grid>
+      <Grid ColumnDefinitions="Auto,*,44" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+        <TextBlock Text="大小" VerticalAlignment="Center" />
+        <Slider Grid.Column="1" Name="ScaleSlider" Minimum="50" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" ToolTip.Tip="100% 为原版大小；在进程单窗口里按住 Ctrl 滚动滚轮也可以调" />
+        <TextBlock Grid.Column="2" Name="ScaleText" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="1" Text="间距" VerticalAlignment="Center" />
+        <Slider Grid.Row="1" Grid.Column="1" Name="SpacingSlider" Minimum="0" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" />
+        <TextBlock Grid.Row="1" Grid.Column="2" Name="SpacingText" VerticalAlignment="Center" />
+        <CheckBox Grid.Row="2" Grid.Column="1" Name="FitBox" Content="文字大小随窗口宽度缩放" ToolTip.Tip="不勾选时文字大小固定，窗口变宽只会多显示航路点和文字" />
+      </Grid>
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Name="CallsignText" VerticalAlignment="Center" ToolTip.Tip="进程单左下角的航空公司无线电呼号，数据在程序目录 Callsigns" />
+        <Button Grid.Column="1" Content="自定义呼号…" Classes="wbutton" Click="OnEditCallsigns" ToolTip.Tip="打开 Custom.txt：每行 CCA=AIR CHINA/国航，存盘后自动生效，更新软件不会覆盖" />
+        <Button Grid.Column="2" Content="打开文件夹" Classes="wbutton" Click="OnOpenCallsignFolder" ToolTip.Tip="ICAO_Airlines.txt 是完整的呼号表，也可以直接改" />
+      </Grid>
       <WrapPanel Name="States" />
       <StackPanel Name="Points" Spacing="5" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

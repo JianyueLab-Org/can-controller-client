@@ -4,7 +4,7 @@
         x:Class="RadarClient.Views.Windows.LandlineWindow"
         Classes="vatsys"
         Title="Landline"
-        Width="640" Height="460" MinWidth="440" MinHeight="300" CanResize="True">
+        Width="816" Height="546" MinWidth="730" MinHeight="546" CanResize="True">
   <!-- 高级语音面板：地空频率 + 内话，面板仿 FAA TRACON 语音交换触摸屏（LandlineView），窗口外框照常用客户端主题 -->
   <DockPanel>
     <views:TitleBar DockPanel.Dock="Top" Title="Landline · 频率与内话" />
