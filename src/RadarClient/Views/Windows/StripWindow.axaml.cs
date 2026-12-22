@@ -9,7 +9,8 @@ using vatsys;
 namespace RadarClient.Views.Windows;
 
 /// <summary>
-/// 进程单窗口（vatSys StripWindow）：底色用配置包的窗口背景色；大小按“进程单设置”或 Ctrl + 滚轮调，也可随窗口宽度变化；
+/// 进程单窗口（vatSys StripWindow）：颜色用客户端主题（StripTheme）；大小按“进程单设置”或 Ctrl + 滚轮调，也可随窗口宽度缩放；
+/// 四边和四角都能拖动，窗口变宽时进程单伸展占满（多显示航路点和文字，字号不变），变高时多显示几张；
 /// 每个窗口的位置和大小各自记住。选中航迹时滚动到它的进程单。
 /// </summary>
 public partial class StripWindow : Window
@@ -42,20 +43,22 @@ public partial class StripWindow : Window
 
     // ---------------------------------------------------------------- 大小与位置
 
+    /// <summary>进程单可用的宽度：留出边距和竖滚动条，滚动条出现或消失时大小不变。</summary>
+    private double RowWidth => Math.Max(0, Scroll.Bounds.Width - Rows.Margin.Left - Rows.Margin.Right - 14);
+
     private double CurrentScale()
     {
         if (!StripBoard.FitWidth) return StripBoard.Scale;
-        // 留出边距和竖滚动条的宽度，滚动条出现或消失时大小不变
-        double width = Scroll.Bounds.Width - Rows.Margin.Left - Rows.Margin.Right - 14;
+        double width = RowWidth;
         return width <= 0 ? StripBoard.Scale : Math.Clamp(width / (StripLayoutTemplate.Get(false).Size.Width + 2), StripBoard.MinScale, StripBoard.MaxScale);
     }
 
     private void ApplySize()
     {
-        double scale = CurrentScale();
+        double scale = CurrentScale(), available = StripBoard.FitWidth ? 0 : RowWidth;
         Rows.Spacing = StripBoard.Spacing;
-        foreach (var card in Rows.Children.OfType<StripCard>()) card.Scale = scale;
-        if (Extended.Child is StripCard extended) extended.Scale = scale;
+        foreach (var card in Rows.Children.OfType<StripCard>()) (card.Scale, card.AvailableWidth) = (scale, available);
+        if (Extended.Child is StripCard extended) (extended.Scale, extended.AvailableWidth) = (scale, available);
     }
 
     /// <summary>Ctrl + 滚轮：每格 5%；正在随窗口宽度变化时改为固定大小，从当前大小开始调。</summary>
@@ -96,7 +99,7 @@ public partial class StripWindow : Window
     {
         if (card == Extended.Child) { Extended.IsOpen = false; return; }
         Extended.IsOpen = false;
-        var extended = new StripCard(card.Track, card) { Scale = CurrentScale() };
+        var extended = new StripCard(card.Track, card) { Scale = CurrentScale(), AvailableWidth = card.AvailableWidth };
         extended.ExtendRequested += OnExtend;
         Extended.PlacementTarget = card;
         Extended.Child = extended;
@@ -154,8 +157,7 @@ public partial class StripWindow : Window
         }
         var old = _display;
         _display = next;
-        Rows.Background = Brush(Colours.Identities.WindowBackground);
-        Scroll.Background = Rows.Background;
+        Scroll.Background = StripTheme.Window;
         // 沿用还在的进程单，只移动、增加、删除有变化的，打开着的菜单不受影响
         var reuse = new Dictionary<(string, Track), StripCard>();
         if (old != null)
@@ -180,12 +182,6 @@ public partial class StripWindow : Window
 
     private static TextBlock Heading(string text) => new()
     {
-        Text = text, Margin = new Thickness(2, 4, 0, 0), Foreground = Brush(Colours.Identities.NonInteractiveText)
+        Text = text, Classes = { "caption" }, FontWeight = FontWeight.SemiBold, Margin = new Thickness(2, 6, 0, 0)
     };
-
-    private static SolidColorBrush Brush(Colours.Identities id)
-    {
-        var c = Colours.GetColour(id);
-        return new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
-    }
 }

@@ -22,12 +22,7 @@ public static partial class CanFsd
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
         if (action is CanTrackAction.Offer or CanTrackAction.Accept or CanTrackAction.Cancel or CanTrackAction.Refuse &&
             !ValidCallsign(peer)) throw new ArgumentException("对方席位呼号无效。");
-        Session session;
-        lock (Sync)
-        {
-            if (state != CanFsdState.Connected || active.Stopping) throw new InvalidOperationException("尚未连接 FSD。");
-            session = active;
-        }
+        var session = ConnectedController();
         return session.TrackCommandAsync(new(action, aircraft, session.Login.Callsign, peer ?? ""));
     }
 

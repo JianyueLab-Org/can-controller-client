@@ -204,18 +204,20 @@ public class LandlineView : UserControl
             row.Tx.Bar = f.Transmit ? Lit : null;
             row.Rx.Bar = f.Receive ? Lit : null;
             row.Couple.Bar = f.CrossCouple ? Lit : null;
-            foreach (var key in new[] { row.Tx, row.Rx, row.Couple, row.Delete }) key?.SetEnabled(connected);
+            foreach (var key in new[] { row.Rx, row.Delete }) key?.SetEnabled(connected);
+            foreach (var key in new[] { row.Tx, row.Couple }) key.SetEnabled(connected && !Network.IsObserver); // 观察员只能收听
         }
         _add.SetEnabled(connected);
         _txLamp.Bar = Audio.Transmitting ? Alarm : null;
         _rxLamp.Bar = Audio.VSCSFrequencies.Any(f => f.Receiving) ? Lit : null;
 
         var lines = Audio.VSCSLines;
-        foreach (var key in _digits) key.SetEnabled(online);
-        _dial.SetEnabled(online);
+        var mayCall = online && !Network.IsObserver;
+        foreach (var key in _digits) key.SetEnabled(mayCall);
+        _dial.SetEnabled(mayCall);
         _dial.Bar = _dialing ? Lit : null;
         _answer.SetEnabled(lines.Any(l => l.State == VSCSLineStates.Inbound));
-        _override.SetEnabled(online);
+        _override.SetEnabled(mayCall);
         _override.Bar = _hot ? Alarm : null;
         _speaker.Bar = Audio.VSCSAllToSpeaker ? Lit : null;
         _mute.Bar = Audio.MuteInput ? Alarm : null;
@@ -339,6 +341,7 @@ public class LandlineView : UserControl
     {
         Audio.Call(line, _hot);
         _hot = false;
+        if (Network.IsObserver) EndDial("观察员不能拨号");
     }
 
     // ---------- 直通键 ----------
@@ -383,7 +386,7 @@ public class LandlineView : UserControl
         var slow = _tick / 2 % 2 == 0;  // 500 ms：去电慢闪
         foreach (var (key, line) in _lineKeys)
         {
-            key.SetEnabled(AFV.IsConnected || line.State != VSCSLineStates.Closed);
+            key.SetEnabled(AFV.IsConnected && !Network.IsObserver || line.State != VSCSLineStates.Closed);
             key.Inverted = line.State == VSCSLineStates.Inbound && fast;
             key.Bar = line.State == VSCSLineStates.Open || line.State == VSCSLineStates.Outbound && slow ? Lit : null;
             key.SetText(2, line.State switch

@@ -87,22 +87,63 @@ public partial class AsdView
         DrawText(ctx, number, at + new Point(7, -_mapFontHeight), brush);
     }
 
-    // ---------------------------------------------------------------- 左上角天气
+    // ---------------------------------------------------------------- 机场天气
 
-    /// <summary>左上角显示范围内机场的风和修压（只有主窗口打开，见 <see cref="RangeWeather"/>）。</summary>
+    /// <summary>显示范围内机场的风和修压（只有主窗口打开，见 <see cref="RangeWeather"/>），默认在左上角。</summary>
     public bool ShowWeather { get; set; }
+
+    // 画出来的范围（点击判断用）；拖动时鼠标相对文字左上角的偏移
+    private Rect _weatherRect;
+    private Vector? _weatherGrab;
+
+    private bool HitWeather(Point p) => ShowWeather && _weatherRect.Contains(p);
+
+    private void BeginWeatherMove(Point down)
+    {
+        _weatherGrab = down - _weatherRect.Position;
+        BeginInteractiveFunction();
+    }
+
+    private void MoveWeather(Point at)
+    {
+        var s = ClientSettings.Current;
+        at = FitInside(new Rect(at, _weatherRect.Size)).Position;
+        (s.WeatherX, s.WeatherY) = (at.X, at.Y);
+        InvalidateVisual();
+    }
+
+    private void EndWeatherMove()
+    {
+        _weatherGrab = null;
+        EndInteractiveFunction();
+        ClientSettings.Current.Save();
+        InvalidateVisual();
+    }
+
+    /// <summary>移到画面以内；比画面大时靠左上。</summary>
+    private Rect FitInside(Rect r) => new(
+        Math.Max(0, Math.Min(r.X, Bounds.Width - r.Width)), Math.Max(0, Math.Min(r.Y, Bounds.Height - r.Height)), r.Width, r.Height);
 
     private void PaintWeather(DrawingContext ctx)
     {
+        _weatherRect = default;
         var lines = RangeWeather.Lines;
         if (!ShowWeather || lines.Count == 0) return;
-        var brush = new SolidColorBrush(C(Colours.Identities.StaticTools));
+        var s = ClientSettings.Current;
+        double scale = s.EffectiveWeatherFontSize / MapFontSize;
+        var brush = new SolidColorBrush(C(_weatherGrab != null ? Colours.Identities.DynamicTools : Colours.Identities.StaticTools));
         double height = _mapFontHeight + 4;
         // 一列放不下就换列；风的长度不一，列宽按最长的一行
-        int rows = Math.Max(5, (int)((Bounds.Height * 0.6 - 8) / height));
-        double width = (lines.Max(l => l.Length) + 2) * _mapFontWidth;
-        for (int i = 0; i < lines.Count; i++)
-            DrawText(ctx, lines[i], new Point(8 + i / rows * width, 8 + i % rows * height), brush);
+        int rows = Math.Max(5, (int)(Bounds.Height * 0.6 / (height * scale)));
+        int longest = lines.Max(l => l.Length), columns = (lines.Count + rows - 1) / rows;
+        double width = (longest + 2) * _mapFontWidth;
+        var size = new Size((columns * width - 2 * _mapFontWidth) * scale, Math.Min(rows, lines.Count) * height * scale);
+        // 窗口变小时只在显示上收进画面，保存的位置不变
+        _weatherRect = FitInside(new Rect(new Point(s.WeatherX, s.WeatherY), size));
+        using (ctx.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(_weatherRect.X, _weatherRect.Y)))
+            for (int i = 0; i < lines.Count; i++)
+                DrawText(ctx, lines[i], new Point(i / rows * width, i % rows * height), brush);
+        if (_weatherGrab != null) ctx.DrawRectangle(new Pen(brush), _weatherRect.Inflate(3));
     }
 
     // ---------------------------------------------------------------- 航路
@@ -145,6 +186,7 @@ public partial class AsdView
             var prev = ConvertLLToScreen(here);
             double distance = 0;
             var last = here;
+            var path = new List<Coordinate> { here };
             for (int i = start; i < points.Count; i++)
             {
                 var (name, location) = points[i];
@@ -153,6 +195,7 @@ public partial class AsdView
                 ctx.FillRectangle(brush, new Rect(at.X - 3, at.Y - 3, 6, 6));
                 distance += Conversions.CalculateDistance(last, location);
                 last = location;
+                path.Add(location);
                 if (track.GraphicRTELabelsVisible)
                 {
                     string eto = radar.GroundSpeed > 30
@@ -161,6 +204,13 @@ public partial class AsdView
                     DrawText(ctx, $"{name} {eto}", at + new Point(6, -_mapFontHeight / 2), brush);
                 }
                 prev = at;
+            }
+            // 爬升顶点 TC、下降到位 BOD、下降顶点 TD
+            foreach (var marker in RouteProfile.Markers(fdr, radar, path))
+            {
+                var at = ConvertLLToScreen(marker.Position);
+                ctx.DrawEllipse(null, new Pen(brush, 1.5), at, 5, 5);
+                if (track.GraphicRTELabelsVisible) DrawText(ctx, RouteProfile.Text(marker), at + new Point(8, -_mapFontHeight - 2), brush);
             }
         }
     }

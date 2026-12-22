@@ -32,7 +32,10 @@ public partial class StripSetupWindow : Window
         SpacingSlider.ValueChanged += (_, _) => ApplySize();
         FitBox.IsCheckedChanged += (_, _) => ApplySize();
         StripBoard.SizeChanged += ReadSize;
-        Closed += (_, _) => { StripBoard.SizeChanged -= ReadSize; ClientSettings.Current.Save(); };
+        StripBoard.SettingsChanged += ReadCallsigns; // 呼号表重读后也会触发
+        Telephony.Refresh();
+        ReadCallsigns();
+        Closed += (_, _) => { StripBoard.SizeChanged -= ReadSize; StripBoard.SettingsChanged -= ReadCallsigns; ClientSettings.Current.Save(); };
     }
 
     private bool _reading;
@@ -64,6 +67,15 @@ public partial class StripSetupWindow : Window
             _points[i].Kind.SelectedIndex = (int)(filter?.Kind ?? StripBoard.PointKind.Beacon);
             _points[i].Name.Text = filter?.Name ?? "";
         }
+    }
+    private void ReadCallsigns() => CallsignText.Text = $"无线电呼号：{Telephony.Count} 家";
+    private void OnEditCallsigns(object? sender, RoutedEventArgs e) => Shell(Telephony.EnsureCustomFile);
+    private void OnOpenCallsignFolder(object? sender, RoutedEventArgs e) => Shell(() => Directory.CreateDirectory(Telephony.Folder).FullName);
+    /// <summary>用系统默认程序打开文件或文件夹。</summary>
+    private static void Shell(Func<string> path)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path()) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception ex) { vatsys.Errors.Add(ex, "无线电呼号"); }
     }
     private void OnReset(object? sender, RoutedEventArgs e) { StripBoard.Reset(); ReadSettings(); }
     private void OnApply(object? sender, RoutedEventArgs e)

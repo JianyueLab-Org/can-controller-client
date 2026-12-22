@@ -2,7 +2,7 @@ using Avalonia.Controls;
 
 namespace RadarClient.Views.Windows;
 
-/// <summary>仿 vatSys ASMGCSWindow（只有界面，尚未接入功能）。</summary>
+/// <summary>地面显示（仿 vatSys ASMGCSWindow）；菜单由 RadarWindowMenus 建立，左端是机场输入框 GroundAirportBox。</summary>
 public partial class ASMGCSWindow : Window
 {
     public ASMGCSWindow() => InitializeComponent();

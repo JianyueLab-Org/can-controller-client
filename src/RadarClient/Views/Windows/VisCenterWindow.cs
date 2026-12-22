@@ -10,14 +10,15 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 手动可见中心，照 vatSys VisCenterWindow：最多 4 个中心，第 1 个是主中心。
 /// 每行“设置 / 添加”后到雷达上点一下放置（右键或 Esc 取消，期间窗口隐藏，同 vatSys），“删除”去掉该中心（主中心不能删）。
-/// 打开窗口即切到手动模式，并显示可见范围圈；“设置 → 可见中心 → 自动”恢复跟随显示中心。
+/// 窗口开着时显示可见范围圈。放置或删除中心即切到手动模式，勾选“自动”回到席位默认中心。
 /// </summary>
 public sealed class VisCenterWindow : Window, IHostWindow
 {
     private readonly StackPanel _rows = new() { Spacing = 6 };
     private readonly TextBlock _note = new() { Classes = { "caption" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     private MainWindow? _host;
-    private bool _picking;
+    private readonly CheckBox _auto = new() { Content = "自动（席位默认中心）", Margin = new Thickness(0, 0, 0, 8) };
+    private bool _shownBefore;
 
     public VisCenterWindow()
     {
@@ -27,12 +28,18 @@ public sealed class VisCenterWindow : Window, IHostWindow
         SizeToContent = SizeToContent.Height;
         var bar = new TitleBar { Title = Title };
         DockPanel.SetDock(bar, Dock.Top);
-        Content = new DockPanel { Children = { bar, new StackPanel { Margin = new Thickness(12, 10, 12, 12), Children = { _rows, _note } } } };
+        Content = new DockPanel { Children = { bar, new StackPanel { Margin = new Thickness(12, 10, 12, 12), Children = { _auto, _rows, _note } } } };
+        _auto.Click += (_, _) =>
+        {
+            VisibilityCenters.SetAuto(_auto.IsChecked == true);
+            if (VisibilityCenters.Auto) VisibilityCenters.UpdateAuto(_host?.Asd.DisplayPosition?.DefaultCenter ?? MMI.MainASDCentre);
+            MMI.RequestRedraw();
+        };
         VisibilityCenters.Changed += OnChanged;
         Closed += (_, _) =>
         {
             VisibilityCenters.Changed -= OnChanged;
-            if (!_picking) MMI.VisCenters = false;
+            MMI.VisCenters = _shownBefore; // 地图 → 可见范围圈 原来开着就保持
             MMI.RequestRedraw();
         };
     }
@@ -41,7 +48,7 @@ public sealed class VisCenterWindow : Window, IHostWindow
     {
         _host = owner;
         if (VisibilityCenters.Current.Count == 0) VisibilityCenters.UpdateAuto(MMI.MainASDCentre);
-        VisibilityCenters.SetAuto(false);
+        _shownBefore = MMI.VisCenters;
         MMI.VisCenters = true;
         MMI.RequestRedraw();
         Rebuild();
@@ -51,6 +58,7 @@ public sealed class VisCenterWindow : Window, IHostWindow
 
     private void Rebuild()
     {
+        _auto.IsChecked = VisibilityCenters.Auto;
         _rows.Children.Clear();
         var centers = VisibilityCenters.Current;
         for (int i = 0; i < VisibilityCenters.Max; i++)
@@ -79,8 +87,7 @@ public sealed class VisCenterWindow : Window, IHostWindow
             row.Children.Add(coord);
             _rows.Children.Add(row);
         }
-        _note.Text = (VisibilityCenters.Auto ? "自动模式：中心跟随显示中心。" : "手动模式。")
-            + (CanFsd.State == CanFsdState.Connected && !CanFsd.SupportsSecondaryCenters && centers.Count > 1
+        _note.Text = (CanFsd.State == CanFsdState.Connected && !CanFsd.SupportsSecondaryCenters && centers.Count > 1
                 ? "服务器不支持次要可见中心，只发送主中心。" : "");
     }
 
@@ -88,11 +95,9 @@ public sealed class VisCenterWindow : Window, IHostWindow
     private void Pick(int index)
     {
         if (_host is null) return;
-        _picking = true;
         Hide();
         _host.Asd.BeginPickVisCenter(index, position =>
         {
-            _picking = false;
             if (position != null) VisibilityCenters.Set(index, position);
             Show(_host);
             Rebuild();

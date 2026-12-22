@@ -305,6 +305,86 @@ Check(clr.Route.StartsWith("EXIT1A/36L EXITP") && clr.SID?.Name == "EXIT1A" && c
 FDP2.SetDepartureRunway(clr, Airspace2.GetRunway("ZZAA", "18"));
 Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用的 SID：" + clr.Route);
 
+// 航路上的 TC / BOD / TD
+{
+    var des = Airspace2.GetAirport("ZZBB");
+    int elevation = Math.Max(0, des.Elevation);
+    RDP.RadarTrack Radar(int altitude, double fpm, double speed = 480)
+    {
+        var r = new RDP.RadarTrack();
+        foreach (var (name, value) in new (string, object)[] { ("CorrectedAltitude", altitude), ("VerticalSpeed", fpm), ("GroundSpeed", speed) })
+            typeof(RDP.RadarTrack).GetProperty(name)!.SetValue(r, value);
+        return r;
+    }
+    var plan = new FDP2.FDR { DesAirport = "ZZBB", RFL = 29100, CFLUpper = 29100 };
+    // 直飞 300 海里和带一个转折点的航路
+    var start = Conversions.CalculateLLFromBearingRange(des.LatLong, 300, 270);
+    var straight = new[] { start, des.LatLong };
+    double total = Conversions.CalculateDistance(start, des.LatLong), before = (29100 - elevation) / 1000.0 * 3 + 10;
+    var climb = RouteProfile.Markers(plan, Radar(19100, 2000), straight);
+    Check(climb.Count == 2 && climb[0].Kind == "TC" && Math.Abs(climb[0].DistanceNm - 40) < 0.01 && climb[0].LevelFeet == 29100
+          && Math.Abs(Conversions.CalculateDistance(start, climb[0].Position) - 40) < 0.1, "TC：10000 英尺、2000 英尺/分、480 节 = 40 海里");
+    Check(climb[1].Kind == "TD" && Math.Abs(climb[1].DistanceNm - (total - before)) < 0.01
+          && Math.Abs(Conversions.CalculateDistance(climb[1].Position, des.LatLong) - before) < 0.1, "爬升中按许可高度算 TD");
+    var cruise = RouteProfile.Markers(plan, Radar(29100, 0), straight);
+    Check(cruise.Count == 1 && cruise[0].Kind == "TD", "平飞只有 TD");
+    var bend = Conversions.CalculateLLFromBearingRange(start, 30, 0);
+    var turned = RouteProfile.Markers(plan, Radar(19100, 2000), new[] { start, bend, des.LatLong });
+    Check(Math.Abs(Conversions.CalculateDistance(bend, turned[0].Position) - 10) < 0.1, "TC 沿航路过转折点");
+    plan.CFLUpper = 9100;
+    var down = RouteProfile.Markers(plan, Radar(29100, -2000), straight);
+    Check(down.Count == 1 && down[0].Kind == "BOD" && Math.Abs(down[0].DistanceNm - 80) < 0.01, "下降中只有 BOD");
+    Check(RouteProfile.Markers(plan, Radar(29100, 0, 20), straight).Count == 0
+          && RouteProfile.Markers(plan, Radar(29100, 0), new[] { Conversions.CalculateLLFromBearingRange(des.LatLong, 50, 270), des.LatLong }).Count == 0, "地速太低、已过 TD 不显示");
+    bool feet = CanClearance.UseFeet;
+    CanClearance.UseFeet = false;
+    string metric = RouteProfile.Text(climb[0]);
+    CanClearance.UseFeet = true;
+    Check(metric == "TC 0890 74KM" && RouteProfile.Text(climb[0]) == "TC 291 40NM", "米 / 英尺文字：" + metric);
+    CanClearance.UseFeet = feet;
+}
+
+// 观察员（TEST_OBS）连线：界面和插件用的入口全部拒绝管制操作；断开后恢复
+{
+    using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    listener.Start();
+    using var limit = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(20));
+    var connecting = CanFsd.ConnectAsync(new CanFsdLogin("127.0.0.1", "TEST_OBS", "Test", "10000", 4, 4, 50, 31, 121, 118.125m, ""), "local-test",
+        ((System.Net.IPEndPoint)listener.LocalEndpoint).Port);
+    using var peer = await listener.AcceptTcpClientAsync(limit.Token);
+    using var reader = new System.IO.StreamReader(peer.GetStream(), leaveOpen: true);
+    for (int i = 0; i < 3; i++) await reader.ReadLineAsync(limit.Token);
+    await peer.GetStream().WriteAsync(System.Text.Encoding.UTF8.GetBytes("$CRSERVER:TEST_OBS:CAPS:ATCINFO=1\r\n"), limit.Token);
+    await connecting.WaitAsync(limit.Token);
+    Check(Network.IsObserver, "以观察员连线");
+    async Task Refused(string name, Func<Task> action)
+    {
+        try { await action().WaitAsync(limit.Token); }
+        catch (Exception ex) when (ex.Message.Contains("观察员")) { return; }
+        throw new InvalidOperationException("观察员应被拒绝：" + name);
+    }
+    Traffic.SetOnline(false);
+    Traffic.SetOnline(true);
+    Traffic.UpdatePlan("TEST1", "A320", "ZZAA", "ZZBB", "FIX", 29000);
+    var track = Traffic.Tracks.Single();
+    Check(Enum.GetValues<CanTrackAction>().All(a => !Traffic.CanCoordinate(track, a)) && !track.GetFDR().HavePermission, "observer cannot coordinate");
+    await Refused("assume track", () => Traffic.CoordinateAsync(track, CanTrackAction.Assume));
+    await Refused("new plan", () => FDP2.SubmitFlightPlanAsync("NOPLAN", FDP2.ParseFlightPlan("I", "ZBAA", "ZSSS", "FIX", "", "1", "A320", "M", "G", "C", "450", "300", "1200", "0200", "")));
+    FDP2.SetCFL(track.GetFDR(), -1, 9000, false);
+    Check(track.GetFDR().CFLUpper != 9000, "observer CFL unchanged");
+    var radio = new VSCSFrequency("TEST_TWR", "118.100") { Transmit = true };
+    radio.CrossCouple = true;
+    radio.CrossCoupleAcross = true;
+    Check(!radio.Transmit && !radio.CrossCouple && !radio.CrossCoupleAcross, "observer cannot transmit");
+    radio.Receive = true;
+    Check(radio.Receive, "observer can listen");
+    await CanFsd.DisconnectAsync().WaitAsync(limit.Token);
+    Check(!Network.IsObserver, "断开后不是观察员");
+    radio.Transmit = true;
+    Check(radio.Transmit, "断开后可以发射");
+    Traffic.SetOnline(false);
+}
+
 // VSCS 自定义频率
 Check(Audio.TryParseVhf("118.1", out var hz1) && hz1 == 118100000 && Audio.TryParseVhf("136.975", out _), "VHF 频率解析");
 Check(!Audio.TryParseVhf("117.9", out _) && !Audio.TryParseVhf("137.0", out _) && !Audio.TryParseVhf("abc", out _), "频率范围");

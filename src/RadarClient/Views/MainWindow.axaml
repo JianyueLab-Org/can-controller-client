@@ -15,7 +15,7 @@
   <!--
     布局参考 vatSys MainForm：
     ┌──────────────────────────────────────────────────────────────────────────┐
-    │ 12:34:56 │ ZSHA_CTR  199.998 [1500] OFC │ 设置 窗口 地图 工具 消息 信息   − □ ✕ │  菜单栏 28 高
+    │ 12:34:56 │ ZSHA_CTR  199.998 [1500] OFC │ 席位 地图 窗口 工具 消息 设置 信息 − □ ✕ │  菜单栏 28 高
     ├──────────────────────────────────────────────────────────────────────────┤
     │                                                                          │
     │                 雷达显示（ASD，地图与颜色来自 vatSys 配置包）                │
@@ -34,11 +34,12 @@
           <StackPanel Orientation="Horizontal">
             <TextBlock Classes="status clock" Text="{Binding Clock}" ToolTip.Tip="UTC 时间" />
             <Rectangle Classes="vsep" />
-            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" ToolTip.Tip="连线时为登录呼号（反色），未连线时为席位">
+            <Border Name="PositionDisplay" Classes="position" Classes.online="{Binding Online}" Cursor="Hand" Tapped="OnPositionTapped"
+                    ToolTip.Tip="连线时为登录呼号（反色），未连线时为席位。点击打开席位菜单">
               <TextBlock Classes="status" Text="{Binding PositionName}" />
             </Border>
             <Border Background="Transparent" Cursor="Hand" PointerPressed="OnFrequencyPressed"
-                    ToolTip.Tip="发射频率。点击打开 VSCS（协调 / 监听 / 设置）；频率收发在 窗口 → 语音开关（Ctrl+I）">
+                    ToolTip.Tip="本席主频率。点击打开语音面板（Ctrl+I）">
               <TextBlock Classes="status frequency" Text="{Binding Frequency}" />
             </Border>
             <TextBox Name="RangeBox" Classes="range" Text="{Binding RangeText}"
@@ -47,141 +48,86 @@
             <Rectangle Classes="vsep" />
           </StackPanel>
 
+          <!--
+            只列能用的功能；还没做的见 docs/TODO.md，做好后再放进来。
+            扇区插件按名称找 SettingsMenu / WindowsMenu / MapsMenu / ToolsMenu，在 设置 里插到“检查更新”前面，
+            并把 MapsMenu 的前三项当作固定项，改名或增减这些项要同时改 can-sector。
+          -->
           <Menu Name="MainMenu" Grid.Column="1">
-            <MenuItem Name="SettingsMenu" Header="设置">
+            <!-- 席位：固定项之后按配置包生成席位列表（BuildPositionsMenu） -->
+            <MenuItem Name="PositionsMenu" Header="席位" SubmenuOpened="OnPositionsOpened">
               <MenuItem Name="ConnectionMenu" Header="连接…" Tag="ConnectWindow" Click="OnOpenWindow" />
-              <MenuItem Header="常规…" Tag="GeneralSettingsWindow" Click="OnOpenWindow" />
-              <MenuItem Name="PositionsMenu" Header="席位" />
               <MenuItem Header="扇区…" Tag="SectorsWindow" Click="OnOpenWindow" />
-              <MenuItem Header="限制区…" Tag="RestrictedAreaWindow" Click="OnOpenWindow" />
-              <MenuItem Header="可见中心">
-                <MenuItem Name="VisAutoMenu" Header="自动" ToggleType="Radio" GroupName="vis" IsChecked="True" Click="OnVisAuto" />
-                <MenuItem Name="VisManualMenu" Header="手动…" ToggleType="Radio" GroupName="vis" Tag="VisCenterWindow" Click="OnOpenWindow" />
-                <MenuItem Name="VisShowMenu" Header="显示可见中心" ToggleType="CheckBox" Click="OnVisShow" />
-              </MenuItem>
+              <MenuItem Header="可见中心…" Tag="VisCenterWindow" Click="OnOpenWindow" />
+              <Separator Name="PositionsSeparator" />
+            </MenuItem>
+
+            <!-- 地图：前三项固定，其后按配置包的地图文件夹生成（BuildMapsMenu） -->
+            <MenuItem Name="MapsMenu" Header="地图">
+              <MenuItem Name="DynamicInfillMenu" Header="动态填充" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnDynamicInfillClick" />
+              <MenuItem Name="VisShowMenu" Header="可见范围圈" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnVisShow" />
               <Separator />
-              <MenuItem Header="显示…" Tag="DisplaySettingsWindow" Click="OnOpenWindow" />
-              <MenuItem Header="音频…" Tag="AudioSettingsWindow" Click="OnOpenWindow" />
-              <MenuItem Header="键盘…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
-              <MenuItem Header="声音">
-                <MenuItem Name="SoundsMenu" Header="播放提示音" ToggleType="CheckBox" Click="OnSoundOption" />
-                <MenuItem Name="HandoffSoundsMenu" Header="移交提示音" ToggleType="CheckBox" Click="OnSoundOption" />
-                <MenuItem Name="AtcChatSoundMenu" Header="管制员频道提示音" ToggleType="CheckBox" Click="OnSoundOption" />
-              </MenuItem>
-              <MenuItem Header="列表">
-                <MenuItem Header="隐藏未知航班" ToggleType="CheckBox" />
-              </MenuItem>
-              <MenuItem Header="进程单">
-                <MenuItem Header="设置…" Tag="StripSetupWindow" Click="OnOpenWindow" />
-                <MenuItem Header="恢复隐藏的进程单" Click="OnRestoreStrips" />
-              </MenuItem>
-              <MenuItem Header="GRIB 高空风">
-                <MenuItem Header="查看…" Tag="GRIBWindow" Click="OnOpenWindow" />
-                <MenuItem Header="全局禁用" ToggleType="CheckBox" />
-              </MenuItem>
-              <Separator />
-              <!-- vatSys MainForm.navigraphToolStripMenuItem：关联账号 / 检查导航数据更新 -->
-              <MenuItem Header="Navigraph">
-                <MenuItem Name="NavigraphLinkMenu" Header="关联 Navigraph 账号…" Click="OnNavigraphLink" />
-                <MenuItem Name="NavigraphCheckMenu" Header="检查导航数据更新" Click="OnNavigraphCheck" IsEnabled="False" />
-              </MenuItem>
-              <MenuItem Header="检查更新" Click="OnCheckUpdate" />
-              <MenuItem Header="切换配置…" Click="OnChangeProfile" />
             </MenuItem>
 
             <MenuItem Name="WindowsMenu" Header="窗口">
-              <MenuItem Header="进场列表">
-                <MenuItem Header="新建" Tag="SequenceWindow" Click="OnOpenWindow" />
-              </MenuItem>
-              <MenuItem Header="进场管理" />
-              <MenuItem Header="地面" Tag="ASMGCSWindow" Click="OnOpenWindow" />
-              <MenuItem Header="空中" Tag="ASDWindow" Click="OnOpenWindow" />
-              <MenuItem Header="通播">
-                <MenuItem Header="编辑器" Tag="ATISEditorWindow" Click="OnOpenWindow" />
-                <MenuItem Header="请求" Tag="ATISWindow" Click="OnOpenWindow" />
-              </MenuItem>
               <MenuItem Header="飞行计划" Tag="FlightPlanWindow" Click="OnOpenWindow" />
               <MenuItem Header="放行" Tag="ClearanceWindow" Click="OnOpenWindow" />
               <MenuItem Name="StripWindowsMenu" Header="进程单" />
               <Separator />
-              <!-- vatSys 里这些窗口由标牌右键菜单、按键或其他窗口打开，这里集中列出便于查看 -->
-              <MenuItem Header="消息" InputGesture="Ctrl+M" Tag="MessagesWindow" Click="OnOpenWindow" />
-              <MenuItem Header="管制员列表" InputGesture="Ctrl+L" Tag="ControllerListWindow" Click="OnOpenWindow" />
-              <MenuItem Header="语音">
-                <!-- 两个面板互相替代：打开一个就关掉另一个，并记住选择（Ctrl+I、点顶部频率、启动时都开选中的那个） -->
-                <MenuItem Header="语音开关（简易：仅频率）" InputGesture="Ctrl+I" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
-                <MenuItem Header="Landline（高级：频率与内话）" Tag="LandlineWindow" Click="OnOpenWindow" />
-                <MenuItem Header="音频设置…" Tag="AudioSettingsWindow" Click="OnOpenWindow" />
-              </MenuItem>
-              <MenuItem Header="其他">
-                <MenuItem Header="移交" Tag="HandoffWindow" Click="OnOpenWindow" />
-                <MenuItem Header="设置初始预计" Tag="ESTWindow" Click="OnOpenWindow" />
-                <MenuItem Header="风分量计算" Tag="CrosswindCalculatorWindow" Click="OnOpenWindow" />
-                <MenuItem Header="踢出" Tag="KillWindow" Click="OnOpenWindow" />
-                <MenuItem Header="确认" Tag="GenericConfirmationWindow" Click="OnOpenWindow" />
-                <MenuItem Header="错误" Tag="ErrorWindow" Click="OnOpenWindow" />
-                <MenuItem Header="浏览器" Tag="BrowserWindow" Click="OnOpenWindow" />
-                <MenuItem Header="调试" Tag="DebugWindow" Click="OnOpenWindow" />
-              </MenuItem>
-            </MenuItem>
-
-            <!-- 地图：前两项固定，其后按配置包的地图文件夹生成（MainWindow.axaml.cs BuildMapsMenu） -->
-            <MenuItem Name="MapsMenu" Header="地图">
-              <MenuItem Name="DynamicInfillMenu" Header="动态填充" ToggleType="CheckBox" Click="OnDynamicInfillClick" />
-              <MenuItem Header="地形高度" ToggleType="CheckBox" />
+              <MenuItem Header="第二雷达" Tag="ASDWindow" Click="OnOpenWindow" />
+              <MenuItem Header="地面" Tag="ASMGCSWindow" Click="OnOpenWindow" />
               <Separator />
+              <MenuItem Header="管制员列表" InputGesture="Ctrl+L" Tag="ControllerListWindow" Click="OnOpenWindow" />
+              <!-- 两个面板互相替代：打开一个就关掉另一个，并记住选择（Ctrl+I、点顶部频率、启动时都开选中的那个） -->
+              <MenuItem Name="VoiceMenu" Header="语音" SubmenuOpened="OnVoiceOpened">
+                <MenuItem Name="VoiceSwitchMenu" Header="语音开关（简易：仅频率）" ToggleType="Radio" GroupName="voice" Tag="VoiceSwitchWindow" Click="OnOpenWindow" />
+                <MenuItem Name="LandlineMenu" Header="Landline（高级：频率与内话）" ToggleType="Radio" GroupName="voice" Tag="LandlineWindow" Click="OnOpenWindow" />
+              </MenuItem>
             </MenuItem>
 
             <MenuItem Name="ToolsMenu" Header="工具" SubmenuOpened="OnToolsOpened">
               <MenuItem Name="VectorMenu" Header="速度矢量" />
-              <MenuItem Header="短期航路探测" />
               <MenuItem Name="HistoryMenu" Header="历史轨迹" />
+              <MenuItem Name="BrlMenu" Header="拉线" Click="OnBrl" />
+              <MenuItem Header="清除拉线" Click="OnClearBrls" />
               <Separator />
-              <MenuItem Header="FPASD" ToggleType="CheckBox" />
-              <MenuItem Name="ExtendedMenu" Header="扩展标牌" ToggleType="CheckBox" Click="OnLabelOption" />
-              <MenuItem Name="SharedMenu" Header="共享标牌" ToggleType="CheckBox" Click="OnLabelOption" />
-              <MenuItem Name="SsrMenu" Header="SSR 呼号" ToggleType="CheckBox" Click="OnLabelOption" />
-              <MenuItem Name="QuicklookAllMenu" Header="禁用过滤" ToggleType="CheckBox" Click="OnLabelOption" />
-              <MenuItem Header="过滤…" />
+              <MenuItem Name="ExtendedMenu" Header="扩展标牌" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
+              <MenuItem Name="SharedMenu" Header="共享标牌" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
+              <MenuItem Name="SsrMenu" Header="SSR 呼号" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
+              <MenuItem Name="QuicklookAllMenu" Header="快速查看全部" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
+              <MenuItem Name="PostFlashMenu" Header="移交后闪烁" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnPostFlashClick"
+                        ToolTip.Tip="移交被接受后标牌闪烁 20 秒；单击该航迹或标牌可单独停止" />
               <MenuItem Name="InhibitedMenu" Header="抑制列表" IsEnabled="False" />
               <Separator />
-              <MenuItem Header="快速标记" Tag="QuickTagWindow" Click="OnOpenWindow" />
-              <MenuItem Header="拉线" InputGesture="Back" Click="OnBrl" />
-              <MenuItem Header="清除拉线" Click="OnClearBrls" />
-              <MenuItem Header="冲突区域" />
-              <MenuItem Header="最接近点" />
-              <Separator />
-              <MenuItem Header="SELCAL" Tag="SELCALWindow" Click="OnOpenWindow" />
-              <MenuItem Header="发送“联系我”" />
-              <MenuItem Header="请求休息" />
-              <Separator />
-              <MenuItem Header="添加文本区" />
-              <Separator />
-              <MenuItem Name="WeatherMenu" Header="左上角天气" ToggleType="CheckBox" Click="OnWeatherClick"
-                        ToolTip.Tip="连线时在雷达左上角显示可见范围内机场的风和修正海压" />
-              <MenuItem Name="PostFlashMenu" Header="移交后闪烁" ToggleType="CheckBox" Click="OnPostFlashClick"
-                        ToolTip.Tip="移交被接受后标牌闪烁 20 秒；单击该航迹或标牌可单独停止" />
+              <MenuItem Name="WeatherMenu" Header="机场天气" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnWeatherClick"
+                        ToolTip.Tip="连线时在雷达上显示可见范围内机场的风和修正海压。按住右键可拖动位置，字号在 设置 → 常规与音频" />
             </MenuItem>
 
             <MenuItem Name="MessagesMenu" Header="消息">
-              <MenuItem Name="MessagesAreaMenu" Header="消息窗口" InputGesture="Ctrl+M" ToggleType="CheckBox" Click="OnMessagesAreaClick" />
-              <MenuItem Name="MainMessagesMenu" Header="主（频率 / 管制员 / 系统）" Click="OnMainMessagesClick" />
-              <Separator />
-              <MenuItem Header="广播…" Tag="BroadcastWindow" Click="OnOpenWindow" />
-              <MenuItem Header="请求监督员…" Tag="RequestHelpWindow" Click="OnOpenWindow" />
-              <Separator Name="PrivateMessagesSeparator" />
-              <MenuItem Name="SendMenu" Header="发送">
+              <MenuItem Name="MainMessagesMenu" Header="消息窗口" InputGesture="Ctrl+M" Click="OnMainMessagesClick" />
+              <MenuItem Name="SendMenu" Header="私聊">
                 <MenuItem Header="呼号…" Click="OnNewPrivateMessage" />
               </MenuItem>
+              <MenuItem Header="广播…" Tag="BroadcastWindow" Click="OnOpenWindow" />
+              <MenuItem Header="请求监督员…" Tag="RequestHelpWindow" Click="OnOpenWindow" />
+              <!-- 其后是已打开的私聊（SyncPartners） -->
+              <Separator Name="PrivateMessagesSeparator" />
+            </MenuItem>
+
+            <MenuItem Name="SettingsMenu" Header="设置">
+              <MenuItem Header="常规与音频…" Tag="GeneralSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="键盘…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="进程单…" Tag="StripSetupWindow" Click="OnOpenWindow" />
+              <MenuItem Header="Navigraph…" Click="OnNavigraph" />
+              <MenuItem Header="切换配置…" Click="OnChangeProfile" />
+              <Separator />
+              <MenuItem Header="检查更新" Click="OnCheckUpdate" />
             </MenuItem>
 
             <MenuItem Name="InfoMenu" Header="信息">
               <MenuItem Header="插件…" Tag="PluginCatalogWindow" Click="OnOpenWindow" />
+              <MenuItem Header="错误…" Tag="ErrorWindow" Click="OnOpenWindow" />
               <MenuItem Header="关于" Tag="AboutWindow" Click="OnOpenWindow" />
-              <Separator />
-              <MenuItem Header="查找" />
-              <MenuItem Header="AIS 请求…" Tag="METWindow" Click="OnOpenWindow" />
-              <MenuItem Header="AIS 显示" Tag="InfoDisplayWindow" Click="OnOpenWindow" />
             </MenuItem>
           </Menu>
 

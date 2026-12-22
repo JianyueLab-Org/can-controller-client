@@ -18,13 +18,21 @@ internal static class RadarWindowMenus
         var title = window.FindControl<TitleBar>("RadarTitle")!;
         var type = ground ? LogicalPositions.PositionTypes.ASMGCS : LogicalPositions.PositionTypes.ASD;
         var category = ground ? DisplayMaps.MapCategories.Ground : DisplayMaps.MapCategories.ASD;
+        // “工具”只放插件的菜单项，没有插件时不显示
+        var tools = window.FindControl<MenuItem>("RadarToolsMenu")!;
+        void SyncTools() => tools.IsVisible = tools.Items.Count > 0;
+        tools.Items.CollectionChanged += (_, _) => SyncTools();
+        SyncTools();
         string Text(string s) => s.Replace("_", "__");
+
+        var airportBox = window.FindControl<GroundAirportBox>("AirportBox"); // 只有地面窗口有
 
         void Select(LogicalPositions.Position p)
         {
             asd.LoadPosition(p);
             window.Title = title.Title = (ground ? "Ground: " : "ASD: ") + p.Name;
             foreach (var item in All(positions)) if (item.Tag is LogicalPositions.Position tagged) item.IsChecked = tagged == p;
+            airportBox?.ShowPosition(p);
             SyncMaps();
         }
         MenuItem PositionItem(LogicalPositions.Position p)
@@ -34,6 +42,7 @@ internal static class RadarWindowMenus
             return item;
         }
         var list = LogicalPositions.Positions.Where(p => p.Type == type).ToList();
+        airportBox?.Attach(list, Select, () => asd.Focus());
         foreach (var group in list.Select(p => p.Group).Where(g => !string.IsNullOrWhiteSpace(g)).Distinct().Order())
         {
             var groupItem = new MenuItem { Header = Text(group) };

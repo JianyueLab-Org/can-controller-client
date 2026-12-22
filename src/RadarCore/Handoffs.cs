@@ -125,6 +125,7 @@ public static partial class Traffic
 
     public static bool CanCoordinate(Track t, CanTrackAction action)
     {
+        if (Network.IsObserver) return false;
         if (t == null || t.ActionPending || !flights.TryGetValue(t.Callsign, out var current) || current != t) return false;
         return action switch
         {
@@ -140,6 +141,7 @@ public static partial class Traffic
 
     public static async Task CoordinateAsync(Track t, CanTrackAction action, string target = "")
     {
+        if (Network.IsObserver) throw new InvalidOperationException(Network.ObserverMessage);
         if (!CanCoordinate(t, action)) throw new InvalidOperationException("该航班状态已变化，请重新选择操作。");
         var peer = action switch
         {

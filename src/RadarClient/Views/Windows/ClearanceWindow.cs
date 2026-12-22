@@ -395,7 +395,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
             try { await Network.SendTextMessageAsync(fl.Callsign, _phrase.Text ?? ""); Note("已发给 " + fl.Callsign + "。", false); }
             catch (Exception ex) { Note("发送失败：" + ex.Message, true); }
         });
-        send.IsEnabled = Network.IsConnected;
+        send.IsEnabled = Network.IsConnected && !Network.IsObserver;
         var template = Button("模板…", EditTemplate);
         _detail.Children.Add(new DockPanel
         {
@@ -413,7 +413,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
         var plan = Button("飞行计划…", () => { if (SelectedFlight is { } fl) _main?.OpenFlightPlan(fl); });
         _detail.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0), Children = { issue, undo, plan } });
         _detail.Children.Add(_note);
-        _note.Text = f.HavePermission ? "" : "他席跟踪中，本席不能放行。";
+        _note.Text = f.HavePermission ? "" : Network.IsObserver ? Network.ObserverMessage : "他席跟踪中，本席不能放行。";
         issue.IsEnabled = f.HavePermission;
         UpdateChecksOnly();
     }

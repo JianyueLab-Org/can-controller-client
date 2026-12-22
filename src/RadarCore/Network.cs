@@ -19,6 +19,9 @@ public static partial class Network
     public static bool IsOfficialServer => IsConnected;
     public static bool IsValidATC => ValidATC;
     public static NetworkFacility Facility => IsConnected && CanFsd.Current is { } login ? (NetworkFacility)login.Facility : NetworkFacility.OBS;
+    /// <summary>以观察员（OBS）身份连线：只能看、收听、发私聊和管制员频道消息，不能做管制操作（用户要求）。未连线为 false。</summary>
+    public static bool IsObserver => IsConnected && CanFsd.Current is { Facility: 0 };
+    public const string ObserverMessage = CanFsd.ObserverMessage;
     public static string ControllerId => IsConnected ? CanFsd.Current?.Cid ?? "" : "";
     public static string ServerIP => CanFsd.Current?.Host ?? "";
     public static string[] ControllerInfo
@@ -136,6 +139,18 @@ public static partial class Network
         return candidates.FirstOrDefault(s => s.Callsign?.Split('_') is { Length: >= 2 } p &&
             string.Equals(p[0], parts[0], StringComparison.OrdinalIgnoreCase) &&
             string.Equals(p[^1], parts[^1], StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// 本席主频率（MHz），与是否打开发射无关：连线后按登录呼号，未连线时按席位。
+    /// 观察员、查不到频率的呼号和席位为 0（界面显示 199.998）。
+    /// </summary>
+    public static decimal StationFrequency(LogicalPositions.Position position)
+    {
+        if (IsConnected && !IsRealATC) return 0;
+        var station = IsConnected ? FindStation(Callsign)
+            : FindStation(position?.Name) ?? position?.Sectors.FirstOrDefault(s => s.Frequency > 0);
+        return station == null ? 0 : station.Frequency / 1000000m;
     }
 
     internal static void RefreshPrimaryFrequency()

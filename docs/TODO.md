@@ -12,7 +12,7 @@
 | 3 | 指配应答机：自动分配（SSRAssignment.xml）、飞行计划窗口 SSR 字段 | `SquawkAssignment`、`FDP2.SetASSR` | ✅ 规则匹配、排除组、占用检查同 vatSys；飞行计划窗口 SSR 留空 = 自动分配；进程单 ASSR 点击 → 自动分配菜单；顺带补了进程单全局 / 本地操作信息（显示与就地输入）和 ATD 项。TrafficCheck |
 | 4 | 管制员消息 / 私聊（ChatWindow、呼号输入框）、系统消息 | `ChatWindow`、`MainForm.pmCallsignTextField_OnReturn` | ✅ 三种聊天窗口（系统 / 管制员 @49999 / 私聊），未读数、私聊列表（中键删除）、发送 → 呼号与在线管制员；分流照 vatSys。TrafficCheck + 截图 |
 | 5 | 广播（BroadcastWindow）、请求监督员（RequestHelpWindow） | `Network.SendBroadcast/SendSupervisorMessage` | ✅ 广播须监督员等级；请求监督员发 Wallop（*S），空内容同 vatSys |
-| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/RadarCore/Inhibit.cs`）；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 禁用过滤。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测；快速标记的抑制等快速标记（第 24 项） |
+| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/RadarCore/Inhibit.cs`）；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 快速查看全部。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测；快速标记的抑制等快速标记（第 24 项） |
 | 7 | 查找呼号 / 航路点（菜单输入框 + Find 键，`PaintFoundLocation`） | `MainForm.findTextField`、`ASDControlDX.ShowFoundItem` | ⬜ |
 | 8 | 航路显示 / 隐藏 / 改航（Route、HideRoutes、Reroute 键） | `ASDControlDX.PaintRoutes` | ⬜ |
 | 9 | 列表 → 隐藏未知航班 | `hideUnknownFlights` | ⬜ |
@@ -67,7 +67,7 @@
 | 进程单选进场程序与跑道：`FDP2.SetSID/SetSTAR/SetArrivalRunway/SetDepartureRunway`，航路首尾 “程序/跑道”，换跑道时保留仍适用的程序或按进出场点自动选；STAR 来自 NavData stars.txt | ✅ TrafficCheck |
 | 修改计划全部同步 FSD：`FDP2.ModifyRoute`（须权限，$AM，被拒恢复）、`FDP2.TryCreateFDR`（同完整 $AM） | ✅；PRL、绕飞、SAR、本地操作信息仍只在本席（vatSys 同样不发） |
 | 移交后闪烁可抑制：移交出被接受后的 PostJurisdiction 按 vatSys 20 秒结束（原来一直闪），点一下标牌即确认不再闪，工具 → 移交后闪烁 可整体关闭（存 client-settings.json） | ✅ TrafficCheck |
-| CRC 音效：`Sounds.cs`（winmm，异步，同一声音 400 ms 内只响一次），收到频率文字 / 管制员频道 / 私聊 / 广播 / 移交请求 / 移交被接受 / 错误 / 紧急应答机时响；设置 → 声音 开关。wav 不进 git，用 `tools/import-crc-sounds.ps1` 从本机 CRC 复制到 `src/RadarClient/wav` | ✅ 手动听 |
+| CRC 音效：`Sounds.cs`（winmm，异步，同一声音 400 ms 内只响一次），收到频率文字 / 管制员频道 / 私聊 / 广播 / 移交请求 / 移交被接受 / 错误 / 紧急应答机时响；设置 → 常规与音频 里开关。wav 不进 git，用 `tools/import-crc-sounds.ps1` 从本机 CRC 复制到 `src/RadarClient/wav` | ✅ 手动听 |
 | CRC 同款工具窗口（`CrcToolWindow`：布局和操作照 CRC，外观已统一为客户端主题——Window.vatsys + 公共 TitleBar、主题令牌颜色，可调大小）：消息（Ctrl+M，`MessagesWindow` + `MessageCenter`，主页 + 私聊页、按类型着色、命令行、已选航空器框、Tab / Ctrl+Tab / Ctrl+W / Esc）、管制员列表（Ctrl+L，按设施分组可折叠、双击私聊）、语音开关（Ctrl+I，卡片 TX/RX/SPKR/XC/XCA/删除，添加次要频率对话框）。原 ChatWindow 与停靠消息区已删 | ✅ 截图；语音未接，SPKR / XC / XCA 只保存选择，“扩展主频率”不可用 |
 | 消息菜单未读只亮对应项（原来子项继承父菜单前景色全亮） | ✅ |
 | VSCS 从顶部频率点开；VSCS 菜单列去掉“文字”按钮 | ✅ |
@@ -79,5 +79,11 @@
 | 密码只在本次运行的内存里，重启要重新登录；连接窗口没有账号密码（重新登录…）；旧版存的密码自动删除 | ✅ 离屏测试（数据目录各文件不含密码） |
 | 常规设置（照 CRC，无账号密码）：FSD / 语音服务器、确认、提示音、消息窗口键和字号、音频、PTT | ✅ 离屏测试 |
 | 添加次要频率的设施与顶栏“席位”菜单同一套分组（`PositionGroups`） | ✅ 离屏测试 |
-| 左上角天气：连线后显示可见范围内机场的风和修压（`RangeWeather`），工具 → 左上角天气 开关 | ✅ TrafficCheck、离屏截图；真实服务器未试 |
+| 机场天气（右键拖动位置，字号在常规设置）：连线后显示可见范围内机场的风和修压（`RangeWeather`），工具 → 机场天气 开关 | ✅ TrafficCheck、离屏截图；真实服务器未试 |
 | 日本扇区“扩展扇区”（can-sector OnlineSectors，`extend=on`） | ✅ 离屏测试（模拟连线）；真实服务器未试 |
+| 顶栏菜单整理：只列能用的功能，未实现的项做好后再放进菜单；重复入口合并 | ✅ 离屏截图 + 模拟点击、PluginUiCheck |
+| 进程单颜色和风格统一为客户端主题（`StripTheme`） | ✅ 离屏截图（模拟航班：选中、指向、按下、展开） |
+| 航路显示标 TC / BOD / TD（`RouteProfile`）；进程单窗口四边可拖、随宽度伸展 | ✅ TrafficCheck、离屏截图 |
+| 观察员（OBS）限制：不能接管 / 移交、改标牌和计划、放行、发射、频率文字、内话拨号 | ✅ FsdCheck |
+| 地面窗口：四字码跳转机场、最近机场记忆（`GroundAirportBox`） | ✅ 离屏模拟输入 |
+| 进程单航空公司无线电呼号（中英文，`Callsigns\` 可自定义） | ✅ 离屏截图 |

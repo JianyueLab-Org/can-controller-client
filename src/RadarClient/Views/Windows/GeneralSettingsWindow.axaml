@@ -40,7 +40,7 @@
         <CheckBox Name="AtcChatBox" Content="管制员频道提示音" Margin="16,0,0,0" />
         <CheckBox Name="TabClosesBox" Content="Tab 键关闭消息窗口" />
 
-        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="6" Margin="0,6,0,0">
+        <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="6" RowSpacing="6" Margin="0,6,0,0">
           <TextBlock Text="航空器选择键（消息窗口）" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Classes="mono" Name="SelectKeyLabel" VerticalAlignment="Center" />
           <Button Grid.Column="2" Name="SelectKeyButton" Content="设置" Width="64" />
@@ -48,6 +48,9 @@
           <ComboBox Grid.Row="1" Grid.Column="2" Name="ControllerFontBox" Width="64" />
           <TextBlock Grid.Row="2" Text="消息窗口字号" VerticalAlignment="Center" />
           <ComboBox Grid.Row="2" Grid.Column="2" Name="MessagesFontBox" Width="64" />
+          <TextBlock Grid.Row="3" Text="机场天气字号" VerticalAlignment="Center" ToolTip.Tip="位置在雷达上按住右键拖动天气文字调整" />
+          <Button Grid.Row="3" Grid.Column="1" Name="WeatherResetButton" Content="位置复位" ToolTip.Tip="保存后天气回到左上角" />
+          <ComboBox Grid.Row="3" Grid.Column="2" Name="WeatherFontBox" Width="64" />
         </Grid>
       </StackPanel>
 

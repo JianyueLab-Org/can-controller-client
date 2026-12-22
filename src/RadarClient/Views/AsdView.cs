@@ -19,6 +19,7 @@ namespace RadarClient.Views;
 ///   右键拖动 平移并停在松开的位置；右键单击（未拖动）照常交给右键功能，原生框选缩放被禁用；
 ///   滚轮 缩放（向上范围 ×0.8，向下 ×1.25）；中键拖动 仍是 vatSys 原生的临时平移（松开回到原中心，期间按 Ins 保留）。
 ///   比例尺（vatSys Scale_Marker）：右键单击或中键点它拿起，跟随鼠标，再按右键放下、中键取消。
+///   机场天气：在文字上按住右键拖动，松开放下。
 /// 键盘操作与 vatSys 相同：
 ///   方向键 平移 10% 范围；PgDn / End 放大 / 缩小范围 10%；PgUp 以光标处为中心；
 ///   Home 恢复席位默认；Ins 存储、Del 恢复、Shift+Del 回到存储的中心。
@@ -53,7 +54,7 @@ public partial class AsdView : Control
     private Vector _startCentreXYOffset;
     private Coordinate? _storedCentre;
     private int _storedRange = -1;
-    private Rect _scaleRect = new(240, 100, 100, 100); // 左上角留给天气（PaintWeather）
+    private Rect _scaleRect = new(240, 100, 100, 100); // 左上角留给机场天气（PaintWeather）
     // 比例尺移动（vatSys scaleMoving）：右键 / 中键点比例尺拿起，跟随鼠标，再按右键放下、中键取消
     private bool _scaleMoving;
     private Rect _scaleMovingRect;
@@ -317,9 +318,22 @@ public partial class AsdView : Control
         var p = _cursor = e.GetPosition(this);
         if (PickingVisCenter || BrlInteractive) { InvalidateVisual(); return; }
         if (MoveTag(p)) { e.Handled = true; return; }
+        if (_weatherGrab is { } grab)
+        {
+            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed) MoveWeather(p - grab);
+            else EndWeatherMove();
+            return;
+        }
         if (_rightPending is { } down)
         {
             if (Math.Abs(p.X - down.X) <= DragThreshold && Math.Abs(p.Y - down.Y) <= DragThreshold) return;
+            if (HitWeather(down))
+            {
+                _rightPending = null;
+                BeginWeatherMove(down);
+                MoveWeather(p - _weatherGrab!.Value);
+                return;
+            }
             // 超过拖动阈值：从按下的位置开始平移（BeginConfiguredPan）
             _rightPending = null;
             _rightPanning = true;
@@ -357,6 +371,7 @@ public partial class AsdView : Control
         if (e.InitialPressMouseButton == MouseButton.Right)
         {
             // 未拖动：普通右键单击（Drag and Zoom 把按键交还 vatSys）。点在比例尺上则拿起比例尺；原生框选缩放已禁用
+            if (_weatherGrab != null) EndWeatherMove();
             var click = _rightPanning ? null : _rightPending;
             _rightPending = null;
             if (_rightPanning)

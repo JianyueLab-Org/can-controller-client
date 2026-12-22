@@ -37,6 +37,7 @@ public sealed record CanFsdController(string Callsign, int Facility, int Range, 
 
 public static partial class CanFsd
 {
+    public const string ObserverMessage = "观察员（OBS）不能进行管制操作。";
     private const int MaximumPacket = 16 * 1024;
     private static readonly object Sync = new();
     private static Session active;
@@ -112,6 +113,9 @@ public static partial class CanFsd
     {
         var error = ValidateLogin(login, password);
         if (error != null) throw new ArgumentException(error);
+        // …_OBS 呼号一律是观察员，不看席位类型选了什么；观察员没有主频率
+        if (login.Callsign.EndsWith("_OBS", StringComparison.OrdinalIgnoreCase)) login = login with { Facility = 0 };
+        if (login.Facility == 0) login = login with { Frequency = 199.998m };
         Session session;
         lock (Sync)
         {
@@ -140,6 +144,7 @@ public static partial class CanFsd
         {
             if (active == null) return;
             var old = active.Login;
+            if (old.Facility == 0) frequency = 199.998m;
             if (old.Range == range && old.Latitude == latitude && old.Longitude == longitude && old.Frequency == frequency) return;
             if (old.Frequency != frequency) active.Frequencies = new[] { frequency };
             active.Login = active.Login with { Range = range, Latitude = latitude, Longitude = longitude, Frequency = frequency };
@@ -176,6 +181,7 @@ public static partial class CanFsd
         if (values.Length > 64 || values.Any(f => f is < 100 or >= 200)) throw new ArgumentException("FSD 发射频率无效。");
         lock (Sync)
         {
+            if (active is { Login.Facility: 0 }) values = new[] { 199.998m };
             if (active == null || active.Frequencies.SequenceEqual(values)) return;
             active.Frequencies = values;
             active.Login = active.Login with { Frequency = values[0] };
@@ -199,6 +205,9 @@ public static partial class CanFsd
         lock (Sync)
         {
             if (state != CanFsdState.Connected || active.Stopping) throw new InvalidOperationException("尚未连接 FSD。");
+            // 观察员可以私聊、发管制员频道和呼叫监督员，不能在频率上发文字
+            if (active.Login.Facility == 0 && recipient.StartsWith('@') && recipient != "@49999")
+                throw new InvalidOperationException(ObserverMessage);
             return active.SendAsync($"#TM{active.Login.Callsign}:{recipient}:{message}", active.End.Token);
         }
     }

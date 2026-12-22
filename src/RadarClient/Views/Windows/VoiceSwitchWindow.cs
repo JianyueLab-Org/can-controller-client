@@ -139,7 +139,7 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
         for (int i = 0; i < all.Length; i++)
         {
             all[i].Margin = new Thickness(i == 0 ? 0 : 2, 6, i == all.Length - 1 ? 0 : 2, 0);
-            all[i].IsEnabled = Network.IsConnected;
+            all[i].IsEnabled = Network.IsConnected && !(Network.IsObserver && (all[i] == tx || all[i] == xc || all[i] == xca)); // 观察员只能收听
             Grid.SetColumn(all[i], i);
             buttons.Children.Add(all[i]);
         }

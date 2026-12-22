@@ -65,6 +65,7 @@ public sealed partial class VSCSFrequency
         get => transmit;
         set
         {
+            if (Network.IsObserver) value = false; // 观察员只能收听
             transmit = value;
             if (value && !receive) Receive = true;
             if (!value && (crossCouple || crossCoupleAcross)) { crossCouple = crossCoupleAcross = false; SpeakerChanged?.Invoke(this, EventArgs.Empty); }
@@ -81,6 +82,7 @@ public sealed partial class VSCSFrequency
         set
         {
             if (value && !transmit) Transmit = true;
+            value &= transmit;
             crossCoupleAcross = value;
             if (value) crossCouple = true;
             SpeakerChanged?.Invoke(this, EventArgs.Empty);
@@ -101,6 +103,7 @@ public sealed partial class VSCSFrequency
         set
         {
             if (value && !transmit) Transmit = true;
+            value &= transmit;
             crossCouple = value;
             if (!value) crossCoupleAcross = false;
             SpeakerChanged?.Invoke(this, EventArgs.Empty);
@@ -355,7 +358,7 @@ public static partial class Audio
     /// </summary>
     public static void Call(VSCSLine line, bool hot)
     {
-        if (line == null || !Mumble.IsConnected) return;
+        if (line == null || !Mumble.IsConnected || Network.IsObserver) return;
         if (line.State != VSCSLineStates.Closed) return;
         line.CallId = Guid.NewGuid().ToString("N")[..16];
         line.Hot = hot;

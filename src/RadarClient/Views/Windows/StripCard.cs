@@ -11,9 +11,10 @@ using vatsys.Plugin;
 namespace RadarClient.Views.Windows;
 
 /// <summary>
-/// 一张进程单，照 vatSys StripPanelDX.PaintStrip：分栏、定宽字段、箭头和外框；几何见 StripLayoutTemplate，整体按 Scale 缩放。
-/// 点击区域也与它相同：只有布局里写了点击动作的字段（以及插件字段、箭头）能点，区域是字段格子，文字更长时加宽到文字；
-/// 按下时反白，松开时才执行鼠标所在字段的动作，拖到空白处松开就是取消。空白处点击没有反应。
+/// 一张进程单。字段和分栏来自配置包 Strips.xml（几何见 StripLayoutTemplate，整体按 Scale 缩放）；
+/// 颜色、字体、圆角和细线用客户端主题（用户要求），配置包的颜色只按含义换成主题色，见 <see cref="StripTheme"/>。
+/// 点击区域照 vatSys StripPanelDX：只有布局里写了点击动作的字段（以及插件字段、箭头）能点，区域是字段格子，文字更长时加宽到文字；
+/// 指向时变亮、按下时用强调色，松开时才执行鼠标所在字段的动作，拖到空白处松开就是取消。空白处点击没有反应。
 /// 呼号中键（Strip_Extend）在原位弹出展开的进程单，由窗口负责（ExtendRequested）。
 /// </summary>
 internal sealed class StripCard : Control
@@ -28,14 +29,14 @@ internal sealed class StripCard : Control
 
     private readonly Track _track;
     private readonly StripCard? _source;
-    private readonly StripLayoutTemplate _layout;
+    private StripLayoutTemplate _layout;
     private readonly List<Hit> _hits = [];
-    private Rect? _depressed;
-    private double _banner, _scale = 1;
-    private static Typeface? _font;
+    private Rect? _depressed, _hover;
+    private double _banner, _scale = 1, _available;
+    private static Typeface? _font, _bold;
 
-    /// <summary>字体同雷达标注：Terminus 粗体，没装时用界面等宽字体。</summary>
-    private static Typeface Font => _font ??= new Typeface(new FontFamily("Terminus (TTF), " + TagMenus.MonoFont), FontStyle.Normal, FontWeight.Bold);
+    private static Typeface Font => _font ??= new Typeface(CrcToolWindow.Mono);
+    private static Typeface Bold => _bold ??= new Typeface(CrcToolWindow.Mono, FontStyle.Normal, FontWeight.SemiBold);
 
     /// <summary>source 不为空时是从那张进程单弹出的展开版，菜单和窗口以原来那张定位。</summary>
     public StripCard(Track track, StripCard? source = null)
@@ -62,13 +63,22 @@ internal sealed class StripCard : Control
         set { if (_scale != value) { _scale = value; Resize(); } }
     }
 
+    /// <summary>可用宽度（窗口像素）：比布局宽时伸展占满；0 = 布局原宽。</summary>
+    public double AvailableWidth
+    {
+        get => _available;
+        set { if (_available != value) { _available = value; Resize(); } }
+    }
+
     /// <summary>提示行占的高度（展开的进程单与原来的对齐用）。</summary>
     private void Resize()
     {
         _banner = SquawkWarning(_track.GetFDR()) == null ? 0 : BannerHeight;
+        double offset = _source == null && StripBoard.IsCocked(_track) ? CockedOffset * _scale : 0;
+        _layout = StripLayoutTemplate.Get(_source != null, (_available - offset) / _scale - 2);
         Width = (_layout.Size.Width + 2) * _scale;
         Height = (_layout.Size.Height + 2 + _banner) * _scale;
-        Margin = new Thickness(_source == null && StripBoard.IsCocked(_track) ? CockedOffset * _scale : 0, 0, 0, 0);
+        Margin = new Thickness(offset, 0, 0, 0);
         InvalidateVisual();
     }
 
@@ -81,41 +91,20 @@ internal sealed class StripCard : Control
         return $"应答机应为 {Code(fdr.AssignedSSRCode)}（现 {Code(r.ActualAircraft.TransponderCode)}）";
     }
 
-    /// <summary>vatSys StripPanelDX.SelectBrush：按航迹状态（插件可改航迹颜色）。</summary>
-    private IBrush StateBrush()
-    {
-        if (Plugins.GetCustomTrackColour(true, _track) is { } c) return new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
-        return Brush(Colours.GetColour(_track.State switch
-        {
-            MMI.HMIStates.Preactive => Colours.Identities.Preactive,
-            MMI.HMIStates.Announced => Colours.Identities.Announced,
-            MMI.HMIStates.HandoverIn or MMI.HMIStates.HandoverOut => Colours.Identities.Handover,
-            MMI.HMIStates.Jurisdiction => Colours.Identities.Jurisdiction,
-            MMI.HMIStates.PostJurisdiction => Colours.Identities.PostJurisdiction,
-            MMI.HMIStates.GhostJurisdiction => Colours.Identities.GhostJurisdiction,
-            _ => Colours.Identities.NonJurisdiction
-        }));
-    }
-    private static SolidColorBrush Brush(System.Drawing.Color c) => new(Color.FromArgb(c.A, c.R, c.G, c.B));
+    /// <summary>状态色：航迹状态对应的主题色；插件给航迹指定了颜色时用插件的。</summary>
+    private IBrush StateBrush() =>
+        Plugins.GetCustomTrackColour(true, _track) is { } c ? new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B)) : StripTheme.State(_track.State);
 
-    /// <summary>vatSys 的颜色属性：State / Default / 缺省用 fallback，其余为颜色标识或自定义颜色名。</summary>
-    private static IBrush Colour(XElement? colours, string key, Colours.Identities fallback)
-    {
-        var name = (string?)colours?.Attribute(key);
-        if (string.IsNullOrEmpty(name) || name is "State" or "Default") return Brush(Colours.GetColour(fallback));
-        if (Colours.CustomColourExists(name)) return Brush(Colours.GetCustomColour(name));
-        return Enum.TryParse(name, out Colours.Identities id) && id is not (Colours.Identities.Custom) ? Brush(Colours.GetColour(id)) : Brush(Colours.GetColour(fallback));
-    }
+    /// <summary>布局里写的颜色标识换成主题色；State / Default、自定义颜色名和没有对应含义的用 fallback。</summary>
+    private static IBrush? Colour(XElement? colours, string key, IBrush? fallback) =>
+        Enum.TryParse((string?)colours?.Attribute(key), out Colours.Identities id) ? StripTheme.Identity(id) ?? fallback : fallback;
 
-    private IBrush PluginColour(Colours.Identities id, CustomColour? rgb, IBrush fallback, IBrush state) => id switch
+    private static IBrush? PluginColour(Colours.Identities id, CustomColour? rgb, IBrush? fallback, IBrush state) => id switch
     {
-        Colours.Identities.Default => fallback,
         Colours.Identities.State => state,
-        Colours.Identities.Custom => rgb == null ? fallback : new SolidColorBrush(Color.FromArgb(rgb.A, rgb.R, rgb.G, rgb.B)),
-        _ => Brush(Colours.GetColour(id))
+        Colours.Identities.Custom when rgb != null => new SolidColorBrush(Color.FromArgb(rgb.A, rgb.R, rgb.G, rgb.B)),
+        _ => StripTheme.Identity(id) ?? fallback
     };
-
-    private static bool Same(IBrush a, IBrush b) => a is ISolidColorBrush x && b is ISolidColorBrush y && x.Color == y.Color;
 
     /// <summary>进程单上的航路点：最近飞过的一个点起（vatSys 从最后飞过的点开始列），带预计时间。</summary>
     private List<(string Name, Coordinate? Location, DateTime? Eto)> RoutePoints(FDP2.FDR fdr)
@@ -153,7 +142,7 @@ internal sealed class StripCard : Control
     private static double Advance(char c, double width) => c >= 0x2E80 ? width * 2 : width; // 中文占两格
 
     /// <summary>逐字按定宽画（vatSys DrawCharacters）。</summary>
-    private static void DrawCharacters(DrawingContext ctx, string text, Point at, bool large, IBrush brush)
+    private static void DrawCharacters(DrawingContext ctx, string text, Point at, bool large, bool bold, IBrush brush)
     {
         double width = large ? StripLayoutTemplate.LargeCharWidth : StripLayoutTemplate.CharWidth;
         double height = large ? StripLayoutTemplate.LargeCharHeight : StripLayoutTemplate.CharHeight;
@@ -163,8 +152,8 @@ internal sealed class StripCard : Control
             double advance = Advance(c, width);
             if (c != ' ')
             {
-                var glyph = new FormattedText(c.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, large ? 18 : 16, brush);
-                ctx.DrawText(glyph, new Point(x + (advance - glyph.Width) / 2, at.Y - 1 + (height - glyph.Height) / 2));
+                var glyph = new FormattedText(c.ToString(), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, bold ? Bold : Font, large ? 16 : 13, brush);
+                ctx.DrawText(glyph, new Point(x + (advance - glyph.Width) / 2, at.Y + (height - glyph.Height) / 2));
             }
             x += advance;
         }
@@ -184,32 +173,30 @@ internal sealed class StripCard : Control
         if ((warning == null) != (_banner == 0)) Avalonia.Threading.Dispatcher.UIThread.Post(Resize);
         using var scale = ctx.PushTransform(Matrix.CreateTranslation(1, 1 + _banner) * Matrix.CreateScale(_scale, _scale));
         var state = StateBrush();
-        IBrush stripText = Brush(Colours.GetColour(Colours.Identities.StripText)), stripBack = Brush(Colours.GetColour(Colours.Identities.StripBackground));
-        // 分栏：背景、边框都按分栏颜色（vatSys PaintStripLayoutSection：边框用前景色，2 像素）
-        ctx.FillRectangle(stripBack, new Rect(_layout.Size));
-        foreach (var section in _layout.Sections)
+        bool selected = MMI.SelectedTrack == _track;
+        // 卡片：圆角、1 像素细线；分栏之间只画分隔线（线落在半像素上才清晰）
+        var card = new RoundedRect(new Rect(0.5, 0.5, _layout.Size.Width, _layout.Size.Height), StripTheme.Radius);
+        ctx.DrawRectangle(StripTheme.Back, null, card);
+        if (selected) ctx.DrawRectangle(StripTheme.Selected, null, card);
+        using (ctx.PushClip(card))
         {
-            ctx.FillRectangle(Colour(section.Colours, "BackColour", Colours.Identities.StripBackground), section.Bounds);
-            DrawBorder(ctx, section.Bounds, section.Border, Colour(section.Colours, "Colour", Colours.Identities.StripText), 2);
+            foreach (var section in _layout.Sections)
+            {
+                var bounds = section.Bounds.Translate(new Vector(0.5, 0.5));
+                if (Colour(section.Colours, "BackColour", null) is { } back) ctx.FillRectangle(back, section.Bounds);
+                DrawBorder(ctx, bounds, section.Border, StripTheme.Line);
+            }
+            ctx.FillRectangle(state, new Rect(0, 0, 3, _layout.Size.Height + 1)); // 左侧状态色条
         }
         var route = RoutePoints(fdr);
         foreach (var cell in _layout.Cells)
         {
             var item = cell.Item;
             var type = (string?)item.Attribute("Type") ?? "";
-            IBrush fg, bg, border;
-            if (cell.Colours != null)
-            {
-                fg = Colour(cell.Colours, "Colour", Colours.Identities.StripText);
-                bg = Colour(cell.Colours, "BackColour", Colours.Identities.StripBackground);
-                border = Colour(cell.Colours, "BorderColour", Colours.Identities.StripText);
-            }
-            else
-            {
-                fg = type is "DesignationArea" or "Callsign" or "CFL" ? state : stripText;
-                bg = stripBack;
-                border = stripText;
-            }
+            IBrush fg = Colour(cell.Colours, "Colour", type is "DesignationArea" or "Callsign" or "CFL" ? state
+                : StripTheme.IsSecondary(type) ? StripTheme.Muted : StripTheme.Text)!;
+            IBrush? bg = Colour(cell.Colours, "BackColour", null);
+            IBrush border = Colour(cell.Colours, "BorderColour", StripTheme.FieldLine)!;
             Enum.TryParse(((string?)item.Attribute("Border"))?.Replace(' ', ','), out BorderFlags flags);
             if (type == "DesignationArea")
             {
@@ -219,27 +206,32 @@ internal sealed class StripCard : Control
             }
             if (type == "") // StripSeparatorItem
             {
-                if (!Same(bg, stripBack)) ctx.FillRectangle(bg, cell.Bounds);
-                DrawBorder(ctx, cell.Bounds, flags, border, 1);
+                if (bg != null) ctx.FillRectangle(bg, cell.Bounds);
+                DrawBorder(ctx, cell.Bounds, flags, border);
                 continue;
             }
             string? value = Value(type, fdr, route, item);
             CustomStripItem? custom = null;
             var plugin = MMI.ClickspotTypes.Null;
+            // 自带的无线电呼号表优先，表里没有的再问插件
+            if (type == "STRIPCALLSIGN_TELEPHONY" && Telephony.For(fdr.Callsign) is { Length: > 0 } telephony) value = telephony;
             if (value == null && (custom = Plugins.GetCustomStripItem(type, _track, fdr, _track.GetRadarTrack())) != null)
             {
                 value = custom.Text;
-                fg = PluginColour(custom.ForeColourIdentity, custom.CustomForeColour, fg, state);
+                fg = PluginColour(custom.ForeColourIdentity, custom.CustomForeColour, fg, state)!;
                 bg = PluginColour(custom.BackColourIdentity, custom.CustomBackColour, bg, state);
-                border = PluginColour(custom.BorderColourIdentity, custom.CustomBorderColour, border, state);
+                border = PluginColour(custom.BorderColourIdentity, custom.CustomBorderColour, border, state)!;
                 flags = custom.Border;
                 plugin = MMI.ClickspotTypes.Label_Custom_Item;
             }
             value ??= type switch { "LABEL_ITEM_CFL_METRIC" => Metric(Math.Max(fdr.CFLLower, fdr.CFLUpper)),
                 "LABEL_ITEM_RFL_METRIC" => Metric(fdr.RFL), _ => "" };
-            int max = StripLayoutTemplate.Number(item, "MaxLength", 0);
-            if (max > 0 && value.Length > max) value = value[..(max - 1)] + (type == "Point" ? "+" : "*");
             bool large = StripLayoutTemplate.IsLarge(item);
+            int max = StripLayoutTemplate.Number(item, "MaxLength", 0);
+            // 文字栏伸展后多显示一些
+            if (max > 0 && StripLayoutTemplate.IsFreeText(type))
+                max = Math.Max(max, (int)(cell.Bounds.Width / (large ? StripLayoutTemplate.LargeCharWidth : StripLayoutTemplate.CharWidth)));
+            if (max > 0 && value.Length > max) value = value[..(max - 1)] + (type == "Point" ? "+" : "*");
             // 有文字时底色和边框只围住文字；点击区域是整格，文字更长时加宽（vatSys PaintStripItem）
             Rect box = cell.Bounds, area = cell.Bounds;
             if (value.Length > 0)
@@ -248,21 +240,22 @@ internal sealed class StripCard : Control
                     large ? StripLayoutTemplate.LargeCharHeight : StripLayoutTemplate.CharHeight));
                 area = area.WithWidth(Math.Max(area.Width, box.Width));
             }
-            bool depressed = _depressed is { } d && d.Intersects(area);
-            if (depressed || !Same(bg, stripBack)) ctx.FillRectangle(depressed ? stripText : bg, box);
-            DrawCharacters(ctx, value, cell.Bounds.TopLeft, large, depressed ? bg : fg);
-            DrawBorder(ctx, box, flags, depressed ? bg : border, 1);
+            if (bg != null) ctx.DrawRectangle(bg, null, box, 2, 2);
+            // 指向和按下的是整个可点区域
+            if (_depressed == area) ctx.DrawRectangle(StripTheme.Pressed, null, area.Inflate(new Thickness(2, 1)), 3, 3);
+            else if (_hover == area) ctx.DrawRectangle(StripTheme.Hover, null, area.Inflate(new Thickness(2, 1)), 3, 3);
+            DrawCharacters(ctx, value, cell.Bounds.TopLeft, large, large || type is "Callsign" or "CFL", fg);
+            DrawBorder(ctx, box, flags, border);
             var hit = new Hit(area, cell, custom, Spot(item, "Left", plugin), Spot(item, "Middle", plugin), Spot(item, "Right", plugin));
             if (hit.Left != MMI.ClickspotTypes.Null || hit.Middle != MMI.ClickspotTypes.Null || hit.Right != MMI.ClickspotTypes.Null) _hits.Add(hit);
         }
-        // 外框 2 像素：选中时为状态色（vatSys PaintStrip）
-        ctx.DrawRectangle(null, new Pen(MMI.SelectedTrack == _track ? state : stripText, 2), new Rect(_layout.Size));
+        ctx.DrawRectangle(null, new Pen(selected ? StripTheme.SelectedLine : StripTheme.CardLine), card);
         if (warning != null)
         {
-            var text = new FormattedText(warning, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface.Default, 11, stripBack);
+            var text = new FormattedText(warning, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 11, StripTheme.OnWarning);
             double x = _layout.Cells.FirstOrDefault(c => (string?)c.Item.Attribute("Type") == "Callsign")?.Bounds.X ?? 0;
-            ctx.FillRectangle(Brush(Colours.GetColour(Colours.Identities.Warning)), new Rect(x, -_banner - 1, text.Width + 6, _banner));
-            ctx.DrawText(text, new Point(x + 3, -_banner - 1 + (_banner - text.Height) / 2));
+            ctx.DrawRectangle(StripTheme.Warning, null, new Rect(x, -_banner - 1, text.Width + 8, _banner), 3, 3);
+            ctx.DrawText(text, new Point(x + 4, -_banner - 1 + (_banner - text.Height) / 2));
         }
     }
 
@@ -271,7 +264,7 @@ internal sealed class StripCard : Control
     {
         var c = r.Center;
         double? track = _track.GetRadarTrack() is { } radar && fdr.State >= FDP2.FDR.FDRStates.STATE_COORDINATED ? radar.Heading : null;
-        const double w = 14;
+        const double w = 9;
         Point[] pts = track switch
         {
             null => [new(c.X, c.Y - w), new(c.X + w, c.Y), new(c.X, c.Y + w), new(c.X - w, c.Y)],
@@ -282,13 +275,13 @@ internal sealed class StripCard : Control
         };
         var geo = new PolylineGeometry(pts, true);
         if (MMI.SelectedTrack == _track) ctx.DrawGeometry(brush, null, geo);
-        else ctx.DrawGeometry(null, new Pen(brush, 2), geo);
+        else ctx.DrawGeometry(null, new Pen(brush, 1.5, lineJoin: PenLineJoin.Round), geo);
     }
 
-    private static void DrawBorder(DrawingContext ctx, Rect r, BorderFlags flags, IBrush brush, double width)
+    private static void DrawBorder(DrawingContext ctx, Rect r, BorderFlags flags, IBrush brush)
     {
         if (flags == BorderFlags.None) return;
-        var pen = new Pen(brush, width);
+        var pen = new Pen(brush);
         if (flags == BorderFlags.All) { ctx.DrawRectangle(null, pen, r); return; }
         if (flags.HasFlag(BorderFlags.Top)) ctx.DrawLine(pen, r.TopLeft, r.TopRight);
         if (flags.HasFlag(BorderFlags.Bottom)) ctx.DrawLine(pen, r.BottomLeft, r.BottomRight);
@@ -350,6 +343,20 @@ internal sealed class StripCard : Control
         base.OnPointerMoved(e);
         var p = e.GetCurrentPoint(this).Properties;
         if (p.IsLeftButtonPressed || p.IsMiddleButtonPressed || p.IsRightButtonPressed) Depress(e.GetPosition(this));
+        else SetHover(HitAt(e.GetPosition(this))?.Area);
+    }
+
+    protected override void OnPointerExited(PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        SetHover(null);
+    }
+
+    private void SetHover(Rect? area)
+    {
+        if (_hover == area) return;
+        _hover = area;
+        InvalidateVisual();
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
@@ -424,7 +431,7 @@ internal sealed class StripCard : Control
                 anchor.Resize();
                 break;
             case MMI.ClickspotTypes.Strip_Delete:
-                // vatSys：确认后隐藏（设置 → 进程单 → 恢复隐藏）；在展开的进程单上先收起
+                // vatSys：确认后隐藏（窗口 → 进程单 → 恢复隐藏的进程单）；在展开的进程单上先收起
                 if (_source != null) ExtendRequested?.Invoke(this);
                 if (TopLevel.GetTopLevel(anchor) is Window owner) _ = ConfirmHide(owner, fdr?.Callsign ?? _track.Callsign);
                 break;

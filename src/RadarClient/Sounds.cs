@@ -13,7 +13,7 @@ public enum ClientSound
 }
 
 /// <summary>
-/// 播放提示音。开关同 CRC 的“常规设置”：移交提示音、管制员聊天提示音，另加总开关（设置 → 声音）。
+/// 播放提示音。开关同 CRC 的“常规设置”：移交提示音、管制员聊天提示音，另加总开关（设置 → 常规）。
 /// Windows 用 winmm PlaySound 异步播放（新声音打断旧声音，同 CRC 一次一个）；其他系统尝试 paplay / aplay / afplay。
 /// 文件不存在时不出声，也不报错。
 /// </summary>
@@ -69,7 +69,7 @@ public static class Sounds
     private static extern bool PlaySound(string pszSound, IntPtr hmod, uint fdwSound);
 }
 
-/// <summary>客户端自己的设置（设置 → 常规、声音、进程单等），存 client-settings.json。</summary>
+/// <summary>客户端自己的设置（设置 → 常规、进程单等），存 client-settings.json。</summary>
 public sealed class ClientSettings
 {
     public bool SoundsEnabled { get; set; } = true;
@@ -77,8 +77,14 @@ public sealed class ClientSettings
     public bool AtcChatSound { get; set; } = true;
     public bool FlashPostJurisdiction { get; set; } = true;
 
-    /// <summary>连线时在雷达左上角显示范围内机场的风和修正海压。</summary>
+    /// <summary>连线时在雷达上显示范围内机场的风和修正海压；字号和位置（雷达画面像素，右键拖动）。</summary>
     public bool ShowRangeWeather { get; set; } = true;
+    public const int DefaultWeatherFontSize = 18, DefaultWeatherPosition = 8;
+    public int WeatherFontSize { get; set; } = DefaultWeatherFontSize;
+    public double WeatherX { get; set; } = DefaultWeatherPosition;
+    public double WeatherY { get; set; } = DefaultWeatherPosition;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int EffectiveWeatherFontSize => Math.Clamp(WeatherFontSize, 8, 48);
 
     /// <summary>确认提示（CRC General Settings）：断开连接、关闭程序、在线时关闭程序。</summary>
     public bool ConfirmDisconnect { get; set; } = true;
@@ -107,6 +113,9 @@ public sealed class ClientSettings
     /// <summary>各进程单窗口上次的位置（屏幕像素）和大小，键同 OpenWindow 的窗口名。</summary>
     public Dictionary<string, WindowPlacement> StripWindows { get; set; } = new();
     public sealed record WindowPlacement(int X, int Y, double Width, double Height);
+
+    /// <summary>地面窗口机场输入框的历史，最新在前（GroundAirportBox，最多 15 个）。</summary>
+    public List<string> GroundAirports { get; set; } = new();
 
     private static string FilePath => Path.Combine(vatsys.Helpers.GetClientDataFolder(), "client-settings.json");
     private static ClientSettings? _current;

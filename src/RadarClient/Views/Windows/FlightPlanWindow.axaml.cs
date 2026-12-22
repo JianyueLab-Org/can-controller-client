@@ -25,7 +25,7 @@ public partial class FlightPlanWindow : Window
 
     private TextBox[] SystemFields => new[] { SSRField, OPDATAField, prlField, cflField };
 
-    private static bool CanEdit => Network.ValidATC || (!Traffic.IsNetworkTraffic && Traffic.SimulationEnabled);
+    private static bool CanEdit => Network.IsRealATC || (!Traffic.IsNetworkTraffic && Traffic.SimulationEnabled);
 
     public FlightPlanWindow()
     {
@@ -70,7 +70,7 @@ public partial class FlightPlanWindow : Window
         ACIDField.Text = fdr.Callsign;
         bool mayEdit = CanEdit && (fdr.HavePermission || !fdr.IsTracked);
         CREATEButton.IsEnabled = MODButton.IsEnabled = mayEdit;
-        bool accept = Network.ValidATC || (!Traffic.IsNetworkTraffic && Traffic.SimulationEnabled);
+        bool accept = Network.IsRealATC || (!Traffic.IsNetworkTraffic && Traffic.SimulationEnabled);
         switch (fdr.State)
         {
             case FDP2.FDR.FDRStates.STATE_INACTIVE:

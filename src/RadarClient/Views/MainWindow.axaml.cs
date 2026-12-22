@@ -83,24 +83,10 @@ public partial class MainWindow : Window
         Voice.VoiceEngine.Instance.Initialize();
         Voice.PttInput.Start();
         Voice.PttInput.AttachWindow(this);
-        Account.Navigraph.StateChanged += OnNavigraphStateChanged;
-        UpdateNavigraphMenu();
         await Vm.LoadInitialProfileAsync();
     }
 
     // ---------- Navigraph（vatSys MainForm 的 NavigraphOIDC 部分） ----------
-
-    private void OnNavigraphStateChanged(object? sender, EventArgs e) => Dispatcher.UIThread.Post(UpdateNavigraphMenu);
-
-    /// <summary>vatSys SetNavigraphMenuItems：登录中不可点；已关联显示“取消关联（用户名）”，检查更新只在已关联时可用。</summary>
-    private void UpdateNavigraphMenu()
-    {
-        NavigraphLinkMenu.IsEnabled = !Account.Navigraph.SigningIn;
-        NavigraphLinkMenu.Header = Account.Navigraph.SigningIn ? "正在登录…"
-            : Account.Navigraph.SignedIn ? $"取消关联 Navigraph 账号（{Account.Navigraph.SignedInAs}）"
-            : "关联 Navigraph 账号…";
-        NavigraphCheckMenu.IsEnabled = Account.Navigraph.SignedIn && !Account.Navigraph.SigningIn;
-    }
 
     private Windows.NavigraphWindow? OpenNavigraph()
     {
@@ -110,16 +96,8 @@ public partial class MainWindow : Window
         return window;
     }
 
-    private async void OnNavigraphLink(object? sender, RoutedEventArgs e)
-    {
-        if (OpenNavigraph() is not { } window || Account.Navigraph.SignedIn) return; // 已关联：在窗口里点“取消关联”（要确认）
-        await window.LinkAsync();
-    }
-
-    private async void OnNavigraphCheck(object? sender, RoutedEventArgs e)
-    {
-        if (OpenNavigraph() is { } window) await window.CheckAsync(quiet: false);
-    }
+    /// <summary>设置 → Navigraph…：关联 / 取消关联和检查更新都在窗口里。</summary>
+    private void OnNavigraph(object? sender, RoutedEventArgs e) => OpenNavigraph();
 
     /// <summary>
     /// vatSys TryNavigraphSignIn：启动时用保存的令牌静默登录并检查；有新数据时问“下载并重启？”。
@@ -182,8 +160,8 @@ public partial class MainWindow : Window
             if (t.GetRadarTrack() is { } rt) vatsys.Plugin.Plugins.OnRadarTrackUpdate(rt);
         }
         _trafficTimer.Start();
-        // 同 CRC 默认布局：启动后打开消息、管制员列表、语音开关
-        foreach (var name in new[] { "MessagesWindow", "ControllerListWindow", VoicePanelName })
+        // 启动后默认打开消息、管制员列表、语音面板（同 CRC 默认布局）和全部进程单（用户要求）
+        foreach (var name in new[] { "MessagesWindow", "ControllerListWindow", VoicePanelName, "StripWindow" })
             if (!_openWindows.ContainsKey(name)) OpenWindow(name);
         // 与 vatSys 一样，加载过程中有错误就打开错误窗口
         if (Errors.Current.Count > 0) OpenWindow("ErrorWindow");
@@ -222,22 +200,40 @@ public partial class MainWindow : Window
         Vm.RangeText = Asd.Range.ToString();
     }
 
-    /// <summary>设置 → 可见中心 → 自动（vatSys automaticToolStripMenuItem）：中心回到席位默认中心。</summary>
-    private void OnVisAuto(object? sender, RoutedEventArgs e)
-    {
-        VisibilityCenters.SetAuto(true);
-        VisibilityCenters.UpdateAuto(Asd.DisplayPosition?.DefaultCenter ?? Asd.DisplayCentre);
-        VisAutoMenu.IsChecked = true;
-        VisManualMenu.IsChecked = false;
-        Asd.InvalidateVisual();
-    }
-
-    /// <summary>设置 → 可见中心 → 显示可见中心：在雷达上画中心和可见范围圈（勾选保持显示）。</summary>
+    /// <summary>地图 → 可见范围圈：在雷达上画中心和可见范围圈（勾选保持显示）。</summary>
     private void OnVisShow(object? sender, RoutedEventArgs e)
     {
         MMI.VisCenters = VisShowMenu.IsChecked;
         Asd.InvalidateVisual();
     }
+
+    /// <summary>点顶部席位 / 呼号：打开席位菜单。</summary>
+    private void OnPositionTapped(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+        MainMenu.Open();
+        PositionsMenu.Open();
+    }
+
+    /// <summary>席位菜单打开时勾选当前席位。</summary>
+    private void OnPositionsOpened(object? sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.Source, PositionsMenu)) return;
+        foreach (var item in AllItems(PositionsMenu))
+            if (item.Tag is VPosition p) item.IsChecked = p == Asd.DisplayPosition;
+    }
+
+    private void OnVoiceOpened(object? sender, RoutedEventArgs e)
+    {
+        // 快捷键标在选中的那个面板上
+        var advanced = ClientSettings.Current.AdvancedVoicePanel;
+        LandlineMenu.IsChecked = advanced;
+        VoiceSwitchMenu.IsChecked = !advanced;
+        LandlineMenu.InputGesture = advanced ? VoiceGesture : null;
+        VoiceSwitchMenu.InputGesture = advanced ? null : VoiceGesture;
+    }
+
+    private static readonly KeyGesture VoiceGesture = new(Key.I, KeyModifiers.Control);
 
     /// <summary>工具 → 拉线（vatSys brlToolStripMenuItem，方位距离线）。</summary>
     private void OnBrl(object? sender, RoutedEventArgs e) => Asd.BeginBrlFromMenu();
@@ -262,24 +258,15 @@ public partial class MainWindow : Window
         Asd.ShowWeather = ClientSettings.Current.ShowRangeWeather;
         if (RangeWeather.Tick(Asd.ShowWeather, DateTime.UtcNow)) Asd.InvalidateVisual();
         Vm.Frequency = FrequencyText();
+        if (Telephony.Refresh()) Windows.StripBoard.Notify(); // 呼号表改过：进程单重画
         CheckEmergencies();
     }
 
-    /// <summary>
-    /// vatSys freqToolStripMenuItem 显示 Network.TransmittingFrequencies；未开频时是 199.998。
-    /// 这里列出全部发射频率（主频率在前），只有一个时与 vatSys 相同。
-    /// </summary>
-    private static string FrequencyText()
+    /// <summary>左上角始终显示本席主频率（用户要求），不随语音面板的发射选择变化；观察员、没有频率的席位显示 199.998。</summary>
+    private string FrequencyText()
     {
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        var list = new List<string>();
-        if (CanFsd.State == CanFsdState.Connected && Network.PrimaryFrequencySet) list.Add(Network.PrimaryMHz.ToString("0.000", inv));
-        foreach (var f in Audio.VSCSFrequencies.Where(f => f.Transmit))
-        {
-            var text = (f.GetFSDFrequency() / 1000m + 100m).ToString("0.000", inv);
-            if (!list.Contains(text)) list.Add(text);
-        }
-        return list.Count == 0 ? "199.998" : string.Join("  ", list);
+        var mhz = Network.StationFrequency(Asd.DisplayPosition);
+        return (mhz > 0 ? mhz : 199.998m).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>左上角：连线后显示登录呼号（用户要求），未连线时显示席位名（vatSys positionToolStripDisplay）。</summary>
@@ -351,9 +338,11 @@ public partial class MainWindow : Window
             item.Click += (_, _) => OpenWindow(key);
             StripWindowsMenu.Items.Add(item);
         }
+        var restore = new MenuItem { Header = "恢复隐藏的进程单" };
+        restore.Click += (_, _) => Windows.StripBoard.RestoreHidden();
+        StripWindowsMenu.Items.Add(new Separator());
+        StripWindowsMenu.Items.Add(restore);
     }
-
-    private void OnRestoreStrips(object? sender, RoutedEventArgs e) => Windows.StripBoard.RestoreHidden();
 
     private void OnLabelOption(object? sender, RoutedEventArgs e)
     {
@@ -364,13 +353,19 @@ public partial class MainWindow : Window
         RedrawAsd();
     }
 
-    /// <summary>工具菜单打开时同步按键改过的开关（快速查看 → 禁用过滤）和抑制列表。</summary>
+    /// <summary>工具菜单打开时同步按键改过的开关（快速查看）、当前的按键和抑制列表。</summary>
     private void OnToolsOpened(object? sender, RoutedEventArgs e)
     {
         if (!ReferenceEquals(e.Source, ToolsMenu)) return;
         QuicklookAllMenu.IsChecked = MMI.QuicklookAll;
+        QuicklookAllMenu.InputGesture = Gesture("QuickLook");
+        BrlMenu.InputGesture = Gesture("BRL");
         FillInhibitedMenu();
     }
+
+    /// <summary>键盘设置里该命令当前的按键，没有设置时不显示。</summary>
+    private static KeyGesture? Gesture(string command) =>
+        KeyCommands.Get(command) is { Key: not Key.None } k ? new KeyGesture(k.Key, k.Modifiers) : null;
 
     /// <summary>vatSys UpdateInhibitList：列出被抑制的航班，点击解除抑制。</summary>
     private void FillInhibitedMenu()
@@ -413,10 +408,11 @@ public partial class MainWindow : Window
     private async Task<bool> ConfirmLeaveOnline(string title, string message) =>
         CanFsd.State == CanFsdState.Disconnected || await Windows.GenericConfirmationWindow.Show(this, title, message);
 
-    /// <summary>设置 → 席位：有分组的 ASD 席位放进分组子菜单（按组名排序），无分组的直接列出。</summary>
+    /// <summary>席位菜单：固定项之后，有分组的 ASD 席位放进分组子菜单（按组名排序），无分组的直接列出。</summary>
     private void BuildPositionsMenu()
     {
-        PositionsMenu.Items.Clear();
+        int first = PositionsMenu.Items.IndexOf(PositionsSeparator) + 1;
+        while (PositionsMenu.Items.Count > first) PositionsMenu.Items.RemoveAt(first);
         foreach (var (group, positions) in PositionGroups.All())
         {
             var target = PositionsMenu.Items;
@@ -432,7 +428,7 @@ public partial class MainWindow : Window
 
     private MenuItem PositionItem(VPosition p)
     {
-        var item = new MenuItem { Header = MenuText(p.Name) };
+        var item = new MenuItem { Header = MenuText(p.Name), Tag = p, ToggleType = MenuItemToggleType.Radio };
         item.Click += (_, _) => LoadPosition(p);
         return item;
     }
@@ -440,7 +436,7 @@ public partial class MainWindow : Window
     /// <summary>地图：按文件夹分组（无文件夹的直接列出），文件夹和地图各自按名称排序，只列 ASD 类地图。</summary>
     private void BuildMapsMenu()
     {
-        // 保留前三个固定项（动态填充、地形高度、分隔线）
+        // 保留前三个固定项（动态填充、可见范围圈、分隔线）；SectorTheme 插件也按三项算
         while (MapsMenu.Items.Count > 3) MapsMenu.Items.RemoveAt(3);
 
         var maps = DisplayMaps.Maps.Where(m => m.Category == DisplayMaps.MapCategories.ASD).ToList();
@@ -464,20 +460,22 @@ public partial class MainWindow : Window
                 target.Add(item);
             }
         }
-        // 打开菜单时同步勾选状态（切换席位会改变可见地图）
+        // 打开菜单时同步勾选状态（切换席位会改变可见地图，可见中心窗口会打开范围圈）
         MapsMenu.SubmenuOpened -= SyncMapChecks;
         MapsMenu.SubmenuOpened += SyncMapChecks;
     }
 
     private void SyncMapChecks(object? sender, RoutedEventArgs e)
     {
-        // 递归：插件可能把地图菜单分成多级（SectorTheme）
-        static IEnumerable<MenuItem> All(ItemsControl root) =>
-            root.Items.OfType<MenuItem>().SelectMany(i => All(i).Prepend(i));
-        foreach (var item in All(MapsMenu))
+        VisShowMenu.IsChecked = MMI.VisCenters;
+        foreach (var item in AllItems(MapsMenu))
             if (item.Tag is DisplayMaps.Map map)
                 item.IsChecked = Asd.IsMapVisible(map);
     }
+
+    /// <summary>菜单下各级的全部菜单项（插件可能把地图菜单分成多级，如 SectorTheme）。</summary>
+    private static IEnumerable<MenuItem> AllItems(ItemsControl root) =>
+        root.Items.OfType<MenuItem>().SelectMany(i => AllItems(i).Prepend(i));
 
     /// <summary>管辖扇区等全局显示状态变化后重画所有雷达显示。</summary>
     public void RedrawAsd()
@@ -565,6 +563,12 @@ public partial class MainWindow : Window
 #endif
         if (window is Windows.IHostWindow hw && (vatsys.Profile.Loaded || window is Windows.PluginCatalogWindow))
             hw.Load(this);
+        // 标为可调大小但没有边缘手柄的窗口（没有系统边框，拖不动）补上手柄
+        if (window is { CanResize: true, Content: Control content } && !(content is Panel panel && panel.Children.OfType<ResizeGrips>().Any()))
+        {
+            window.Content = null;
+            window.Content = new Panel { Children = { content, new ResizeGrips() } };
+        }
         window.Closed += (_, _) => _openWindows.Remove(name);
         _openWindows[name] = window;
         window.Show(this);

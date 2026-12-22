@@ -53,7 +53,7 @@ public static partial class FDP2
     private static bool Permit(FDR fdr)
     {
         if (fdr.HavePermission) return true;
-        Errors.Add(new Exception("只有本席已接管或无人接管的航班才能修改标牌。"), fdr.Callsign);
+        Errors.Add(new Exception(Network.IsObserver ? Network.ObserverMessage : "只有本席已接管或无人接管的航班才能修改标牌。"), fdr.Callsign);
         return false;
     }
 

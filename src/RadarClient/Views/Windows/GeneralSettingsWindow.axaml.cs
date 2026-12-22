@@ -23,7 +23,7 @@ public partial class GeneralSettingsWindow : Window
     private Capture? _capture;
     private Key _pendingModifier = Key.None;
     private Key _selectKey;
-    private bool _closed;
+    private bool _closed, _resetWeather;
 
     public GeneralSettingsWindow()
     {
@@ -51,6 +51,9 @@ public partial class GeneralSettingsWindow : Window
         _selectKey = Enum.TryParse<Key>(s.AircraftSelectKey, out var key) && key != Key.None ? key : Key.Tab;
         FillSizes(ControllerFontBox, s.ControllerListFontSize);
         FillSizes(MessagesFontBox, s.MessagesFontSize);
+        WeatherFontBox.ItemsSource = new[] { 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36 }.Append(s.EffectiveWeatherFontSize).Distinct().Order().ToList();
+        WeatherFontBox.SelectedItem = s.EffectiveWeatherFontSize;
+        WeatherResetButton.Click += (_, _) => { _resetWeather = true; WeatherResetButton.IsEnabled = false; };
 
         // 录入按键时不能经过输入法（否则中文输入法下都是 ImeProcessed）
         foreach (var button in new[] { SelectKeyButton, Ptt1Set, Ptt2Set }) InputMethod.SetIsInputMethodEnabled(button, false);
@@ -207,6 +210,10 @@ public partial class GeneralSettingsWindow : Window
         s.AircraftSelectKey = _selectKey.ToString();
         if (ControllerFontBox.SelectedItem is int listSize) s.ControllerListFontSize = listSize;
         if (MessagesFontBox.SelectedItem is int messagesSize) s.MessagesFontSize = messagesSize;
+        if (WeatherFontBox.SelectedItem is int weatherSize) s.WeatherFontSize = weatherSize;
+        if (_resetWeather) s.WeatherX = s.WeatherY = ClientSettings.DefaultWeatherPosition;
+        _resetWeather = false;
+        WeatherResetButton.IsEnabled = true;
         s.Save();
         ClientSettings.NotifyApplied();
 

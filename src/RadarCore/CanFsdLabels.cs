@@ -36,6 +36,14 @@ public static partial class CanFsd
         }
     }
 
+    /// <summary>同 <see cref="Connected"/>，但观察员不能用：接管移交、标牌数据、改计划都从这里取会话，插件也绕不过。</summary>
+    private static Session ConnectedController()
+    {
+        var session = Connected();
+        if (session.Login.Facility == 0) throw new InvalidOperationException(ObserverMessage);
+        return session;
+    }
+
     private static void CheckLabel(string aircraft, IReadOnlyList<(string Kind, string Value)> items)
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
@@ -50,7 +58,7 @@ public static partial class CanFsd
     {
         CheckLabel(aircraft, items);
         if (items.Count == 0) return Task.CompletedTask;
-        var session = Connected();
+        var session = ConnectedController();
         string me = session.Login.Callsign;
         return session.ConfirmedCommandAsync(string.Join("\r\n", items.Select(i => $"$CQ{me}:@94835:{i.Kind}:{aircraft}:{i.Value}")), items.Count);
     }
@@ -63,7 +71,7 @@ public static partial class CanFsd
         if (!ValidCallsign(controller)) return;
         CheckLabel(aircraft, items);
         Session session;
-        try { session = Connected(); } catch (InvalidOperationException) { return; }
+        try { session = ConnectedController(); } catch (InvalidOperationException) { return; }
         string me = session.Login.Callsign;
         var lines = new List<string>();
         if (iHave) lines.Add($"#PC{me}:{controller}:CCP:IH:{aircraft}");
@@ -91,7 +99,7 @@ public static partial class CanFsd
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
         if (route == null || route.IndexOf(':') >= 0 || HasControl(route)) throw new ArgumentException("航路含无效字符。");
-        var session = Connected();
+        var session = ConnectedController();
         if (!session.PlanBodies.TryGetValue(aircraft, out var body)) throw new InvalidOperationException("尚未收到该航班的飞行计划。");
         var amended = body.ToArray();
         amended[^1] = route;
@@ -108,7 +116,7 @@ public static partial class CanFsd
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
         if (fields == null || fields.Length != 15) throw new ArgumentException("飞行计划字段数目不对。");
-        var session = Connected();
+        var session = ConnectedController();
         session.PlanBodies.TryGetValue(aircraft, out var old);
         var body = fields.Select((v, i) => v ?? (old != null ? old[i] : "")).ToArray();
         foreach (var v in body)

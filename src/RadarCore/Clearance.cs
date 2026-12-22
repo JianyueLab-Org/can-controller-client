@@ -385,6 +385,7 @@ public static class CanClearance
     public static async Task IssueAsync(ClearanceProposal p, int initialClimb, int squawk = -1)
     {
         var fdr = p.Flight;
+        if (Network.IsObserver) throw new InvalidOperationException(Network.ObserverMessage);
         if (!fdr.HavePermission) throw new InvalidOperationException("本席没有修改该航班的权限（他席跟踪中）。");
         var route = BuildRoute(fdr, p.Runway, p.Sid?.Name);
         if (route != fdr.Route)
@@ -405,6 +406,7 @@ public static class CanClearance
     /// <summary>只改巡航高度：联机以 $AM 发服务器（其余字段沿用服务器的计划），确认后改本地。</summary>
     public static async Task SetRflAsync(FDP2.FDR fdr, int feet)
     {
+        if (Network.IsObserver) throw new InvalidOperationException(Network.ObserverMessage);
         if (!fdr.HavePermission) throw new InvalidOperationException("本席没有修改该航班的权限（他席跟踪中）。");
         if (Traffic.IsNetworkTraffic)
         {
