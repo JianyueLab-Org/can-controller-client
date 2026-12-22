@@ -118,7 +118,8 @@ public partial class AsdView
         _animated = false;
         // vatSys 在航迹符号之后画标牌，防止后续符号覆盖标牌字段。
         var labels = new List<(Track Track, Point Position, Labels.LabelContainer Layout, Color Color)>();
-        foreach (var track in Traffic.Tracks)
+        // 后画的在上面：按状态排序（同 vatSys ASDControlDX），本席管辖始终在最上层；点击也按此顺序命中。
+        foreach (var track in Traffic.Tracks.OrderBy(t => t.State == MMI.HMIStates.Jurisdiction ? int.MaxValue : (int)t.State))
         {
             var radar = track.GetRadarTrack();
             if (radar?.LatLong == null || (IsGround && radar.Cancelled)) continue;
@@ -159,11 +160,19 @@ public partial class AsdView
             i.type == Labels.LabelItemTypes.LABEL_ITEM_WXDEV_L && fdr?.OTDLeft > 0 ||
             i.type == Labels.LabelItemTypes.LABEL_ITEM_WXDEV_R && fdr?.OTDRight > 0);
 
+    /// <summary>地面标牌和缩略标牌的布局里没有自由文本项，有内容时在最下面加一行。</summary>
+    private static readonly Labels.LabelContainer.LabelLine FreeTextLine = new()
+    {
+        Items = { new() { type = Labels.LabelItemTypes.LABEL_ITEM_OPDATA, LeftClick = Spot.Label_OpData_Popup } }
+    };
+
     private void PaintLabel(DrawingContext ctx, Track t, Point point, Labels.LabelContainer layout, Color colour)
     {
         var plan = t.GetFDR(IsGround);
         var lines = layout.LabelLines.Where(l => string.IsNullOrEmpty(l.SharedId) && Visible(l, t, plan)).ToList();
         if (lines.Count == 0) return;
+        if (!string.IsNullOrEmpty(plan?.LabelOpData) &&
+            !lines.Any(l => l.Items.Any(i => i.type == Labels.LabelItemTypes.LABEL_ITEM_OPDATA))) lines.Add(FreeTextLine);
         var dir = Orientation(t);
         var end = LeaderEnd(point, dir);
         int anchorRow = Math.Max(0, lines.FindIndex(l => l.Items.Any(i => i.LeaderLineAnchor)) + (int)layout.LabelAnchorPosition);

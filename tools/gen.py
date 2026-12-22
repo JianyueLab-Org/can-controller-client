@@ -13,7 +13,7 @@ T = {
     " Window": "浏览器", "ChatWindow": "管制员消息", "Connect to VATSIM": "连接到网络", "Wind Calculator": "风分量计算",
     "Current Messages": "当前消息", "Display Settings": "显示设置", "Set Initial Estimate": "设置初始预计",
     "Error Window": "错误", "Flight Plan Window": "飞行计划", "GRIB Window": "GRIB 高空风",
-    "GenericConfirmationWindow": "确认", "Handoff": "移交", "AIS": "AIS 显示", "Keyboard Settings": "键盘设置",
+    "GenericConfirmationWindow": "确认", "Handoff": "移交", "AIS": "AIS 显示", "Keyboard Settings": "按键设置",
     "Kill ": "踢出", "AIS Request": "AIS 请求", "CPDLC Editor": "CPDLC 编辑器", "Select a Profile": "选择配置包",
     "Quick Tag": "快速标记", "Supervisor Help": "请求监督员", "Restricted Area Setup": "限制区设置", "SELCAL": "SELCAL",
     "Sector Configuration Window": "扇区配置", "SequenceWindow": "进场列表", "Strip Setup": "进程单设置",

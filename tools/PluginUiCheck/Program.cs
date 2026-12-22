@@ -27,6 +27,7 @@ internal static class Program
         main.Show();
         try
         {
+            KeyBindingScenarios.Run(main);
 #if WINDOWS
             LegacyMenuScenarios.Run(main);
 #endif

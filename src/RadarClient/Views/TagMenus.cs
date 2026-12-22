@@ -79,6 +79,11 @@ internal static class TagMenus
         var state = t.State;
         Add("飞行计划", () => Host(anchor)?.OpenFlightPlan(fdr));
         if (t.GetRadarTrack() is not { OnGround: false }) Add("放行…", () => Host(anchor)?.OpenClearance(fdr));
+        {
+            // 标牌自由文本（操作信息）：菜单关闭后在原位置打开输入框，否则焦点还给雷达时输入框会被关掉
+            var at = new Rect(anchor.PointToClient(PointerScreen(anchor)), new Size(100, 16));
+            Add("自由文本…", () => Dispatcher.UIThread.Post(() => EditOpData(anchor, at, fdr)));
+        }
         bool active = state is MMI.HMIStates.Announced or MMI.HMIStates.GhostJurisdiction or MMI.HMIStates.Jurisdiction;
         if (active && !ground)
         {
@@ -453,7 +458,14 @@ internal static class TagMenus
     /// <summary>vatSys Label_OpData_Popup：在字段位置放一个输入框，最多 11 个字符、大写；回车确认，Esc / 中键 / 失焦取消。</summary>
     public static void EditOpData(Control anchor, Rect field, FDP2.FDR? fdr)
     {
-        if (fdr == null || !fdr.HavePermission) return;
+        if (fdr == null) return;
+        if (!fdr.HavePermission)
+        {
+            // 不能改时说明原因，不要点了没反应
+            var owner = MMI.FindTrack(fdr)?.TrackingController ?? "";
+            ShowInfo(anchor, "自由文本", Network.IsObserver ? Network.ObserverMessage : owner != "" ? $"由 {owner} 跟踪，不能修改" : "当前不能修改标牌");
+            return;
+        }
         EditText(anchor, field, fdr.LabelOpData, 11, text => FDP2.SetLabelData(fdr, text));
     }
 

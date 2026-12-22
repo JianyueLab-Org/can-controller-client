@@ -63,6 +63,9 @@ public static partial class MMI
     /// <summary>在雷达上显示可见中心和可见范围圈（vatSys MMI.VisCenters）。</summary>
     public static bool VisCenters { get; set; }
 
+    /// <summary>在雷达上显示比例尺（vatSys MMI.ScaleMarker）。</summary>
+    public static bool ScaleMarker { get; set; } = true;
+
     public static bool DynamicInfill
     {
         get => dynamicInfill;

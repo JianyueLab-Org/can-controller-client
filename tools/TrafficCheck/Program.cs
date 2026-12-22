@@ -305,6 +305,42 @@ Check(clr.Route.StartsWith("EXIT1A/36L EXITP") && clr.SID?.Name == "EXIT1A" && c
 FDP2.SetDepartureRunway(clr, Airspace2.GetRunway("ZZAA", "18"));
 Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用的 SID：" + clr.Route);
 
+// 航路显示的进离场程序：离场 跑道段 → 公共段 → 过渡段，进场 过渡段 → 公共段 → 跑道段
+{
+    string sidLegs = Path.GetTempFileName(), starLegs = Path.GetTempFileName();
+    File.WriteAllLines(sidLegs, new[] { "[ZZAA]", "T    SIDX1A       SIDX1A       18,36L ; PBN",
+        "SIDX1A          DE36L                 ---    36L          30.1   112.0   FO", "SIDX1A                /T001/UA        500+   36L          ---    ---",
+        "SIDX1A          DE18                  ---    18           29.9   112.0", "SIDX1A          MIDP  /LT/H181/UA     ---    ---          30.2   112.5",
+        "SIDX1A          SOUT                  3000+  ---          30.2   113.0", "SIDX1A.TRANA    TRANA                 ---    ---          30.5   113.5",
+        "SIDX1A.TRANB    TRANB                 ---    ---          29.5   113.5" });
+    File.WriteAllLines(starLegs, new[] { "[ZZBB]", "T    STRX1A       STRX1A       09,27 ; PBN", "TRANC.STRX1A    TRANC                 ---    ---          30.5   116.0",
+        "STRX1A          ENTR                  ---    ---          30.2   116.5", "STRX1A          DOWN                  ---    ---          30.1   118.5",
+        "STRX1A          BASE                  ---    27           30.0   118.6", "STRX1A          FIN9                  ---    09           30.0   117.5" });
+    CanClearance.UseSidFile(sidLegs);
+    CanClearance.UseStarFile(starLegs);
+    string Names(string route, bool procedures = true)
+    {
+        var f = new FDP2.FDR { DepAirport = "ZZAA", DesAirport = "ZZBB", Route = route };
+        FDP2.ParseRunways(f);
+        return string.Join(" ", RouteParser.Points(f, procedures).Select(p => p.Name));
+    }
+    Check(Names("SIDX1A/36L 3030N11430E STRX1A/27") == "ZZAA DE36L MIDP SOUT 3030N11430E ENTR DOWN BASE ZZBB", "航路显示含进离场程序：" + Names("SIDX1A/36L 3030N11430E STRX1A/27"));
+    Check(Names("SIDX1A/18 3030N11430E STRX1A/09") == "ZZAA DE18 MIDP SOUT 3030N11430E ENTR DOWN FIN9 ZZBB", "换跑道换跑道段");
+    Check(Names("SIDX1A 3030N11430E STRX1A") == "ZZAA MIDP SOUT 3030N11430E ENTR DOWN ZZBB", "跑道不明时只画公共段");
+    Check(Names("SIDX1A/36L TRANB 3030N11430E TRANC STRX1A/27") == "ZZAA DE36L MIDP SOUT TRANB 3030N11430E TRANC ENTR DOWN BASE ZZBB", "过渡段按相接的航路点选");
+    Check(Names("SIDX1A/36L MIDP 3030N11430E DOWN STRX1A/27") == "ZZAA DE36L MIDP 3030N11430E DOWN BASE ZZBB", "从程序中间接入 / 离开");
+    Check(Names("ZZAA/36L 3030N11430E ZZBB/27") == "ZZAA 3030N11430E ZZBB" && Names("SIDX1A/36L 3030N11430E STRX1A/27", false) == "ZZAA 3030N11430E ZZBB", "没有程序、进程单不加程序的点");
+    var leg = new FDP2.FDR { DepAirport = "ZZAA", DesAirport = "ZZBB", Route = "SIDX1A/36L 3030N11430E STRX1A/27" };
+    FDP2.ParseRunways(leg);
+    var full = RouteParser.Points(leg, procedures: true);
+    // 五边前的三边与机场平行、相隔 6 海里：正切机场时仍在三边上，不能跳到机场
+    Check(full[RouteParser.NextOnRoute(full, new Coordinate(30.11, 118.0), 90, false)].Name == "DOWN", "三边正切机场时下一点仍是三边终点");
+    Check(full[RouteParser.NextOnRoute(full, new Coordinate(30.0, 118.3), 270, false)].Name == "ZZBB", "五边上下一点是机场");
+    Check(RouteParser.NextOnRoute(full, new Coordinate(30, 112), 0, true) == 1 && RouteParser.NextOnRoute(full, new Coordinate(30, 118), 0, true) == full.Count - 1, "在地面时");
+    File.Delete(sidLegs);
+    File.Delete(starLegs);
+}
+
 // 航路上的 TC / BOD / TD
 {
     var des = Airspace2.GetAirport("ZZBB");
