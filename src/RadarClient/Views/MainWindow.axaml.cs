@@ -259,6 +259,8 @@ public partial class MainWindow : Window
                 CanFsd.UpdatePosition(session.Range, centre.Latitude, centre.Longitude, frequency);
             CanFsd.UpdateSecondaryCenters(centres.Skip(1).Select(c => (c.Latitude, c.Longitude)).ToList());
         }
+        Asd.ShowWeather = ClientSettings.Current.ShowRangeWeather;
+        if (RangeWeather.Tick(Asd.ShowWeather, DateTime.UtcNow)) Asd.InvalidateVisual();
         Vm.Frequency = FrequencyText();
         CheckEmergencies();
     }
@@ -305,10 +307,13 @@ public partial class MainWindow : Window
         if (e.Cancel || _shutdownComplete) return;
         e.Cancel = true;
         if (_shuttingDown) return;
-        // 还在线时关闭程序先确认（用户要求）
-        if (!_closeConfirmed && CanFsd.State != CanFsdState.Disconnected)
+        // 关闭前确认（在线时默认要确认，用户要求；两项都能在 设置 → 常规 里改）
+        if (!_closeConfirmed)
         {
-            if (!await ConfirmLeaveOnline("退出", "当前仍在线，关闭程序会断开连接。确定吗？")) return;
+            bool online = CanFsd.State != CanFsdState.Disconnected;
+            if ((online ? ClientSettings.Current.ConfirmExitWhileConnected : ClientSettings.Current.ConfirmExit)
+                && !await Windows.GenericConfirmationWindow.Show(this, "退出",
+                    online ? "当前仍在线，关闭程序会断开连接。确定吗？" : "确定要退出 CAN 雷达管制客户端吗？")) return;
             _closeConfirmed = true;
         }
         _shuttingDown = true;
@@ -401,7 +406,7 @@ public partial class MainWindow : Window
         if (!await ConfirmLeaveOnline("切换配置", "当前仍在线，切换配置会断开连接。确定吗？")) return;
         _closeConfirmed = true;
         if (CanFsd.State != CanFsdState.Disconnected) await CanFsd.DisconnectAsync();
-        MainWindowViewModel.Restart(chooseProfile: true);
+        MainWindowViewModel.Restart();
     }
 
     /// <summary>在线（或正在连接）时弹确认框；未连线直接通过。</summary>
@@ -412,16 +417,17 @@ public partial class MainWindow : Window
     private void BuildPositionsMenu()
     {
         PositionsMenu.Items.Clear();
-        var asd = LogicalPositions.Positions.Where(p => p.Type == LogicalPositions.PositionTypes.ASD).ToList();
-        foreach (var group in asd.Select(p => p.Group).Distinct().Where(g => !string.IsNullOrWhiteSpace(g)).Order())
+        foreach (var (group, positions) in PositionGroups.All())
         {
-            var groupItem = new MenuItem { Header = MenuText(group) };
-            foreach (var p in asd.Where(p => p.Group == group).OrderBy(p => p.Name))
-                groupItem.Items.Add(PositionItem(p));
-            PositionsMenu.Items.Add(groupItem);
+            var target = PositionsMenu.Items;
+            if (group.Length > 0)
+            {
+                var groupItem = new MenuItem { Header = MenuText(group) };
+                PositionsMenu.Items.Add(groupItem);
+                target = groupItem.Items;
+            }
+            foreach (var p in positions) target.Add(PositionItem(p));
         }
-        foreach (var p in asd.Where(p => string.IsNullOrEmpty(p.Group)).OrderBy(p => p.Name))
-            PositionsMenu.Items.Add(PositionItem(p));
     }
 
     private MenuItem PositionItem(VPosition p)

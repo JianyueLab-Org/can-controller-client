@@ -20,7 +20,7 @@ namespace RadarClient.Views.Windows;
 public sealed class MessagesWindow : CrcToolWindow, IHostWindow
 {
     private readonly WrapPanel _tabStrip = new() { Orientation = Orientation.Horizontal };
-    private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 2), FontSize = 12 };
+    private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 2) };
     private readonly ScrollViewer _scroll;
     private readonly TextBox _commandLine = new();
     private readonly Border _aircraftBox;
@@ -30,6 +30,7 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(6, 0)
     };
     private CrcTab? _shown;
+    private Key _selectKey = Key.Tab;
 
     public MessagesWindow() : base("消息", 640, 220, 200, 90)
     {
@@ -46,7 +47,6 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         {
             Classes = { "inset" }, MinWidth = 70, Margin = new Thickness(0, 0, 6, 0), Child = _aircraft
         };
-        ToolTip.SetTip(_aircraftBox, "已选航空器（Tab 选择，Esc 清除）");
         DockPanel.SetDock(_aircraftBox, Dock.Left);
         var bottom = new DockPanel { Margin = new Thickness(6), Children = { _aircraftBox, _commandLine } };
         DockPanel.SetDock(bottom, Dock.Bottom);
@@ -58,6 +58,7 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         MessageCenter.TabReset += OnTabReset;
         MessageCenter.SelectedAircraftChanged += OnAircraftChanged;
         CanFsd.StateChanged += OnConnection;
+        ClientSettings.Applied += ApplySettings;
         Opened += (_, _) => { MessageCenter.WindowShown(); FocusCommandLine(); };
         Activated += (_, _) => FocusCommandLine();
         Closed += (_, _) =>
@@ -68,7 +69,9 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
             MessageCenter.TabReset -= OnTabReset;
             MessageCenter.SelectedAircraftChanged -= OnAircraftChanged;
             CanFsd.StateChanged -= OnConnection;
+            ClientSettings.Applied -= ApplySettings;
         };
+        ApplySettings();
         UpdateTitle();
         OnAircraftChanged();
         OnTabsChanged();
@@ -77,6 +80,14 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
     public void Load(MainWindow owner) { }
 
     public void FocusCommandLine() => Dispatcher.UIThread.Post(() => _commandLine.Focus(), DispatcherPriority.Input);
+
+    /// <summary>常规设置：字号、航空器选择键。</summary>
+    private void ApplySettings()
+    {
+        _text.FontSize = _commandLine.FontSize = _aircraft.FontSize = Math.Clamp(ClientSettings.Current.MessagesFontSize, 8, 24);
+        _selectKey = Enum.TryParse<Key>(ClientSettings.Current.AircraftSelectKey, out var key) && key != Key.None ? key : Key.Tab;
+        ToolTip.SetTip(_aircraftBox, $"已选航空器（{new KeyBinding(_selectKey, KeyModifiers.None)} 选择，Esc 清除）");
+    }
 
     private void OnConnection() => Dispatcher.UIThread.Post(UpdateTitle);
 
@@ -183,6 +194,19 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
     private void OnCommandKey(object? sender, KeyEventArgs e)
     {
         var tab = MessageCenter.Selected;
+        // CRC 航空器选择键（默认 Tab，设置 → 常规），只在主页
+        if (tab.IsMain && e.Key == _selectKey && e.KeyModifiers == KeyModifiers.None)
+        {
+            e.Handled = true;
+            if ((_commandLine.Text ?? "").TrimStart().StartsWith('.'))
+            {
+                var command = _commandLine.Text ?? "";
+                _commandLine.Text = "";
+                MessageCenter.ProcessWithAircraft(tab, command);
+            }
+            else if (MessageCenter.SelectAircraft(_commandLine.Text ?? "")) _commandLine.Text = "";
+            return;
+        }
         switch (e.Key)
         {
             case Key.Enter:
@@ -200,15 +224,8 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
                 MessageCenter.SelectNext(-1);
                 break;
             case Key.Tab when e.KeyModifiers == KeyModifiers.None:
-                // CRC 航空器选择键（默认 Tab），只在主页
                 e.Handled = true;
-                if ((_commandLine.Text ?? "").TrimStart().StartsWith('.'))
-                {
-                    var command = _commandLine.Text ?? "";
-                    _commandLine.Text = "";
-                    MessageCenter.ProcessWithAircraft(tab, command);
-                }
-                else if (tab.IsMain && MessageCenter.SelectAircraft(_commandLine.Text ?? "")) _commandLine.Text = "";
+                if (ClientSettings.Current.TabKeyClosesMessages) Close();
                 break;
             case Key.W when e.KeyModifiers == KeyModifiers.Control:
                 e.Handled = true;

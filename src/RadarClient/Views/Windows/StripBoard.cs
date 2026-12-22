@@ -32,6 +32,34 @@ internal static class StripBoard
     private static readonly ConditionalWeakTable<Track, object> Hidden = new();
     public static bool IsHidden(Track t) => Hidden.TryGetValue(t, out _);
     public static void Hide(Track t) { Hidden.GetOrCreateValue(t); Notify(); }
+
+    // ---------- 斜放（vatSys Strip.Cocked），记在航迹上，进程单换分区后仍保留 ----------
+    private static readonly ConditionalWeakTable<Track, object> Cocked = new();
+    public static bool IsCocked(Track t) => Cocked.TryGetValue(t, out _);
+    public static void ToggleCocked(Track t) { if (!Cocked.Remove(t)) Cocked.GetOrCreateValue(t); }
+
+    // ---------- 大小（用户设置，存 client-settings.json） ----------
+    public const double MinScale = 0.5, MaxScale = 3, MaxSpacing = 20, DefaultSpacing = 4;
+
+    /// <summary>1 = 原版大小。</summary>
+    public static double Scale => Clean(ClientSettings.Current.StripScale, MinScale, MaxScale, 1);
+    /// <summary>两张进程单之间的间距（像素），原版为 4。</summary>
+    public static double Spacing => Clean(ClientSettings.Current.StripSpacing, 0, MaxSpacing, DefaultSpacing);
+    public static bool FitWidth => ClientSettings.Current.StripFitWidth;
+    private static double Clean(double v, double min, double max, double fallback) => double.IsFinite(v) ? Math.Clamp(v, min, max) : fallback;
+
+    /// <summary>大小或间距变了（不影响分区，也不通知插件）。</summary>
+    public static event Action? SizeChanged;
+    public static void SetSize(double scale, double spacing, bool fitWidth)
+    {
+        var s = ClientSettings.Current;
+        scale = Math.Round(Clean(scale, MinScale, MaxScale, 1), 2);
+        spacing = Math.Round(Clean(spacing, 0, MaxSpacing, DefaultSpacing));
+        if (s.StripScale == scale && s.StripSpacing == spacing && s.StripFitWidth == fitWidth) return;
+        (s.StripScale, s.StripSpacing, s.StripFitWidth) = (scale, spacing, fitWidth);
+        SizeChanged?.Invoke();
+    }
+
     public static void RestoreHidden() { Hidden.Clear(); Notify(); }
     public static void Reset()
     {
@@ -39,6 +67,8 @@ internal static class StripBoard
         BeaconMode = false;
         Visible.UnionWith(Groups.Select(g => g.State));
         Array.Clear(Filters);
+        SetSize(1, DefaultSpacing, false);
+        ClientSettings.Current.Save();
         RestoreHidden();
     }
 

@@ -7,7 +7,8 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 启动时的登录窗口：登录成功后才打开配置包页面（<see cref="ProfileSetupWindow"/>，仿 CRC New Profile），再进主窗口。
 /// 账号校验走 <see cref="CanAccount"/>（服务器 API 未就绪，目前只做本地检查）。
-/// CID 与“记住密码”和连接窗口共用（connection.json + 系统凭据库），连接时不用再填。
+/// CID 记在 connection.json；密码只留在本次运行的内存里，连接时直接用，不再填写，重启后重新输入。
+/// 连接窗口的“重新登录…”也用这个窗口（密码输错或换账号）。
 /// </summary>
 public partial class LoginWindow : Window
 {
@@ -20,23 +21,9 @@ public partial class LoginWindow : Window
     {
         InitializeComponent();
 
-        var prefs = ConnectPreferences.Load();
-        CidField.Text = prefs.Cid;
-        RememberPasswordBox.IsChecked = prefs.RememberPassword;
-        if (prefs.RememberPassword)
-        {
-            // 同 can-pilot：读不到（没存过，或是别的电脑 / 别的用户存的，已作废）就取消勾选；凭据库不可用时提示重新输入
-            try
-            {
-                if (CredentialStore.Read() is { } password) PasswordField.Text = password;
-                else RememberPasswordBox.IsChecked = false;
-            }
-            catch (IOException)
-            {
-                RememberPasswordBox.IsChecked = false;
-                ShowError("系统凭据库不可用，请重新输入密码。");
-            }
-        }
+        CidField.Text = CanAccount.Password != null ? CanAccount.CurrentCid : ConnectPreferences.Load().Cid;
+        if (CanAccount.IsSignedIn) CancelButton.Content = "取消"; // 从连接窗口打开的“重新登录”
+        ConnectPreferences.ForgetOldPassword();
 
         CidField.TextChanged += (_, _) => UpdateState();
         PasswordField.TextChanged += (_, _) => UpdateState();
@@ -54,7 +41,7 @@ public partial class LoginWindow : Window
 
     private void UpdateState()
     {
-        CidField.IsEnabled = PasswordField.IsEnabled = RememberPasswordBox.IsEnabled = !_busy;
+        CidField.IsEnabled = PasswordField.IsEnabled = !_busy;
         LoginButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(CidField.Text) && !string.IsNullOrEmpty(PasswordField.Text);
     }
 
@@ -77,17 +64,8 @@ public partial class LoginWindow : Window
             return;
         }
 
-        // 密码不进 connection.json 也不进日志：登记脱敏后，只在勾选“记住密码”时存进系统凭据库（同 can-pilot）
-        string password = PasswordField.Text ?? "";
-        Account.Privacy.Protect(result.Cid, password);
-        bool remember = RememberPasswordBox.IsChecked == true;
-        try { CredentialStore.Save(remember ? password : null); }
-        catch (IOException)
-        {
-            remember = false; // 凭据库不可用：密码只留在本次会话，绝不改存明文
-            vatsys.Errors.Add(new Exception("系统凭据库不可用，密码未保存，下次需要重新输入。"), "登录");
-        }
-        (ConnectPreferences.Load() with { Cid = result.Cid, RememberPassword = remember }).TrySave();
+        // 密码由 CanAccount 留在内存里，这里只记住 CID
+        (ConnectPreferences.Load() with { Cid = result.Cid }).TrySave();
         PasswordField.Text = ""; // 不在界面里留着密码
         SignedIn?.Invoke();
     }

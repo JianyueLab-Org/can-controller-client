@@ -126,7 +126,7 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
         var tx = Switch("TX", transmitting ? "tx" : f.Transmit ? "on" : null, () => f.Transmit = !f.Transmit, "发射（同时接收）");
         var rx = Switch("RX", f.Receiving && !transmitting ? "rx" : f.Receive ? "on" : null, () => f.Receive = !f.Receive, "接收");
         var spkr = Switch("SPKR", f.Speaker ? "on" : null, () => f.Speaker = !f.Speaker, "按频率走扬声器（暂只保存选择；全部改扬声器用内话面板的 SPKR）");
-        var xc = Switch("XC", f.CrossCouple ? "on" : null, () => f.CrossCouple = !f.CrossCouple, "交叉耦合");
+        var xc = Switch("XC", f.CrossCouple ? "on" : null, () => f.CrossCouple = !f.CrossCouple, "Cross-couple 交叉耦合");
         var xca = Switch("XCA", f.CrossCoupleAcross ? "on" : null, () => f.CrossCoupleAcross = !f.CrossCoupleAcross, "跨频率交叉耦合");
         var delete = Switch("", null, () => Audio.RemoveFrequency(f), "删除这个次要频率");
         delete.Classes.AddRange(new[] { "ghost", "icon", "danger" });
@@ -163,13 +163,15 @@ public sealed class VoiceSwitchWindow : CrcToolWindow, IHostWindow
 }
 
 /// <summary>
-/// 添加次要频率对话框，照 CRC AddTransceiverSetDialog：“设施”下拉（配置包扇区按呼号前缀分组，另有“在线管制员”和“自定义”），
+/// 添加次要频率对话框，照 CRC AddTransceiverSetDialog：“设施”下拉（分组和顺序同顶栏“席位”菜单，另有“在线管制员”“其他”和“自定义”），
 /// “席位”下拉（名称 - 频率，已在开关里的同频率不列），“添加次要频率”“取消”。
 /// 选“自定义”时改为填名称和频率（118.000~136.990），名称可空（用频率作名称）。
 /// </summary>
 public sealed class AddFrequencyDialog : Window
 {
-    private const string Online = "在线管制员", Custom = "自定义";
+    private const string Online = "在线管制员", Custom = "自定义", Others = "其他";
+    private sealed record SectorChoice(string Name, SectorsVolumes.Sector Sector);
+    private readonly Dictionary<string, List<SectorChoice>> _groups = new();
     private sealed record Choice(string Callsign, string Text)
     {
         public override string ToString() => Text;
@@ -191,13 +193,26 @@ public sealed class AddFrequencyDialog : Window
         CanResize = false;
         Classes.Add("vatsys");
 
-        var facilities = SectorsVolumes.Sectors.Where(s => s.Frequency > 0 && s.Callsign.Length > 0)
-            .Select(s => s.Callsign.Split('_')[0].ToUpperInvariant()).Distinct().Order(StringComparer.Ordinal).ToList();
+        // 设施与顶栏“席位”菜单同一套分组和顺序；没有分组的席位、没有对应席位的扇区归“其他”
+        var others = new List<SectorChoice>();
+        foreach (var (group, positions) in PositionGroups.All())
+        {
+            var stations = positions.Select(p => (p.Name, Sector: PositionGroups.Station(p)))
+                .Where(p => p.Sector != null).Select(p => new SectorChoice(p.Name, p.Sector!)).ToList();
+            if (stations.Count == 0) continue;
+            if (group.Length == 0) others.AddRange(stations);
+            else _groups[group] = stations;
+        }
+        var listed = _groups.Values.SelectMany(g => g).Concat(others).Select(c => c.Sector).ToHashSet();
+        others.AddRange(SectorsVolumes.Sectors.Where(s => s.Frequency > 0 && s.Callsign.Length > 0 && !listed.Contains(s))
+            .OrderBy(s => s.Callsign, StringComparer.Ordinal).Select(s => new SectorChoice(s.Callsign, s)));
+        var facilities = _groups.Keys.ToList();
+        if (others.Count > 0) { _groups[Others] = others; facilities.Add(Others); }
         if (Network.GetOnlineATCs.Count > 0) facilities.Insert(0, Online);
         facilities.Add(Custom);
         _facility.ItemsSource = facilities;
-        var mine = Network.Callsign.Split('_')[0].ToUpperInvariant();
-        _facility.SelectedItem = facilities.Contains(mine) ? mine : facilities.FirstOrDefault();
+        var mine = MMI.PrimePosition?.Group ?? "";
+        _facility.SelectedItem = facilities.Contains(mine) ? mine : facilities[0];
         _facility.SelectionChanged += (_, _) => FillPositions();
         _position.SelectionChanged += (_, _) => _ok.IsEnabled = _position.SelectedItem != null;
         _customFrequency.TextChanged += (_, _) => { _ok.IsEnabled = (_customFrequency.Text ?? "").Trim().Length > 0; _error.Text = ""; };
@@ -255,10 +270,8 @@ public sealed class AddFrequencyDialog : Window
                 .Where(a => a.Fsd > 0 && !used.Contains((uint)(100000 + a.Fsd) * 1000u))
                 .OrderBy(a => a.Callsign, StringComparer.Ordinal)
                 .Select(a => new Choice(a.Callsign, $"{a.Callsign} - {(100 + a.Fsd / 1000m).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}"))
-            : SectorsVolumes.Sectors
-                .Where(s => s.Frequency > 0 && s.Callsign.Split('_')[0].Equals(facility, StringComparison.OrdinalIgnoreCase) && !used.Contains(s.Frequency))
-                .OrderBy(s => s.FullName, StringComparer.Ordinal)
-                .Select(s => new Choice(s.Callsign, $"{(s.FullName.Length > 0 ? s.FullName : s.Callsign)} - {Conversions.FrequencyToString(s.Frequency)}"));
+            : _groups.GetValueOrDefault(facility, []).Where(c => !used.Contains(c.Sector.Frequency))
+                .Select(c => new Choice(c.Sector.Callsign, $"{c.Name} - {Conversions.FrequencyToString(c.Sector.Frequency)}"));
         var list = items.ToList();
         _position.ItemsSource = list;
         _position.SelectedItem = list.FirstOrDefault();

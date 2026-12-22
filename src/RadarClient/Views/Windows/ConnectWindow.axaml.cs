@@ -1,3 +1,4 @@
+using RadarClient.Account;
 using RadarClient.Extensions;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -5,6 +6,9 @@ using vatsys;
 
 namespace RadarClient.Views.Windows;
 
+/// <summary>
+/// 连接到网络（FSD）。不填账号密码：始终用启动时登录的 CID 和密码（<see cref="CanAccount"/>，只在内存里），“重新登录…”可换。
+/// </summary>
 public partial class ConnectWindow : Window
 {
     // 服务器列表从 CAN API 取（ServerDirectory），取到前和取不到时用内置列表；上次用的服务器不在列表里时保留在末尾。
@@ -27,9 +31,6 @@ public partial class ConnectWindow : Window
     private bool _closed;
     private bool _showSessionStatus;
     private bool _saveFailed;
-    private string? _credentialProblem;
-    // 系统凭据库读失败后本进程不再重试（Linux 上每次可能卡到 10 秒超时）；保存成功后清除
-    private static bool _credentialReadFailed;
 
     public ConnectWindow()
     {
@@ -40,13 +41,11 @@ public partial class ConnectWindow : Window
         // 正在建连时也要显示本次选择，允许关掉窗口后从菜单重新打开。
         var session = CanFsd.State == CanFsdState.Disconnected ? null : CanFsd.Current;
         RealNameField.Text = session?.RealName ?? _saved.RealName;
-        IDField.Text = session?.Cid ?? _saved.Cid;
+        ShowAccount();
         ratingDropDown.SelectedIndex = Math.Clamp((session?.Rating ?? _saved.Rating) - 1, 0, Ratings.Length - 1);
         SetServers(_directory ?? ServerDirectory.Fallback, session?.Host ?? _saved.Host, session != null ? null : _saved.Port);
         _ = LoadServersAsync();
         ConfigureCallsigns(session, opening: true);
-        RememberPasswordBox.IsChecked = _saved.RememberPassword;
-        if (_saved.RememberPassword) LoadRememberedPassword();
         _configuring = false;
 
         CallsignComboField.TemplateApplied += (_, e) =>
@@ -96,22 +95,13 @@ public partial class ConnectWindow : Window
             Edited();
         };
         RealNameField.TextChanged += (_, _) => Edited();
-        IDField.TextChanged += (_, _) => Edited();
-        PasswordField.TextChanged += (_, _) => Edited();
-        RememberPasswordBox.IsCheckedChanged += (_, _) =>
-        {
-            if (_configuring) return;
-            // 取消勾选立即从系统凭据库删掉；勾选要等下次连接时才保存
-            if (RememberPasswordBox.IsChecked != true) StoreRememberedPassword(null);
-            _saved = _saved with { RememberPassword = RememberPasswordBox.IsChecked == true };
-            _saveFailed = !_saved.TrySave();
-            Edited();
-        };
+        SignInButton.Click += async (_, _) => await SignInAgainAsync();
         serverDropDown.SelectionChanged += (_, _) => Edited();
         ratingDropDown.SelectionChanged += (_, _) => Edited();
         ConnectButton.Click += async (_, _) => await ConnectOrDisconnectAsync();
         MMI.PrimePositonChanged += OnPositionChanged;
         CanFsd.StateChanged += OnStateChanged;
+        ConnectPreferences.Changed += OnPreferencesChanged;
         _showSessionStatus = session != null;
         RefreshState();
     }
@@ -189,18 +179,9 @@ public partial class ConnectWindow : Window
 
     private void SetServers(IReadOnlyList<FsdServer> list, string host, int? port)
     {
-        var items = list.ToList();
-        FsdServer? Match() => items.FirstOrDefault(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && (port == null || s.Port == port))
-            ?? items.FirstOrDefault(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase));
-        var selected = Match();
-        if (selected == null && !string.IsNullOrEmpty(host))
-        {
-            selected = ServerDirectory.Fallback.FirstOrDefault(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase))
-                ?? new FsdServer("上次使用的服务器", host, port ?? 6809);
-            items.Add(selected);
-        }
+        var (items, selected) = ServerDirectory.Choices(list, host, port);
         serverDropDown.ItemsSource = items;
-        serverDropDown.SelectedItem = selected ?? items.FirstOrDefault();
+        serverDropDown.SelectedItem = selected;
     }
 
     private CanFsdLogin ReadLogin()
@@ -208,7 +189,7 @@ public partial class ConnectWindow : Window
         var centre = MMI.MainASDCentre;
         var frequency = 199.998m; // 上线时未开频（vatSys 同样显示 199.998），在 VSCS 上点“发射”后才有主频率
         return new CanFsdLogin((serverDropDown.SelectedItem as FsdServer)?.Host ?? "", Callsign,
-            RealNameField.Text?.Trim() ?? "", IDField.Text?.Trim() ?? "", ratingDropDown.SelectedIndex + 1,
+            RealNameField.Text?.Trim() ?? "", CanAccount.CurrentCid ?? "", ratingDropDown.SelectedIndex + 1,
             positionDropDown.SelectedIndex, rangeDropDown.SelectedItem as int? ?? 0, centre.Latitude,
             centre.Longitude, frequency, CNTInfo.Text ?? "");
     }
@@ -224,10 +205,11 @@ public partial class ConnectWindow : Window
     {
         var state = CanFsd.State;
         var offline = state == CanFsdState.Disconnected;
-        CallsignComboField.IsEnabled = RealNameField.IsEnabled = IDField.IsEnabled = PasswordField.IsEnabled =
-            RememberPasswordBox.IsEnabled = serverDropDown.IsEnabled = positionDropDown.IsEnabled = ratingDropDown.IsEnabled = offline;
+        CallsignComboField.IsEnabled = RealNameField.IsEnabled = SignInButton.IsEnabled =
+            serverDropDown.IsEnabled = positionDropDown.IsEnabled = ratingDropDown.IsEnabled = offline;
         rangeDropDown.IsEnabled = CNTInfo.IsEnabled = state != CanFsdState.Connecting;
-        var problem = offline ? CanFsd.ValidateLogin(ReadLogin(), PasswordField.Text ?? "") : null;
+        var problem = !offline ? null : CanAccount.Password is not { } password ? "尚未登录，请先按“重新登录…”。"
+            : CanFsd.ValidateLogin(ReadLogin(), password);
         ConnectButton.Content = state switch
         {
             CanFsdState.Connecting => "取消连接", CanFsdState.Connected => "断开连接", _ => "连接"
@@ -235,30 +217,30 @@ public partial class ConnectWindow : Window
         ConnectButton.IsEnabled = !offline || problem is null;
         ErrorLabel.Text = offline && !_showSessionStatus ? problem : CanFsd.Status;
         if (_saveFailed) ErrorLabel.Text += "（未能保存连接选项）";
-        if (_credentialProblem != null) ErrorLabel.Text += $"（{_credentialProblem}）";
     }
 
     private async Task ConnectOrDisconnectAsync()
     {
+        if (CanFsd.State == CanFsdState.Connected && ClientSettings.Current.ConfirmDisconnect
+            && !await GenericConfirmationWindow.Show(this, "断开连接", "确定要断开与网络的连接吗？")) return;
         _showSessionStatus = true;
         if (CanFsd.State != CanFsdState.Disconnected)
         {
-            if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } current) Save(current);
+            SaveOnline();
             await CanFsd.DisconnectAsync();
             return;
         }
         var login = ReadLogin();
-        string password = PasswordField.Text ?? "";
+        if (CanAccount.Password is not { } password) { RefreshState(); return; }
         if (CanFsd.ValidateLogin(login, password) is { } problem)
         {
             ErrorLabel.Text = problem;
             return;
         }
-        Account.Privacy.Protect(login.Cid, password, login.RealName, login.Callsign);
+        Privacy.Protect(login.RealName, login.Callsign);
         _configuring = true;
         CallsignComboField.Text = login.Callsign;
         _configuring = false;
-        StoreRememberedPassword(RememberPasswordBox.IsChecked == true ? password : null);
         Save(login);
         // 语音服务器用同一个 CAN 账号；只留在内存里
         Voice.VoiceEngine.Instance.SetCredentials(login.Cid, password);
@@ -271,43 +253,43 @@ public partial class ConnectWindow : Window
         _saved = new ConnectPreferences(login.Host, login.Callsign, login.RealName, login.Cid, login.Rating,
             login.Facility, login.Range, login.ControllerInfo, vatsys.Profile.DatasetPath, MMI.PrimePosition?.Name,
             serverDropDown.SelectedItem is FsdServer server && server.Host == login.Host ? server.Port : _saved.Port,
-            RememberPasswordBox.IsChecked == true);
+            _saved.RememberPassword);
         _saveFailed = !_saved.TrySave();
     }
 
-    private void LoadRememberedPassword()
+    /// <summary>在线时只有范围和管制员信息能改；服务器、姓名可能刚在常规设置里改过，不覆盖。</summary>
+    private void SaveOnline()
     {
-        if (!_credentialReadFailed)
-        {
-            try
-            {
-                if (CredentialStore.Read() is { } password) PasswordField.Text = password;
-                else RememberPasswordBox.IsChecked = false; // 没存过，或是别的电脑 / 别的用户存的，已作废
-                return;
-            }
-            catch (IOException) { _credentialReadFailed = true; }
-        }
-        RememberPasswordBox.IsChecked = false;
-        _credentialProblem = "系统凭据库不可用，请重新输入密码";
+        if (CanFsd.State != CanFsdState.Connected || CanFsd.Current is not { } current) return;
+        _saved = ConnectPreferences.Load() with { Range = current.Range, ControllerInfo = current.ControllerInfo };
+        _saveFailed = !_saved.TrySave();
     }
 
-    /// <summary>null 表示删除。凭据库不可用时不保存，也不退回明文。</summary>
-    private void StoreRememberedPassword(string? password)
+    /// <summary>密码输错或换账号：重新打开登录窗口，新的密码同样只留在本次运行的内存里。</summary>
+    private async Task SignInAgainAsync()
     {
-        try
-        {
-            CredentialStore.Save(password);
-            _credentialProblem = null;
-            _credentialReadFailed = false;
-        }
-        catch (IOException)
-        {
-            _credentialProblem = password is null ? "未能删除已记住的密码" : "系统凭据库不可用，密码未保存";
-            if (password is null) return;
-            _configuring = true;
-            RememberPasswordBox.IsChecked = false;
-            _configuring = false;
-        }
+        var login = new LoginWindow { ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        login.SignedIn += login.Close;
+        await login.ShowDialog(this);
+        if (_closed) return;
+        ShowAccount();
+        Edited();
+    }
+
+    private void ShowAccount() => AccountLabel.Text = CanAccount.Password == null
+        ? "未登录" : $"{CanAccount.CurrentCid}（使用启动时登录的密码）";
+
+    /// <summary>常规设置里改了姓名或服务器。</summary>
+    private void OnPreferencesChanged()
+    {
+        if (_closed || CanFsd.State != CanFsdState.Disconnected) return;
+        var saved = ConnectPreferences.Load();
+        _saved = _saved with { RealName = saved.RealName, Host = saved.Host, Port = saved.Port };
+        _configuring = true;
+        RealNameField.Text = saved.RealName;
+        SetServers(_directory ?? ServerDirectory.Fallback, saved.Host, saved.Port);
+        _configuring = false;
+        Edited();
     }
 
     private void OnStateChanged() => Dispatcher.UIThread.Post(() =>
@@ -331,8 +313,8 @@ public partial class ConnectWindow : Window
         _closed = true;
         MMI.PrimePositonChanged -= OnPositionChanged;
         CanFsd.StateChanged -= OnStateChanged;
-        if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } current) Save(current);
-        PasswordField.Text = "";
+        ConnectPreferences.Changed -= OnPreferencesChanged;
+        SaveOnline();
         base.OnClosed(e);
     }
 }

@@ -50,7 +50,7 @@
 | 31 | 进场列表 / 进场管理（AMAN） | `SequenceWindow`、SequenceLadder | ⬜ |
 | 32 | GRIB 高空风 | `GRIB` | ⬜ |
 | 33 | CPDLC | `CPDLC`、`MessageEditorWindow` | ⬜ |
-| 34 | 音频设置、语音 / 内话（AFV） | `AudioSettingsWindow`、`AFV` | ⬜（独立大项，需先定语音方案） |
+| 34 | 音频设置、语音 / 内话（AFV） | `AudioSettingsWindow`、`AFV` | ✅ 经 can-audio 引擎；真实服务器上的联调未做 |
 
 ## 清单外（用户追加）
 
@@ -62,6 +62,7 @@
 | 只能移交给在线的管制席：移交列表只列在线席位，`Traffic.CoordinateAsync` 也拒绝不在线的对象（离线模拟同样） | ✅ TrafficCheck |
 | 放行航路用 Navigraph / vatSys 写法：开头 “SID/跑道”（无程序时 “机场/跑道”）再接航路；指令按用户给的中英文原文（SID 读作 出口点-编号，如 AVBOX-9X） | ✅ TrafficCheck |
 | 进程单按 vatSys StripPanelDX：分栏颜色（边框用前景色）、字段颜色（有自己 Colours 时 State/Default = 进程单文字色，否则呼号 / CFL / 指示箭头用状态色）、外框 2 像素（选中为状态色）、箭头图形、CFL 块显示 BLK、跑道 / 程序起飞前离场起飞后进场、管制扇区显示名称；点击区域补上 Strip_SIDSTAR（选 SID / STAR）、Strip_Controller（左键移交、右键扇区）、Strip_SIDSTAR_Expand / CFL_Expand / Point_Expand、Label_NewCFL_Toggle、Strip_Delete 先确认 | ✅ 截图；⬜ Strip_State / ATD / Point / ETO / MPR 依赖未移植的 FDP2 |
+| 进程单大小：50%–300%、间距、随窗口宽度变化、Ctrl + 滚轮，各窗口位置和大小记住；几何、字体、按下反白、松开执行、点击区域、呼号中键弹出展开同 vatSys StripPanelDX | ✅ 离屏渲染 + 模拟点击 |
 | 应答机与指配编码不符：进程单呼号上方加一行“应答机应为 xxxx（现 yyyy）” | ✅ |
 | 进程单选进场程序与跑道：`FDP2.SetSID/SetSTAR/SetArrivalRunway/SetDepartureRunway`，航路首尾 “程序/跑道”，换跑道时保留仍适用的程序或按进出场点自动选；STAR 来自 NavData stars.txt | ✅ TrafficCheck |
 | 修改计划全部同步 FSD：`FDP2.ModifyRoute`（须权限，$AM，被拒恢复）、`FDP2.TryCreateFDR`（同完整 $AM） | ✅；PRL、绕飞、SAR、本地操作信息仍只在本席（vatSys 同样不发） |
@@ -75,3 +76,8 @@
 | 左上角连线后显示登录呼号，未连线显示席位名 | ✅ |
 | 快捷短语（alias，格式同 CRC `%LOCALAPPDATA%\CRC\Aliases\*.txt`）：程序目录 `Aliases\Alias.txt`（自带默认，`Alias.example.txt` 是格式说明），启动时读，`.reloadaliases` 重读；`$1…`参数、嵌套、展开成命令，$变量 / $函数见 `src/RadarClient/Aliases.cs` | ✅ 截图（.cm / .zsq 展开） |
 | VCH（地面请求 / 待命点 / CTL / CFT / 提醒 / 地面状态 / 地面列表）：用户的 vatSys 插件 VCH 1.0.6 源码放在 `plugins/VCH`（GPL v3），按兼容层编译成 `CanVCH.dll` 放到 `Plugins\VCH\`（仅 Windows），数据存 CAN 数据目录 `VCH\`；原版 VCH 仍按冲突跳过 | ✅ 加载、菜单、地面列表截图；标牌项要在配置包 Labels.xml 里加 VCH_* |
+| 密码只在本次运行的内存里，重启要重新登录；连接窗口没有账号密码（重新登录…）；旧版存的密码自动删除 | ✅ 离屏测试（数据目录各文件不含密码） |
+| 常规设置（照 CRC，无账号密码）：FSD / 语音服务器、确认、提示音、消息窗口键和字号、音频、PTT | ✅ 离屏测试 |
+| 添加次要频率的设施与顶栏“席位”菜单同一套分组（`PositionGroups`） | ✅ 离屏测试 |
+| 左上角天气：连线后显示可见范围内机场的风和修压（`RangeWeather`），工具 → 左上角天气 开关 | ✅ TrafficCheck、离屏截图；真实服务器未试 |
+| 日本扇区“扩展扇区”（can-sector OnlineSectors，`extend=on`） | ✅ 离屏测试（模拟连线）；真实服务器未试 |

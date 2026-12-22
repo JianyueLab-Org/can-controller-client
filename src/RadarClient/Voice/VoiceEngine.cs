@@ -53,6 +53,9 @@ public sealed class VoiceEngine
     /// <summary>内话只在高级面板（Landline）里用；简易面板（语音开关）没有内话。</summary>
     public static bool IntercomEnabled => ClientSettings.Current.AdvancedVoicePanel;
 
+    /// <summary>按呼号查对方的 CAN ID（来自最近一次数据源），查不到为空。</summary>
+    public string CidOf(string callsign) => _cidByCallsign.GetValueOrDefault(callsign, "");
+
     /// <summary>切换了语音面板：改成简易面板时挂断所有内话。</summary>
     public void OnPanelChanged()
     {
@@ -80,7 +83,7 @@ public sealed class VoiceEngine
         if (!Available) VoiceHost.SetStatus("找不到语音引擎（Voice/can-voice），语音不可用");
     }
 
-    /// <summary>连接窗口登录 FSD 时交来的凭据，只在内存里，用来连语音服务器。</summary>
+    /// <summary>连接窗口登录 FSD 时交来的凭据（启动时登录的 CID 和密码），只在内存里，用来连语音服务器。</summary>
     public void SetCredentials(string cid, string password)
     {
         _cid = cid.Trim();

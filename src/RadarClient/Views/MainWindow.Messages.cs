@@ -42,12 +42,21 @@ public partial class MainWindow
         // CRC 快捷键（Ctrl+M / Ctrl+L / Ctrl+I）。在隧道阶段处理，输入框里也有效。
         AddHandler(KeyDownEvent, (_, e) => HandleCrcShortcut(e), RoutingStrategies.Tunnel);
 
+        SyncClientSettings();
+        ClientSettings.Applied += SyncClientSettings;
+        Closed += (_, _) => ClientSettings.Applied -= SyncClientSettings;
+        SyncPartners();
+    }
+
+    /// <summary>菜单勾选与 client-settings.json 一致（启动时、常规设置保存后）。</summary>
+    private void SyncClientSettings()
+    {
         var s = ClientSettings.Current;
         MMI.FlashPostJurisdiction = PostFlashMenu.IsChecked = s.FlashPostJurisdiction;
+        WeatherMenu.IsChecked = s.ShowRangeWeather;
         SoundsMenu.IsChecked = s.SoundsEnabled;
         HandoffSoundsMenu.IsChecked = s.HandoffSounds;
         AtcChatSoundMenu.IsChecked = s.AtcChatSound;
-        SyncPartners();
     }
 
     /// <summary>CRC 工具窗口快捷键：Ctrl+M 消息（再按关闭）、Ctrl+L 管制员、Ctrl+I 语音开关。子窗口里按也有效。</summary>
@@ -176,6 +185,14 @@ public partial class MainWindow
         if (sender == HandoffSoundsMenu) HandoffSoundsMenu.IsChecked = s.HandoffSounds = !s.HandoffSounds;
         if (sender == AtcChatSoundMenu) AtcChatSoundMenu.IsChecked = s.AtcChatSound = !s.AtcChatSound;
         s.Save();
+    }
+
+    private void OnWeatherClick(object? sender, RoutedEventArgs e)
+    {
+        var s = ClientSettings.Current;
+        WeatherMenu.IsChecked = s.ShowRangeWeather = !s.ShowRangeWeather;
+        s.Save();
+        UpdateTraffic();
     }
 
     private void OnPostFlashClick(object? sender, RoutedEventArgs e)

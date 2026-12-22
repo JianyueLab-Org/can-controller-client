@@ -24,6 +24,20 @@ internal static class ServerDirectory
         new("CAN", "fsd.ceruleanavi.net", 6809), new("CAN备用", "208.68.182.8", 6809), new("Sweatbox", "208.68.182.70", 6809)
     ];
 
+    /// <summary>列表里没有上次用的服务器时补在末尾；返回选项和应选中的那台。</summary>
+    public static (List<FsdServer> Items, FsdServer? Selected) Choices(IReadOnlyList<FsdServer> list, string host, int? port)
+    {
+        var items = list.ToList();
+        bool SameHost(FsdServer s) => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase);
+        var selected = items.FirstOrDefault(s => SameHost(s) && (port == null || s.Port == port)) ?? items.FirstOrDefault(SameHost);
+        if (selected == null && !string.IsNullOrEmpty(host))
+        {
+            selected = Fallback.FirstOrDefault(SameHost) ?? new FsdServer("上次使用的服务器", host, port ?? 6809);
+            items.Add(selected);
+        }
+        return (items, selected ?? items.FirstOrDefault());
+    }
+
     public static async Task<IReadOnlyList<FsdServer>?> FetchFsdAsync(CancellationToken cancellation = default)
     {
         try

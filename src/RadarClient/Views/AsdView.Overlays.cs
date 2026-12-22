@@ -87,6 +87,24 @@ public partial class AsdView
         DrawText(ctx, number, at + new Point(7, -_mapFontHeight), brush);
     }
 
+    // ---------------------------------------------------------------- 左上角天气
+
+    /// <summary>左上角显示范围内机场的风和修压（只有主窗口打开，见 <see cref="RangeWeather"/>）。</summary>
+    public bool ShowWeather { get; set; }
+
+    private void PaintWeather(DrawingContext ctx)
+    {
+        var lines = RangeWeather.Lines;
+        if (!ShowWeather || lines.Count == 0) return;
+        var brush = new SolidColorBrush(C(Colours.Identities.StaticTools));
+        double height = _mapFontHeight + 4;
+        // 一列放不下就换列；风的长度不一，列宽按最长的一行
+        int rows = Math.Max(5, (int)((Bounds.Height * 0.6 - 8) / height));
+        double width = (lines.Max(l => l.Length) + 2) * _mapFontWidth;
+        for (int i = 0; i < lines.Count; i++)
+            DrawText(ctx, lines[i], new Point(8 + i / rows * width, 8 + i % rows * height), brush);
+    }
+
     // ---------------------------------------------------------------- 航路
 
     /// <summary>切换航迹的航路显示（Route 键 / 呼号菜单）。</summary>

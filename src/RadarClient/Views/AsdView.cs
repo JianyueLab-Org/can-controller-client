@@ -53,7 +53,7 @@ public partial class AsdView : Control
     private Vector _startCentreXYOffset;
     private Coordinate? _storedCentre;
     private int _storedRange = -1;
-    private Rect _scaleRect = new(100, 100, 100, 100);
+    private Rect _scaleRect = new(240, 100, 100, 100); // 左上角留给天气（PaintWeather）
     // 比例尺移动（vatSys scaleMoving）：右键 / 中键点比例尺拿起，跟随鼠标，再按右键放下、中键取消
     private bool _scaleMoving;
     private Rect _scaleMovingRect;
@@ -615,6 +615,7 @@ public partial class AsdView : Control
                 if (r.Y < 0) r = r.WithY(0);
                 _scaleRect = r;
             }
+            PaintWeather(ctx);
         }
         DrawOverlay?.Invoke(this, ctx);
     }

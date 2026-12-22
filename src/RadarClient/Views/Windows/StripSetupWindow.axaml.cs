@@ -27,9 +27,33 @@ public partial class StripSetupWindow : Window
         }
         ModeBox.SelectionChanged += (_, _) => { Points.IsVisible = ModeBox.SelectedIndex == 1; States.IsVisible = !Points.IsVisible; };
         ReadSettings();
+        // 大小和间距拖动时立即生效，关窗时保存
+        ScaleSlider.ValueChanged += (_, _) => ApplySize();
+        SpacingSlider.ValueChanged += (_, _) => ApplySize();
+        FitBox.IsCheckedChanged += (_, _) => ApplySize();
+        StripBoard.SizeChanged += ReadSize;
+        Closed += (_, _) => { StripBoard.SizeChanged -= ReadSize; ClientSettings.Current.Save(); };
+    }
+
+    private bool _reading;
+    private void ApplySize()
+    {
+        if (!_reading) StripBoard.SetSize(ScaleSlider.Value / 100, SpacingSlider.Value, FitBox.IsChecked == true);
+    }
+    private void ReadSize()
+    {
+        _reading = true;
+        ScaleSlider.Value = StripBoard.Scale * 100;
+        SpacingSlider.Value = StripBoard.Spacing;
+        FitBox.IsChecked = StripBoard.FitWidth;
+        ScaleSlider.IsEnabled = !StripBoard.FitWidth;
+        ScaleText.Text = StripBoard.FitWidth ? "自动" : $"{StripBoard.Scale * 100:0}%";
+        SpacingText.Text = $"{StripBoard.Spacing:0}";
+        _reading = false;
     }
     private void ReadSettings()
     {
+        ReadSize();
         SortBox.SelectedIndex = (int)StripBoard.Sort;
         ModeBox.SelectedIndex = StripBoard.BeaconMode ? 1 : 0;
         foreach (var box in States.Children.OfType<CheckBox>())

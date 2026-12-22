@@ -50,6 +50,7 @@
           <Menu Name="MainMenu" Grid.Column="1">
             <MenuItem Name="SettingsMenu" Header="设置">
               <MenuItem Name="ConnectionMenu" Header="连接…" Tag="ConnectWindow" Click="OnOpenWindow" />
+              <MenuItem Header="常规…" Tag="GeneralSettingsWindow" Click="OnOpenWindow" />
               <MenuItem Name="PositionsMenu" Header="席位" />
               <MenuItem Header="扇区…" Tag="SectorsWindow" Click="OnOpenWindow" />
               <MenuItem Header="限制区…" Tag="RestrictedAreaWindow" Click="OnOpenWindow" />
@@ -156,6 +157,8 @@
               <Separator />
               <MenuItem Header="添加文本区" />
               <Separator />
+              <MenuItem Name="WeatherMenu" Header="左上角天气" ToggleType="CheckBox" Click="OnWeatherClick"
+                        ToolTip.Tip="连线时在雷达左上角显示可见范围内机场的风和修正海压" />
               <MenuItem Name="PostFlashMenu" Header="移交后闪烁" ToggleType="CheckBox" Click="OnPostFlashClick"
                         ToolTip.Tip="移交被接受后标牌闪烁 20 秒；单击该航迹或标牌可单独停止" />
             </MenuItem>

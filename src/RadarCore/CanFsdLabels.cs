@@ -121,6 +121,9 @@ public static partial class CanFsd
     /// <summary>收到服务器的 METAR（$ARserver:我:METAR:报文）：机场、报文。</summary>
     public static event Action<string, string> MetarReceived;
 
+    /// <summary>不必显示的 $ER（整行）：自动请求 METAR 时机场没有天气。</summary>
+    internal static Func<string, bool> IgnoreError;
+
     /// <summary>向服务器请求 METAR（$AX我:SERVER:METAR:机场）。</summary>
     public static async Task RequestMetarAsync(string icao)
     {

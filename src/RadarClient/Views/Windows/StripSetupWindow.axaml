@@ -8,6 +8,15 @@
         <TextBlock Text="排序" VerticalAlignment="Center" /><ComboBox Grid.Column="1" Name="SortBox" />
         <TextBlock Grid.Column="2" Text="分区" VerticalAlignment="Center" /><ComboBox Grid.Column="3" Name="ModeBox" />
       </Grid>
+      <Grid ColumnDefinitions="Auto,*,44" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
+        <TextBlock Text="大小" VerticalAlignment="Center" />
+        <Slider Grid.Column="1" Name="ScaleSlider" Minimum="50" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" ToolTip.Tip="100% 为原版大小；在进程单窗口里按住 Ctrl 滚动滚轮也可以调" />
+        <TextBlock Grid.Column="2" Name="ScaleText" VerticalAlignment="Center" />
+        <TextBlock Grid.Row="1" Text="间距" VerticalAlignment="Center" />
+        <Slider Grid.Row="1" Grid.Column="1" Name="SpacingSlider" Minimum="0" Maximum="20" TickFrequency="1" IsSnapToTickEnabled="True" />
+        <TextBlock Grid.Row="1" Grid.Column="2" Name="SpacingText" VerticalAlignment="Center" />
+        <CheckBox Grid.Row="2" Grid.Column="1" Name="FitBox" Content="大小随窗口宽度变化" />
+      </Grid>
       <WrapPanel Name="States" />
       <StackPanel Name="Points" Spacing="5" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

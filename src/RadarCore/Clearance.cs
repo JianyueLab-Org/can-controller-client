@@ -15,21 +15,55 @@ public sealed record ClearanceCheck(bool Error, string Message);
 /// <summary>离场程序：名称、适用跑道、出口点（最后一个航路点）。来自 NavData sids.txt。</summary>
 public sealed record SidProcedure(string Name, IReadOnlyList<string> Runways, string ExitFix);
 
-/// <summary>某架离场航班的放行建议。</summary>
+/// <summary>某架离场航班的放行建议。起始高度、巡航高度和建议高度层的单位见 <see cref="CanClearance.UseFeet"/>。</summary>
 public sealed record ClearanceProposal(
     FDP2.FDR Flight, string Runway, string FirstFix, IReadOnlyList<SidProcedure> Sids, SidProcedure Sid,
-    int InitialClimbMetres, int RflMetres, bool Eastbound, IReadOnlyList<int> SuggestedLevels, IReadOnlyList<ClearanceCheck> Checks)
+    int InitialClimb, int Rfl, bool Eastbound, IReadOnlyList<int> SuggestedLevels, IReadOnlyList<ClearanceCheck> Checks)
 {
     public bool HasErrors => Checks.Any(c => c.Error);
 }
 
 /// <summary>
-/// CAN 放行（地面放行席用）：按机场当前离场跑道和航路首点挑离场程序，检查巡航高度是否为该方向的公制高度层，
+/// CAN 放行（地面放行席用）：按机场当前离场跑道和航路首点挑离场程序，检查巡航高度是否为该方向的高度层（公制，或配置包规定的英尺），
 /// 给出起始高度、应答机，一键写入（跑道与程序写进航路发 $AM，起始高度发 TA，应答机发 BC），并生成放行指令。
 /// 数据只用本机 NavData（sids.txt、apts.txt）、配置包和 CAN 自己的设置文件（clearance.json，可在放行窗口里改）。
 /// </summary>
 public static class CanClearance
 {
+    // ---------------------------------------------------------------- 单位
+
+    private static bool? useFeet;
+    /// <summary>放行用英尺还是米：配置包 Units.txt 写了 level=ft（如日本 RJJJ）时用英尺，否则用米。</summary>
+    public static bool UseFeet
+    {
+        get => useFeet ?? (Profile.Loaded ? (useFeet = ReadUseFeet()).Value : false);
+        set => useFeet = value;
+    }
+
+    private static bool ReadUseFeet()
+    {
+        try
+        {
+            var path = Path.Combine(Profile.DatasetPath, "Units.txt");
+            return File.Exists(path) && File.ReadLines(path).Any(l => l.Replace(" ", "").Equals("level=ft", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) { Errors.Add(new Exception("单位设置读取失败：" + ex.Message), "Units.txt"); return false; }
+    }
+
+    /// <summary>放行单位的高度 → 英尺。</summary>
+    public static int ToFeet(int level) => UseFeet ? level : MetricToFeet(level);
+
+    /// <summary>高度层的写法：8900 米 / FL290。</summary>
+    public static string LevelText(int level) => UseFeet ? $"FL{level / 100:000}" : $"{level} 米";
+
+    // ---------------------------------------------------------------- 英尺高度层（ICAO 附件 2 RVSM：东向单数、西向双数，FL410 以上间隔 2000 英尺）
+
+    private static readonly int[] FeetLevels = Enumerable.Range(1, 41).Select(n => n * 1000).Concat(new[] { 43000, 45000, 47000, 49000 }).ToArray();
+
+    public static bool IsFeetLevel(int feet) => Array.IndexOf(FeetLevels, feet) >= 0;
+
+    public static bool IsEastboundFeetLevel(int feet) => feet <= 41000 ? feet / 1000 % 2 == 1 : feet is 45000 or 49000;
+
     // ---------------------------------------------------------------- 公制高度层（AIP ENR 1.7）
 
     /// <summary>中国 RVSM 公制高度层（米），从低到高；按顺序西向（180°~359°）、东向（0°~179°）交替。</summary>
@@ -69,11 +103,11 @@ public static class CanClearance
         Conversions.CalculateTrack(from, to) is var t && (t % 360 + 360) % 360 < 180;
 
     /// <summary>与 RFL 最接近的、方向正确的高度层（上下各一个）。</summary>
-    public static IReadOnlyList<int> SuggestLevels(int rflMetres, bool eastbound)
+    public static IReadOnlyList<int> SuggestLevels(int rfl, bool eastbound)
     {
-        var ok = MetricLevels.Where(m => IsEastboundLevel(m) == eastbound).ToList();
-        var below = ok.LastOrDefault(m => m < rflMetres);
-        var above = ok.FirstOrDefault(m => m > rflMetres);
+        var ok = (UseFeet ? FeetLevels.Where(f => IsEastboundFeetLevel(f) == eastbound) : MetricLevels.Where(m => IsEastboundLevel(m) == eastbound)).ToList();
+        var below = ok.LastOrDefault(m => m < rfl);
+        var above = ok.FirstOrDefault(m => m > rfl);
         return new[] { below, above }.Where(m => m > 0).ToList();
     }
 
@@ -160,11 +194,14 @@ public static class CanClearance
         /// <summary>各跑道的起始高度（米）；没有单独设置的跑道用 Default。</summary>
         public Dictionary<string, int> InitialClimb { get; set; } = new();
         public int Default { get; set; } = 900;
+        /// <summary>同上，用英尺的配置包（见 UseFeet）另存，不与米混用。</summary>
+        public Dictionary<string, int> InitialClimbFeet { get; set; } = new();
+        public int DefaultFeet { get; set; } = 3000;
         /// <summary>离地后联系的席位：中文名称、英文名称、频率（如 北京进近 / Beijing Approach / 120.6）。</summary>
         public string NextZh { get; set; } = "";
         public string NextEn { get; set; } = "";
         public string NextFreq { get; set; } = "";
-        /// <summary>只用于 "*" 项：放行指令模板，空 = 默认。</summary>
+        /// <summary>只用于 "*"（米）、"*ft"（英尺）项：放行指令模板，空 = 默认。</summary>
         public string PhraseZh { get; set; } = "";
         public string PhraseEn { get; set; } = "";
     }
@@ -205,7 +242,17 @@ public static class CanClearance
     public static int InitialClimb(string airport, string runway)
     {
         var s = Settings(airport);
-        return s.InitialClimb.TryGetValue(runway ?? "", out var m) && m > 0 ? m : s.Default;
+        return (UseFeet ? s.InitialClimbFeet : s.InitialClimb).TryGetValue(runway ?? "", out var m) && m > 0 ? m : UseFeet ? s.DefaultFeet : s.Default;
+    }
+
+    /// <summary>设起始高度（单位见 UseFeet）；runway 为空时设机场默认值。</summary>
+    public static void SetInitialClimb(string airport, string runway, int level)
+    {
+        var s = Settings(airport);
+        if (!string.IsNullOrEmpty(runway)) (UseFeet ? s.InitialClimbFeet : s.InitialClimb)[runway] = level;
+        else if (UseFeet) s.DefaultFeet = level;
+        else s.Default = level;
+        SaveSettings();
     }
 
     // ---------------------------------------------------------------- 航路拆分
@@ -292,31 +339,30 @@ public static class CanClearance
         if (sid != null && !string.IsNullOrEmpty(runway) && !sid.Runways.Contains(runway))
             checks.Add(new(true, $"程序 {sid.Name} 不适用跑道 {runway}"));
 
-        // 巡航高度：公制高度层、方向
+        // 巡航高度：高度层、方向
         bool east = dep != null && des != null && IsEastbound(dep.LatLong, des.LatLong);
-        int rflMetres = fdr.RFL > 0 ? ToMetricLevel(fdr.RFL) : -1;
+        int rfl = fdr.RFL <= 0 ? -1 : !UseFeet ? ToMetricLevel(fdr.RFL) : IsFeetLevel(fdr.RFL) ? fdr.RFL : -1;
         IReadOnlyList<int> suggested = Array.Empty<int>();
         if (fdr.RFL <= 0) checks.Add(new(true, "没有巡航高度"));
-        else if (rflMetres < 0)
+        else if (rfl < 0)
         {
-            var metres = (int)Math.Round(fdr.RFL * 0.3048);
-            suggested = SuggestLevels(metres, east);
-            checks.Add(new(true, $"巡航高度 {fdr.RFL} 英尺不是公制高度层"));
+            suggested = SuggestLevels(UseFeet ? fdr.RFL : (int)Math.Round(fdr.RFL * 0.3048), east);
+            checks.Add(new(true, $"巡航高度 {fdr.RFL} 英尺不是{(UseFeet ? "" : "公制")}高度层"));
         }
-        else if (dep != null && des != null && IsEastboundLevel(rflMetres) != east)
+        else if (dep != null && des != null && (UseFeet ? IsEastboundFeetLevel(rfl) : IsEastboundLevel(rfl)) != east)
         {
-            suggested = SuggestLevels(rflMetres, east);
-            checks.Add(new(true, $"巡航高度 {rflMetres} 米与航向不符（{(east ? "东" : "西")}向应使用{(east ? "单" : "双")}数高度层）"));
+            suggested = SuggestLevels(rfl, east);
+            checks.Add(new(true, $"巡航高度 {LevelText(rfl)}{(UseFeet ? " " : "")}与航向不符（{(east ? "东" : "西")}向应使用{(east ? "单" : "双")}数高度层）"));
         }
 
         int climb = InitialClimb(fdr.DepAirport, runway);
-        if (rflMetres > 0 && climb > rflMetres) climb = rflMetres;
+        if (rfl > 0 && climb > rfl) climb = rfl;
         if (fdr.AssignedSSRCode <= 0) checks.Add(new(false, "尚未分配应答机编码"));
         if (Qnh(fdr.DepAirport) == null) checks.Add(new(false, "没有修正海压（未连线取不到 METAR 时可手动填写）"));
         var next = Settings(fdr.DepAirport);
         if (next.NextZh.Length == 0 && next.NextEn.Length == 0) checks.Add(new(false, "未设置离地后联系的席位"));
         return new ClearanceProposal(fdr, runway ?? "", firstFix, matching.Count > 0 ? matching : forRunway, sid,
-            climb, rflMetres, east, suggested, checks);
+            climb, rfl, east, suggested, checks);
     }
 
     // ---------------------------------------------------------------- 放行状态（本席）
@@ -336,7 +382,7 @@ public static class CanClearance
     /// 执行放行：跑道和程序写进航路（联机发 $AM），起始高度为 CFL（发 TA），没有编码时自动分配（发 BC），标记已放行。
     /// 须本席跟踪或无人跟踪。
     /// </summary>
-    public static async Task IssueAsync(ClearanceProposal p, int initialClimbMetres, int squawk = -1)
+    public static async Task IssueAsync(ClearanceProposal p, int initialClimb, int squawk = -1)
     {
         var fdr = p.Flight;
         if (!fdr.HavePermission) throw new InvalidOperationException("本席没有修改该航班的权限（他席跟踪中）。");
@@ -350,7 +396,7 @@ public static class CanClearance
         {
             if (squawk > 0 && squawk != fdr.AssignedSSRCode) FDP2.SetASSR(fdr, squawk);
             else if (fdr.AssignedSSRCode <= 0) FDP2.SetASSR(fdr);
-            int feet = MetricToFeet(initialClimbMetres);
+            int feet = ToFeet(initialClimb);
             if (feet > 0 && fdr.CFLUpper != feet) FDP2.SetCFL(fdr, -1, feet, false);
             SetCleared(fdr, true);
         });
@@ -389,30 +435,35 @@ public static class CanClearance
         "{CALLSIGN}，可以按计划航路放行去{DEST}，使用跑道{RWY}，[{SID}离场，]起始上修正海压{CLIMB}m，[修正海压{QNH}，][离地{NEXTFREQ}，]应答机{SQUAWK}。";
     public const string DefaultPhraseEn =
         "{CALLSIGN}, cleared to {DESTNAME} flight plan route, departure runway {RWY}, [{SID} departure, ]initial climb {CLIMB} meters, [QNH{QNH}, ][dep{NEXTFREQ}. ]squawk {SQUAWK}.";
+    /// <summary>用英尺的配置包（见 UseFeet）的默认指令。</summary>
+    public static readonly string DefaultPhraseZhFeet = DefaultPhraseZh.Replace("{CLIMB}m", "{CLIMB}英尺");
+    public static readonly string DefaultPhraseEnFeet = DefaultPhraseEn.Replace("{CLIMB} meters", "{CLIMB} feet");
+    public static string DefaultPhrase(bool english) => UseFeet ? english ? DefaultPhraseEnFeet : DefaultPhraseZhFeet : english ? DefaultPhraseEn : DefaultPhraseZh;
+    private static AirportSettings PhraseSettings => Settings(UseFeet ? "*ft" : "*");
     /// <summary>模板里可用的占位符（说明给模板编辑框用）。</summary>
-    public const string PhraseHelp =
+    public static string PhraseHelp =>
         "{CALLSIGN} 呼号  {DEP} 起飞机场  {DEST} 目的地  {DESTNAME} 目的地名称  {SID} 离场程序（读法，如 AVBOX-9X）  {SIDCODE} 程序代码（AVBO9X）  {FIX} 首点  {RWY} 跑道  " +
-        "{CLIMB} 起始高度（米）  {RFL} 巡航高度（米）  {QNH} 修正海压  {NEXT} / {NEXTEN} 离地后联系（中 / 英）  {NEXTFREQ} 其频率  {SQUAWK} 应答机。[ ] 里的内容在其中占位符为空时整段省略。";
+        (UseFeet ? "{CLIMB} 起始高度（英尺）  {RFL} 巡航高度（英尺）" : "{CLIMB} 起始高度（米）  {RFL} 巡航高度（米）") + "  {QNH} 修正海压  {NEXT} / {NEXTEN} 离地后联系（中 / 英）  {NEXTFREQ} 其频率  {SQUAWK} 应答机。[ ] 里的内容在其中占位符为空时整段省略。";
 
-    /// <summary>放行指令模板（clearance.json 的 "*" 项；空 = 默认）。</summary>
+    /// <summary>放行指令模板（clearance.json 的 "*" 项，英尺为 "*ft"；空 = 默认）。</summary>
     public static string PhraseTemplate(bool english)
     {
-        var g = Settings("*");
+        var g = PhraseSettings;
         var t = english ? g.PhraseEn : g.PhraseZh;
-        return string.IsNullOrWhiteSpace(t) ? english ? DefaultPhraseEn : DefaultPhraseZh : t;
+        return string.IsNullOrWhiteSpace(t) ? DefaultPhrase(english) : t;
     }
 
     public static void SetPhraseTemplate(bool english, string template)
     {
-        var g = Settings("*");
+        var g = PhraseSettings;
         template = (template ?? "").Trim();
-        if (template == (english ? DefaultPhraseEn : DefaultPhraseZh)) template = "";
+        if (template == DefaultPhrase(english)) template = "";
         if (english) g.PhraseEn = template; else g.PhraseZh = template;
         SaveSettings();
     }
 
-    public static string Phraseology(ClearanceProposal p, int initialClimbMetres, int squawk, bool english) =>
-        FillTemplate(PhraseTemplate(english), p, initialClimbMetres, squawk);
+    public static string Phraseology(ClearanceProposal p, int initialClimb, int squawk, bool english) =>
+        FillTemplate(PhraseTemplate(english), p, initialClimb, squawk);
 
     /// <summary>
     /// 程序的读法：NavData 简称是 出口点前几个字母 + 数字 + 字母（AVBO9X），读作 出口点-数字字母（AVBOX-9X）；对不上时原样。
@@ -424,7 +475,7 @@ public static class CanClearance
         return p.ExitFix + "-" + m.Groups[2].Value;
     }
 
-    public static string FillTemplate(string template, ClearanceProposal p, int initialClimbMetres, int squawk)
+    public static string FillTemplate(string template, ClearanceProposal p, int initialClimb, int squawk)
     {
         var f = p.Flight;
         var des = Airspace2.GetAirport(f.DesAirport);
@@ -438,8 +489,8 @@ public static class CanClearance
             ["SIDCODE"] = p.Sid?.Name ?? "",
             ["FIX"] = p.FirstFix ?? "",
             ["RWY"] = p.Runway ?? "",
-            ["CLIMB"] = initialClimbMetres > 0 ? initialClimbMetres.ToString(CultureInfo.InvariantCulture) : "",
-            ["RFL"] = p.RflMetres > 0 ? p.RflMetres.ToString(CultureInfo.InvariantCulture) : "",
+            ["CLIMB"] = initialClimb > 0 ? initialClimb.ToString(CultureInfo.InvariantCulture) : "",
+            ["RFL"] = p.Rfl > 0 ? p.Rfl.ToString(CultureInfo.InvariantCulture) : "",
             ["SQUAWK"] = squawk >= 0 ? SquawkText(squawk) : "",
             ["QNH"] = Qnh(f.DepAirport) is int q ? q.ToString(CultureInfo.InvariantCulture) : "",
         };
@@ -472,6 +523,8 @@ public static class CanClearance
 
     private static readonly Dictionary<string, (string Report, DateTime At)> metars = new();
     private static readonly Dictionary<string, DateTime> metarRequested = new();
+    /// <summary>自动请求的机场：服务器回“找不到天气资料”时不显示消息。</summary>
+    private static readonly HashSet<string> metarSilent = new();
     private static readonly Dictionary<string, int> qnhOverride = new();
     private static bool listening;
     /// <summary>收到某机场的 METAR（在界面线程）。</summary>
@@ -480,6 +533,12 @@ public static class CanClearance
     public static string Metar(string airport)
     {
         lock (metars) return metars.TryGetValue((airport ?? "").ToUpperInvariant(), out var m) ? m.Report : "";
+    }
+
+    /// <summary>同上，但只要 since 之后收到的。</summary>
+    internal static string Metar(string airport, DateTime since)
+    {
+        lock (metars) return metars.TryGetValue((airport ?? "").ToUpperInvariant(), out var m) && m.At >= since ? m.Report : "";
     }
 
     /// <summary>从 METAR 取 QNH（百帕）：Qxxxx，或 Axxxx（英寸汞柱）换算。</summary>
@@ -507,27 +566,43 @@ public static class CanClearance
         lock (qnhOverride) { if (qnh is int q) qnhOverride[airport] = q; else qnhOverride.Remove(airport); }
     }
 
-    /// <summary>联机时请求 METAR；同一机场 5 分钟内只请求一次（force 除外）。</summary>
-    public static void RequestMetar(string airport, bool force = false)
+    /// <summary>联机时请求 METAR；同一机场 5 分钟内只请求一次（force 除外）。扇区插件也调用，签名不要改。</summary>
+    public static void RequestMetar(string airport, bool force = false) => RequestMetar(airport, force, silent: false);
+
+    /// <summary>自动请求：失败或服务器没有该机场天气都不提示。</summary>
+    internal static void RequestMetarSilently(string airport) => RequestMetar(airport, force: false, silent: true);
+
+    private static void RequestMetar(string airport, bool force, bool silent)
     {
         airport = (airport ?? "").ToUpperInvariant();
         if (airport.Length != 4 || !Network.IsConnected) return;
         if (!listening)
         {
             listening = true;
+            CanFsd.IgnoreError = IsSilentMetarError;
             CanFsd.MetarReceived += (icao, report) => MMI.HostInvoke(() => StoreMetar(icao, report));
         }
         lock (metarRequested)
         {
             if (!force && metarRequested.TryGetValue(airport, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(5)) return;
             metarRequested[airport] = DateTime.UtcNow;
+            if (silent) metarSilent.Add(airport); else metarSilent.Remove(airport);
         }
         _ = Send();
         async Task Send()
         {
             try { await CanFsd.RequestMetarAsync(airport); }
+            catch (Exception) when (silent) { }
             catch (Exception ex) { MMI.HostInvoke(() => Errors.Add(new Exception("METAR 请求失败：" + ex.Message), airport)); }
         }
+    }
+
+    /// <summary>$ER…:009:机场:… 是否来自自动请求。</summary>
+    internal static bool IsSilentMetarError(string packet)
+    {
+        var fields = packet.Split(':', 5);
+        if (fields.Length < 4 || fields[2].TrimStart('0') != "9") return false;
+        lock (metarRequested) return metarSilent.Contains(fields[3].Trim().ToUpperInvariant());
     }
 
     internal static void StoreMetar(string icao, string report)

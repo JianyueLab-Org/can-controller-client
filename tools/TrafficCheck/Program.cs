@@ -228,7 +228,7 @@ var clr = FDP2.GetFDRs.First(f => f != free && f.HavePermission && f != second);
 clr.DepAirport = "ZZAA"; clr.DesAirport = "ZZBB"; clr.Route = "ZZAA/18 OTHR1A DCT EXITP W1 ABC"; clr.RFL = 30100; clr.AssignedSSRCode = -1;
 Check(CanClearance.FirstFix(clr) == "EXITP" && CanClearance.RouteSid(clr) == "OTHR1A", "航路首点与航路里的程序");
 var prop = CanClearance.Propose(clr, "36L");
-Check(prop.Sid?.Name == "EXIT1A" && prop.InitialClimbMetres == 1200, "按跑道与首点选程序、跑道起始高度：" + prop.Sid?.Name);
+Check(prop.Sid?.Name == "EXIT1A" && prop.InitialClimb == 1200, "按跑道与首点选程序、跑道起始高度：" + prop.Sid?.Name);
 Check(prop.Checks.Any(c => c.Error && c.Message.Contains("9200")) && prop.SuggestedLevels.SequenceEqual(new[] { 8900, 9500 }), "东向用双数高度层应报错并建议");
 Check(CanClearance.BuildRoute(clr, "36L", "EXIT1A") == "EXIT1A/36L EXITP W1 ABC", "航路改写为 SID/跑道：" + CanClearance.BuildRoute(clr, "36L", "EXIT1A"));
 Check(CanClearance.BuildRoute(clr, "36L", null) == "ZZAA/36L EXITP W1 ABC", "没有程序时 机场/跑道");
@@ -249,6 +249,12 @@ Check(CanClearance.Phraseology(CanClearance.Propose(clr), 1500, Convert.ToInt32(
     "中文指令与用户给的格式一致");
 Check(CanClearance.Phraseology(CanClearance.Propose(clr), 1500, Convert.ToInt32("5102", 8), true).EndsWith("flight plan route, departure runway 36L, EXITP-1A departure, initial climb 1500 meters, QNH1014, dep120.6. squawk 5102."), "英文指令");
 Check(CanClearance.ParseQnh("KJFK 041251Z 00000KT 10SM A2992") == 1013 && CanClearance.ParseQnh("ZBAA 1234Z NOSIG") == null, "QNH 解析");
+Check(RangeWeather.Line("ZZAA", "ZZAA 040300Z 01004MPS 330V040 9999 FEW030 05/M10 Q1014 BECMG AT0500 09008MPS") == "ZZAA 01004MPS Q1014"
+      && RangeWeather.Line("ZZAA", "METAR ZZAA 040300Z VRB02G12KT CAVOK 05/M10 Q1014 RMK A2995") == "ZZAA VRB02G12KT Q1014"
+      && RangeWeather.Line("KJFK", "KJFK 041251Z 00000KT 10SM 12/08 A2992 RMK AO2") == "KJFK 00000KT A2992"
+      && RangeWeather.Line("ZZAA", "ZZAA 040300Z /////MPS //// Q1014") == "ZZAA /////MPS Q1014"
+      && RangeWeather.Line("ZZAA", "") == "", "左上角天气只留风和修压");
+Check(!CanClearance.IsSilentMetarError("$ERserver:ME:009:ZZAA:No weather"), "手动取天气的错误照常提示");
 CanClearance.SetQnh("ZZAA", 1020);
 Check(CanClearance.Qnh("ZZAA") == 1020, "手动 QNH 优先");
 CanClearance.SetQnh("ZZAA", null);
@@ -256,6 +262,23 @@ zzaa.NextZh = zzaa.NextEn = zzaa.NextFreq = "";
 var clrProposal = CanClearance.Propose(clr);
 Check(CanClearance.FillTemplate("{CALLSIGN} [{SID} 离场 ]跑道 {RWY}", clrProposal with { Sid = null }, 900, -1) == clr.Callsign + " 跑道 36L"
     && CanClearance.FillTemplate("[应答机 {SQUAWK}]{UNKNOWN}", clrProposal, 900, -1) == "{UNKNOWN}", "模板可选段与未知占位符");
+// 用英尺的配置包（日本 RJJJ：Units.txt 的 level=ft）：高度层东单西双，起始高度与指令用英尺，且不影响米的设置
+CanClearance.UseFeet = true;
+int clrRfl = clr.RFL;
+clr.RFL = 36000;
+var feetProp = CanClearance.Propose(clr, "36L");
+Check(feetProp.Checks.Any(c => c.Error && c.Message.Contains("FL360")) && feetProp.SuggestedLevels.SequenceEqual(new[] { 35000, 37000 }), "英尺：东向双数高度层应报错并建议");
+clr.RFL = 43000;
+Check(CanClearance.Propose(clr, "36L").SuggestedLevels.SequenceEqual(new[] { 41000, 45000 }), "英尺：FL410 以上高度层");
+clr.RFL = 37000;
+CanClearance.SetInitialClimb("ZZAA", "36L", 7000);
+feetProp = CanClearance.Propose(clr, "36L");
+Check(!feetProp.HasErrors && feetProp.InitialClimb == 7000 && CanClearance.ToFeet(7000) == 7000, "英尺：起始高度");
+Check(CanClearance.Phraseology(feetProp, 7000, clr.AssignedSSRCode, false).Contains("起始上修正海压7000英尺")
+    && CanClearance.Phraseology(feetProp, 7000, clr.AssignedSSRCode, true).Contains("initial climb 7000 feet"), "英尺：放行指令");
+CanClearance.UseFeet = false;
+clr.RFL = clrRfl;
+Check(CanClearance.InitialClimb("ZZAA", "36L") == 1200, "英尺设置不影响米的设置");
 File.Delete(CanClearance.SettingsPath);
 
 // 进程单的 SID / STAR（vatSys SetSID / SetSTAR，航路首尾 “程序/跑道”）

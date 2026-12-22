@@ -86,6 +86,7 @@ public static partial class CanFsd
                     TextReceived?.Invoke(from, fields[1], fields[2]);
                     break;
                 case "$ER":
+                    if (IgnoreError?.Invoke(line) == true) break;
                     TextReceived?.Invoke("SERVER", Login.Callsign, ErrorMessage(line));
                     break;
                 case "$PI" when fields.Length == 3 && fields[1] == Login.Callsign && ValidSource(from):

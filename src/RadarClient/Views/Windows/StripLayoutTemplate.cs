@@ -5,16 +5,23 @@ using vatsys;
 
 namespace RadarClient.Views.Windows;
 
-/// <summary>将 vatSys 的嵌套分栏、跨行和定宽字段计算成可重复使用的进程单几何。</summary>
+/// <summary>
+/// 将 vatSys 的嵌套分栏、跨行和定宽字段计算成可重复使用的进程单几何（StripPanelDX.LayoutStripLayout…）。
+/// 尺寸是原版 100% 的像素：Terminus 粗体 16 px 字宽 8、行高 14，大字 18 px 字宽 10、行高 16；行内边距 4,2,4,2。
+/// 显示时按用户设置的大小整体缩放（StripCard）。
+/// </summary>
 internal sealed class StripLayoutTemplate
 {
-    /// <summary>ItemColours：字段自己的 Colours（vatSys 里 State / Default 都按进程单文字色）；SectionColours：所在分栏的。</summary>
-    internal sealed record Cell(XElement Item, Rect Bounds, XElement? ItemColours, XElement? SectionColours);
+    /// <summary>Colours：字段自己的或从分栏继承的颜色（vatSys 里 State / Default 都按进程单文字色）。</summary>
+    internal sealed record Cell(XElement Item, Rect Bounds, XElement? Colours);
     internal sealed record Section(Rect Bounds, BorderFlags Border, XElement? Colours);
     internal List<Cell> Cells { get; } = [];
     internal List<Section> Sections { get; } = [];
     internal Size Size { get; }
     internal string Arrow { get; }
+    internal const double CharWidth = 8, CharHeight = 14, LargeCharWidth = 10, LargeCharHeight = 16, PadX = 4, PadY = 2;
+    internal static bool IsLarge(XElement item) => (string?)item.Attribute("FontSize") is "Large" or "XtraLarge";
+
     private static (string Path, StripLayoutTemplate Normal, StripLayoutTemplate Extended)? _cache;
 
     internal static StripLayoutTemplate Get(bool extended)
@@ -69,15 +76,18 @@ internal sealed class StripLayoutTemplate
         }
         foreach (var line in section.Element("StripLayoutLines")?.Elements("StripLayoutLine") ?? [])
         {
-            double x = 0, h = Math.Max(1, Number(line, "LineSpan", 1)) * 15;
+            int span = Math.Max(1, Number(line, "LineSpan", 1));
+            double x = PadX, h = span * (CharHeight + 2 * PadY);
             foreach (var item in line.Element("StripItems")?.Elements() ?? [])
             {
-                var w = Math.Max(1, Number(item, "MinLength", 1)) * ((string?)item.Attribute("FontSize") is "Large" or "XtraLarge" ? 8 : 7) + 2;
-                Cells.Add(new(item, new Rect(origin.X + x, origin.Y + height, w, h), item.Element("Colours"), colours));
+                var w = Math.Max(1, Number(item, "MinLength", 1)) * (IsLarge(item) ? LargeCharWidth : CharWidth);
+                w += w % CharWidth;
+                // 字段没有自己的 Colours 时继承所在分栏的（vatSys StripLayout.GetStripItems）
+                Cells.Add(new(item, new Rect(origin.X + x, origin.Y + height + PadY, w, h - 2 * PadY), item.Element("Colours") ?? colours));
                 x += w;
             }
             height += h;
-            width = Math.Max(x, width);
+            width = Math.Max(x + PadX, width);
         }
         var bounds = new Rect(origin.X, origin.Y, width, height);
         Enum.TryParse(((string?)section.Attribute("Border"))?.Replace(' ', ','), out BorderFlags border);
