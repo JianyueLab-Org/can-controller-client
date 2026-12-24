@@ -128,7 +128,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>启动时后台查一次更新，有新版才弹窗；查不到（接口未上线、离线）什么都不显示。</summary>
+    /// <summary>启动时后台查一次更新，有新版才弹窗；查不到（离线、服务器没有登记）什么都不显示。</summary>
     private async Task CheckUpdateQuietlyAsync()
     {
         if (await Extensions.UpdateChecker.CheckAsync() is not { } info || _shuttingDown) return;

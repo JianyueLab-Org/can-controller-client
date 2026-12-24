@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="VoiceCheck" />
+    <InternalsVisibleTo Include="PluginUiCheck" />
   </ItemGroup>
 
   <!-- Navigraph 客户端（CAN 向 Navigraph 申请，不进 git）：dotnet build -p:NavigraphClientId=… -p:NavigraphClientSecret=…，
