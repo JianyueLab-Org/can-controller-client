@@ -610,8 +610,9 @@ public static class CanClearance
 
     private static readonly Dictionary<string, (string Report, DateTime At)> metars = new();
     private static readonly Dictionary<string, DateTime> metarRequested = new();
-    /// <summary>自动请求的机场：服务器回“找不到天气资料”时不显示消息。</summary>
-    private static readonly HashSet<string> metarSilent = new();
+    /// <summary>用户点按钮请求、还没有回复的机场：只有这些才显示“找不到天气资料”。</summary>
+    private static readonly HashSet<string> metarManual = new();
+    private static bool lastMetarManual;
     private static readonly Dictionary<string, int> qnhOverride = new();
     private static bool listening;
     /// <summary>收到某机场的 METAR（在界面线程）。</summary>
@@ -653,13 +654,11 @@ public static class CanClearance
         lock (qnhOverride) { if (qnh is int q) qnhOverride[airport] = q; else qnhOverride.Remove(airport); }
     }
 
-    /// <summary>联机时请求 METAR；同一机场 5 分钟内只请求一次（force 除外）。扇区插件也调用，签名不要改。</summary>
-    public static void RequestMetar(string airport, bool force = false) => RequestMetar(airport, force, silent: false);
-
-    /// <summary>自动请求：失败或服务器没有该机场天气都不提示。</summary>
-    internal static void RequestMetarSilently(string airport) => RequestMetar(airport, force: false, silent: true);
-
-    private static void RequestMetar(string airport, bool force, bool silent)
+    /// <summary>
+    /// 联机时请求 METAR；同一机场 5 分钟内只请求一次。force 表示用户手动请求：不受 5 分钟限制，失败时提示；
+    /// 其余都是程序自动请求，失败不提示。扇区插件也调用，签名不要改。
+    /// </summary>
+    public static void RequestMetar(string airport, bool force = false)
     {
         airport = (airport ?? "").ToUpperInvariant();
         if (airport.Length != 4 || !Network.IsConnected) return;
@@ -673,29 +672,44 @@ public static class CanClearance
         {
             if (!force && metarRequested.TryGetValue(airport, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(5)) return;
             metarRequested[airport] = DateTime.UtcNow;
-            if (silent) metarSilent.Add(airport); else metarSilent.Remove(airport);
+            MarkMetarRequest(airport, force);
         }
         _ = Send();
         async Task Send()
         {
             try { await CanFsd.RequestMetarAsync(airport); }
-            catch (Exception) when (silent) { }
+            catch (Exception) when (!force) { }
             catch (Exception ex) { MMI.HostInvoke(() => Errors.Add(new Exception("METAR 请求失败：" + ex.Message), airport)); }
         }
     }
 
-    /// <summary>$ER…:009:机场:… 是否来自自动请求。</summary>
+    internal static void MarkMetarRequest(string airport, bool manual)
+    {
+        lock (metarRequested)
+        {
+            lastMetarManual = manual;
+            if (manual) metarManual.Add(airport);
+        }
+    }
+
+    /// <summary>
+    /// 天气错误（$ER 9）是否来自自动请求。can-fsd 的机场字段是空的，机场只在说明里（“No METAR available for ZBAA”）；
+    /// 请求太频繁、服务器忙的错误没有机场，但都是立即回复，按最近一次请求算。
+    /// </summary>
     internal static bool IsSilentMetarError(string packet)
     {
         var fields = packet.Split(':', 5);
         if (fields.Length < 4 || fields[2].TrimStart('0') != "9") return false;
-        lock (metarRequested) return metarSilent.Contains(fields[3].Trim().ToUpperInvariant());
+        var airport = fields[3].Trim().ToUpperInvariant();
+        if (airport == "" && fields.Length == 5) airport = Regex.Match(fields[4], @"\bfor ([A-Z0-9]{4})\s*$").Groups[1].Value;
+        lock (metarRequested) return airport == "" ? !lastMetarManual : !metarManual.Remove(airport);
     }
 
     internal static void StoreMetar(string icao, string report)
     {
         icao = icao.ToUpperInvariant();
         lock (metars) metars[icao] = (report, DateTime.UtcNow);
+        lock (metarRequested) metarManual.Remove(icao);
         MetarChanged?.Invoke(icao);
     }
 }

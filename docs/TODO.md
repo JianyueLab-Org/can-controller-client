@@ -91,3 +91,5 @@
 | 进程单航空公司无线电呼号（中英文，`Callsigns\` 可自定义） | ✅ 离屏截图 |
 | 呼号菜单“直飞”：前方航路点列表，改航后同步 FSD（`RouteParser.DirectOptions`） | ✅ TrafficCheck（航路改写）、离屏点击；未联机实测 |
 | 放行页面的机场只列本席管制范围内的，随管辖扇区变化更新 | ✅ TrafficCheck、离屏打开窗口 |
+| 登录向 CAN 账号服务器验证；“管理配置包…”从服务器安装 / 更新 / 卸载（`SectorPackages`） | ✅ PluginUiCheck、线上 API 实测（正确密码登录未测） |
+| 客户端检查更新：ID `can-sector` 要在 can-api 登记 | ⬜ 等 can-api 合并部署 |

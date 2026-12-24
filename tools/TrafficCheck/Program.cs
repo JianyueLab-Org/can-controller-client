@@ -254,7 +254,15 @@ Check(RangeWeather.Line("ZZAA", "ZZAA 040300Z 01004MPS 330V040 9999 FEW030 05/M1
       && RangeWeather.Line("KJFK", "KJFK 041251Z 00000KT 10SM 12/08 A2992 RMK AO2") == "KJFK 00000KT A2992"
       && RangeWeather.Line("ZZAA", "ZZAA 040300Z /////MPS //// Q1014") == "ZZAA /////MPS Q1014"
       && RangeWeather.Line("ZZAA", "") == "", "左上角天气只留风和修压");
-Check(!CanClearance.IsSilentMetarError("$ERserver:ME:009:ZZAA:No weather"), "手动取天气的错误照常提示");
+// can-fsd 的实际格式：机场字段为空，机场在说明里；限流的错误没有机场
+CanClearance.MarkMetarRequest("ZZAA", true);
+Check(!CanClearance.IsSilentMetarError("$ERserver:ME:9::Weather service rate limit exceeded"), "手动取天气被限流时提示");
+CanClearance.MarkMetarRequest("ZZBB", false);
+Check(CanClearance.IsSilentMetarError("$ERserver:ME:9::No METAR available for ZZBB")
+      && CanClearance.IsSilentMetarError("$ERserver:ME:9::Weather service rate limit exceeded")
+      && !CanClearance.IsSilentMetarError("$ERserver:ME:8::No flight plan"), "自动取天气的错误不提示，其他错误照常");
+Check(!CanClearance.IsSilentMetarError("$ERserver:ME:9::No METAR available for ZZAA"), "手动取天气没有结果时提示");
+Check(CanClearance.IsSilentMetarError("$ERserver:ME:9::No METAR available for ZZAA"), "手动请求只提示一次");
 CanClearance.SetQnh("ZZAA", 1020);
 Check(CanClearance.Qnh("ZZAA") == 1020, "手动 QNH 优先");
 CanClearance.SetQnh("ZZAA", null);

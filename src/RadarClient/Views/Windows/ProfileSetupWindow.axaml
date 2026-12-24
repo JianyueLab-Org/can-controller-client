@@ -18,6 +18,7 @@
       </Grid>
       <ComboBox Classes="wcombo" Name="ProfileList" HorizontalAlignment="Stretch" />
 
+      <TextBlock Name="UpdateLabel" Classes="caption" Margin="0,8,0,0" TextWrapping="Wrap" IsVisible="False" />
       <TextBlock Name="ErrorLabel" Margin="0,8,0,0" TextWrapping="Wrap" IsVisible="False"
                  Foreground="{DynamicResource Brush.Danger}" />
 

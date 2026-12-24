@@ -22,11 +22,19 @@ internal static class Program
         Directory.CreateDirectory(Path.Combine(profiles, "Profiles"));
         Environment.SetEnvironmentVariable("CAN_CLIENT_DATA", data);
         Environment.SetEnvironmentVariable("CAN_DATA_FILES", profiles);
+        // CAN_LIVE_API=<截图目录>：只对线上 API 走一遍
+        if (Environment.GetEnvironmentVariable("CAN_LIVE_API") is { Length: > 0 } live)
+        {
+            AppBuilder.Configure<RadarClient.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            LiveApiScenarios.Run(live);
+            return;
+        }
         AppBuilder.Configure<RadarClient.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
         var main = new MainWindow { DataContext = new MainWindowViewModel() };
         main.Show();
         try
         {
+            SectorPackageScenarios.Run();
             KeyBindingScenarios.Run(main);
 #if WINDOWS
             LegacyMenuScenarios.Run(main);

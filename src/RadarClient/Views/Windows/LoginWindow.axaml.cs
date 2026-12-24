@@ -6,12 +6,13 @@ namespace RadarClient.Views.Windows;
 
 /// <summary>
 /// 启动时的登录窗口：登录成功后才打开配置包页面（<see cref="ProfileSetupWindow"/>，仿 CRC New Profile），再进主窗口。
-/// 账号校验走 <see cref="CanAccount"/>（服务器 API 未就绪，目前只做本地检查）。
+/// 账号校验走 <see cref="CanAccount"/>（向 CAN 账号服务器验证；服务器连不上时放行，由 FSD 在连线时验证）。
 /// CID 记在 connection.json；密码只留在本次运行的内存里，连接时直接用，不再填写，重启后重新输入。
 /// 连接窗口的“重新登录…”也用这个窗口（密码输错或换账号）。
 /// </summary>
 public partial class LoginWindow : Window
 {
+    private readonly CancellationTokenSource _closed = new();
     private bool _busy;
 
     /// <summary>登录成功。</summary>
@@ -53,7 +54,8 @@ public partial class LoginWindow : Window
         ShowError(null);
         LoginButton.Content = "正在登录…";
         SignInResult result;
-        try { result = await CanAccount.SignInAsync(CidField.Text ?? "", PasswordField.Text ?? ""); }
+        try { result = await CanAccount.SignInAsync(CidField.Text ?? "", PasswordField.Text ?? "", _closed.Token); }
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested) { return; } // 登录途中关了窗口
         catch (Exception ex) { result = new SignInResult(false, Error: "登录失败：" + ex.Message); }
         LoginButton.Content = "登录";
         _busy = false;
@@ -68,6 +70,12 @@ public partial class LoginWindow : Window
         (ConnectPreferences.Load() with { Cid = result.Cid }).TrySave();
         PasswordField.Text = ""; // 不在界面里留着密码
         SignedIn?.Invoke();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed.Cancel();
+        base.OnClosed(e);
     }
 
     private void ShowError(string? message)
