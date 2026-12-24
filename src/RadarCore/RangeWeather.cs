@@ -8,13 +8,13 @@ namespace vatsys;
 /// <summary>
 /// 雷达左上角的简易天气：连线时自动向服务器取可见范围内各机场的 METAR，只留风和修正海压（用户要求）。
 /// 机场取配置包 Airspace.xml 列出的（没有列时用导航数据的），有席位的机场在前，再按离可见中心的远近排；范围同可见范围圈。
-/// 每 2 秒最多请求一个机场，每个机场 10 分钟更新一次；服务器没有该机场天气时不提示。
+/// 每 10 秒最多请求一个机场（can-fsd 每个连接每分钟只接受 8 次，留两次给手动请求），每个机场 10 分钟更新一次；服务器没有该机场天气时不提示。
 /// </summary>
 public static class RangeWeather
 {
     /// <summary>最多取这么多个机场（有席位的、近的优先）。</summary>
     public const int MaxAirports = 40;
-    private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(10), Spacing = TimeSpan.FromSeconds(2), Expire = TimeSpan.FromMinutes(90);
+    private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(10), Spacing = TimeSpan.FromSeconds(10), Expire = TimeSpan.FromMinutes(90);
     private static readonly Dictionary<string, DateTime> asked = new();
     private static DateTime lastRequest;
 
@@ -34,7 +34,7 @@ public static class RangeWeather
                 if (next != null)
                 {
                     lastRequest = asked[next] = now;
-                    CanClearance.RequestMetarSilently(next);
+                    CanClearance.RequestMetar(next);
                 }
             }
             lines.AddRange(airports.Select(a => Line(a, CanClearance.Metar(a, now - Expire))).Where(l => l != ""));
