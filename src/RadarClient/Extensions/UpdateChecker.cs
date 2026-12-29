@@ -6,13 +6,14 @@ using System.Text.Json;
 namespace RadarClient.Extensions;
 
 /// <summary>服务器提供的新版本。<see cref="Sha256"/> 为小写十六进制；<see cref="Size"/> 为字节数，未知为 null。</summary>
-internal sealed record UpdateInfo(string Version, Uri Download, string Sha256, long? Size);
+internal sealed record UpdateInfo(string ClientId, string Version, Uri Download, string Sha256, long? Size);
 
 /// <summary>
-/// 检查更新（同 can-pilot 的 UpdateChecker，客户端 ID 为 can-sector）。接口尚未上线，任何失败都返回 null，不影响使用：
+/// 检查更新（同 can-pilot 的 UpdateChecker）。本程序的客户端 ID 为 can-sector，扇区包另用 can-sector-data（<see cref="SectorPackages"/>）。
+/// 任何失败（包括服务器还没登记这个 ID，404）都返回 null，不影响使用：
 /// <code>
 /// GET /api/v1/clients/latest?client=can-sector&amp;version=&lt;本地版本&gt;
-///   → update.available / update.latest
+///   → update.latest（是否更新由本地 IsNewer 判断：服务器的比较把 0.1.0-beta.27 当成比 0.1.0 新）
 ///   → apps["can-sector"].download / sha256 / size
 /// GET /api/v1/clients/download/can-sector?v=&lt;版本&gt;
 /// </code>
@@ -32,17 +33,20 @@ internal static class UpdateChecker
 
     public static string DownloadFolder => Path.Combine(AppContext.BaseDirectory, "Updates");
 
-    public static async Task<UpdateInfo?> CheckAsync(CancellationToken cancellation = default)
+    public static Task<UpdateInfo?> CheckAsync(CancellationToken cancellation = default) => CheckAsync(ClientId, CurrentVersion, cancellation);
+
+    /// <summary>clientId 有没有比 current 新的版本。</summary>
+    public static async Task<UpdateInfo?> CheckAsync(string clientId, string current, CancellationToken cancellation = default)
     {
         try
         {
             using var client = CreateClient(TimeSpan.FromSeconds(10));
-            var url = new Uri(ApiBase, $"latest?client={Uri.EscapeDataString(ClientId)}&version={Uri.EscapeDataString(CurrentVersion)}");
+            var url = new Uri(ApiBase, $"latest?client={Uri.EscapeDataString(clientId)}&version={Uri.EscapeDataString(current)}");
             using var response = await client.GetAsync(url, cancellation).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return null;
             await using var stream = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
             using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellation).ConfigureAwait(false);
-            return Read(document.RootElement, CurrentVersion);
+            return Read(document.RootElement, current, clientId);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException or UriFormatException)
         {
@@ -50,28 +54,27 @@ internal static class UpdateChecker
         }
     }
 
-    internal static UpdateInfo? Read(JsonElement root, string current)
+    internal static UpdateInfo? Read(JsonElement root, string current, string clientId = ClientId)
     {
         if (root.ValueKind != JsonValueKind.Object) return null;
         if (root.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object) root = data;
 
-        if (!root.TryGetProperty("update", out var verdict) || verdict.ValueKind != JsonValueKind.Object
-            || !verdict.TryGetProperty("available", out var available) || available.ValueKind != JsonValueKind.True)
+        if (!root.TryGetProperty("update", out var verdict) || verdict.ValueKind != JsonValueKind.Object)
             return null;
         var version = Str(verdict, "latest");
         if (version.Length == 0 || !IsNewer(version, current)) return null;
 
         JsonElement app = default;
-        if (root.TryGetProperty("apps", out var apps) && apps.ValueKind == JsonValueKind.Object) apps.TryGetProperty(ClientId, out app);
+        if (root.TryGetProperty("apps", out var apps) && apps.ValueKind == JsonValueKind.Object) apps.TryGetProperty(clientId, out app);
         var sha = Str(app, "sha256").ToLowerInvariant();
         if (sha.Length != 64 || !sha.All(Uri.IsHexDigit)) return null; // 没有校验值不提供下载
         long? size = app.ValueKind == JsonValueKind.Object && app.TryGetProperty("size", out var s) && s.ValueKind == JsonValueKind.Number
                      && s.TryGetInt64(out var bytes) && bytes > 0 ? bytes : null;
 
         var download = Str(app, "download") is { Length: > 0 } link && Uri.TryCreate(ApiBase, link, out var u)
-            ? u : new Uri(ApiBase, $"download/{Uri.EscapeDataString(ClientId)}?v={Uri.EscapeDataString(version)}");
+            ? u : new Uri(ApiBase, $"download/{Uri.EscapeDataString(clientId)}?v={Uri.EscapeDataString(version)}");
         if (download.Scheme != Uri.UriSchemeHttps) return null;
-        return new UpdateInfo(version, download, sha, size);
+        return new UpdateInfo(clientId, version, download, sha, size);
     }
 
     /// <summary>
@@ -89,7 +92,7 @@ internal static class UpdateChecker
 
         var name = SafeFileName(response.Content.Headers.ContentDisposition?.FileNameStar
                                 ?? response.Content.Headers.ContentDisposition?.FileName)
-                   ?? $"{ClientId}-{SafeFileName(info.Version) ?? "update"}.zip";
+                   ?? $"{info.ClientId}-{SafeFileName(info.Version) ?? "update"}.zip";
         var target = Path.Combine(DownloadFolder, name);
         var temp = target + ".part";
         long total = info.Size ?? response.Content.Headers.ContentLength ?? 0;

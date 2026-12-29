@@ -268,7 +268,6 @@ namespace vatsys
         public static int SRPValue { get; set; }
         public static global::vatsys.SSRCodeFilter SSRCodeFilter1 { get; set; }
         public static global::vatsys.SSRCodeFilter SSRCodeFilter2 { get; set; }
-        public static bool ScaleMarker { get; set; }
         public static global::vatsys.MMI.StripModes StripMode { get; set; }
         public static global::vatsys.MMI.StripSortModes StripSortMode { get; set; }
         public static bool SupervisorMode { get; set; }

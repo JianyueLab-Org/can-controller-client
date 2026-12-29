@@ -6,9 +6,10 @@ using Avalonia.Interactivity;
 namespace RadarClient.Voice;
 
 /// <summary>
-/// PTT 按键（键盘设置里的 PTT1–PTT4，vatSys InputMaps）：PTT1 / PTT2 = 地空，PTT3 / PTT4 = 内话。
+/// PTT 按键（按键设置里的 PTT1–PTT4，vatSys InputMaps）：PTT1 / PTT2 = 地空，PTT3 / PTT4 = 内话。
 /// <list type="bullet">
-/// <item>Windows：低级键盘钩子（WH_KEYBOARD_LL），程序不在前台也能发话；只观察、不吞键。</item>
+/// <item>Windows：低级键盘钩子（WH_KEYBOARD_LL），程序不在前台也能发话；只观察、不吞键。
+/// 绑了鼠标键时另外轮询鼠标键状态（不用鼠标钩子，免得拖慢光标）。</item>
 /// <item>其他系统：只在本程序的窗口有焦点时生效（窗口级 KeyDown / KeyUp）。</item>
 /// </list>
 /// 按下时如果绑定带修饰键，要求修饰键同时按着；松开主键即松开 PTT。
@@ -28,6 +29,7 @@ internal static class PttInput
         if (!OperatingSystem.IsWindows() || _hookThread is not null) return;
         _hookThread = new Thread(HookLoop) { IsBackground = true, Name = "PTT keyboard hook" };
         _hookThread.Start();
+        new Thread(MouseLoop) { IsBackground = true, Name = "PTT mouse poll" }.Start();
     }
 
     /// <summary>窗口级按键（钩子装不上或不是 Windows 时生效）。主窗口、第二 ASD、地面窗口都挂上。</summary>
@@ -37,20 +39,36 @@ internal static class PttInput
             RoutingStrategies.Tunnel, handledEventsToo: true);
         window.AddHandler(InputElement.KeyUpEvent, (_, e) => { if (!_hooked) OnKey(KeyBinding.EffectiveKey(e), e.KeyModifiers, false); },
             RoutingStrategies.Tunnel, handledEventsToo: true);
+        if (!OperatingSystem.IsWindows())
+        {
+            window.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+                OnMouse(e.GetCurrentPoint(window).Properties.PointerUpdateKind.GetMouseButton(), e.KeyModifiers, true), RoutingStrategies.Tunnel, handledEventsToo: true);
+            window.AddHandler(InputElement.PointerReleasedEvent, (_, e) => OnMouse(e.InitialPressMouseButton, e.KeyModifiers, false),
+                RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
         window.Deactivated += (_, _) => { if (!_hooked) ReleaseAll(); };
     }
 
     private static void OnKey(Key key, KeyModifiers modifiers, bool down)
     {
-        if (key == Key.None) return;
+        if (key != Key.None) OnInput(b => b.Key == key, KeyBinding.Normalize(key, modifiers), down);
+    }
+
+    private static void OnMouse(MouseButton button, KeyModifiers modifiers, bool down)
+    {
+        if (button != MouseButton.None) OnInput(b => b.Mouse == button, KeyBinding.Normalize(Key.None, modifiers), down);
+    }
+
+    private static void OnInput(Func<KeyBinding, bool> match, KeyModifiers modifiers, bool down)
+    {
         foreach (var name in Radio.Concat(Line))
         {
             var binding = KeyCommands.Get(name);
-            if (binding.Key != key) continue;
+            if (!match(binding)) continue;
             bool changed;
             lock (Sync)
                 changed = down
-                    ? KeyBinding.Normalize(key, modifiers).HasFlag(binding.Modifiers) && Down.Add(name)
+                    ? modifiers.HasFlag(binding.Modifiers) && Down.Add(name)
                     : Down.Remove(name);
             if (changed) Report(Radio.Contains(name));
         }
@@ -118,16 +136,49 @@ internal static class PttInput
                 var info = Marshal.PtrToStructure<KbdLlHookStruct>(lParam);
                 if (FromVirtualKey((int)info.VkCode) is { } key && key != Key.None)
                 {
-                    var modifiers = KeyModifiers.None;
-                    if (GetAsyncKeyState(0x10) < 0) modifiers |= KeyModifiers.Shift;
-                    if (GetAsyncKeyState(0x11) < 0) modifiers |= KeyModifiers.Control;
-                    if (GetAsyncKeyState(0x12) < 0) modifiers |= KeyModifiers.Alt;
-                    try { OnKey(key, modifiers, down); }
+                    try { OnKey(key, CurrentModifiers(), down); }
                     catch (Exception ex) { VoiceLog.Error("PTT 按键处理失败", ex); }
                 }
             }
         }
         return CallNextHookEx(IntPtr.Zero, code, wParam, lParam);
+    }
+
+    private static KeyModifiers CurrentModifiers()
+    {
+        var modifiers = KeyModifiers.None;
+        if (GetAsyncKeyState(0x10) < 0) modifiers |= KeyModifiers.Shift;
+        if (GetAsyncKeyState(0x11) < 0) modifiers |= KeyModifiers.Control;
+        if (GetAsyncKeyState(0x12) < 0) modifiers |= KeyModifiers.Alt;
+        return modifiers;
+    }
+
+    private static readonly (MouseButton Button, int Vk)[] MouseKeys =
+        [(MouseButton.Left, 1), (MouseButton.Right, 2), (MouseButton.Middle, 4), (MouseButton.XButton1, 5), (MouseButton.XButton2, 6)];
+
+    /// <summary>有 PTT 绑了鼠标键时每 15 毫秒看一次鼠标键；没有时只是隔一会儿检查设置。</summary>
+    private static void MouseLoop()
+    {
+        bool[]? before = null;
+        while (true)
+        {
+            try
+            {
+                if (!Radio.Concat(Line).Any(n => KeyCommands.Get(n).Mouse != MouseButton.None))
+                {
+                    before = null;
+                    Thread.Sleep(250);
+                    continue;
+                }
+                var now = MouseKeys.Select(m => GetAsyncKeyState(m.Vk) < 0).ToArray();
+                // 刚开始看时已按着的键（例如正在录入的那一下）不算按下
+                for (int i = 0; before != null && i < now.Length; i++)
+                    if (now[i] != before[i]) OnMouse(MouseKeys[i].Button, CurrentModifiers(), now[i]);
+                before = now;
+            }
+            catch (Exception ex) { VoiceLog.Error("PTT 鼠标键处理失败", ex); }
+            Thread.Sleep(15);
+        }
     }
 
     /// <summary>Windows 虚拟键码 → Avalonia Key（PTT 常用的键）。</summary>

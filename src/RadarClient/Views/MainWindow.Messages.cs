@@ -53,6 +53,7 @@ public partial class MainWindow
         var s = ClientSettings.Current;
         MMI.FlashPostJurisdiction = PostFlashMenu.IsChecked = s.FlashPostJurisdiction;
         WeatherMenu.IsChecked = s.ShowRangeWeather;
+        ScaleMenu.IsChecked = MMI.ScaleMarker = s.ShowScaleMarker;
         Asd.InvalidateVisual(); // 天气字号、位置
     }
 
@@ -173,7 +174,7 @@ public partial class MainWindow
         dialog.Show(this);
     }
 
-    // ---------- 工具：天气、移交后闪烁；顶部频率 ----------
+    // ---------- 工具：比例尺、天气、移交后闪烁；顶部频率 ----------
 
     private void OnWeatherClick(object? sender, RoutedEventArgs e)
     {
@@ -181,6 +182,14 @@ public partial class MainWindow
         WeatherMenu.IsChecked = s.ShowRangeWeather = !s.ShowRangeWeather;
         s.Save();
         UpdateTraffic();
+    }
+
+    private void OnScaleClick(object? sender, RoutedEventArgs e)
+    {
+        var s = ClientSettings.Current;
+        ScaleMenu.IsChecked = MMI.ScaleMarker = s.ShowScaleMarker = !s.ShowScaleMarker;
+        s.Save();
+        MMI.RequestRedraw(); // 第二 ASD 也要重画
     }
 
     private void OnPostFlashClick(object? sender, RoutedEventArgs e)

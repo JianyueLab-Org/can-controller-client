@@ -4,8 +4,8 @@ using vatsys;
 
 namespace RadarClient;
 
-/// <summary>一个按键命令：主键 + 修饰键（vatSys 用 System.Windows.Forms.Keys 的 KeyCode | Modifiers）。</summary>
-public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers)
+/// <summary>一个按键命令：键盘主键或鼠标键 + 修饰键（vatSys 用 System.Windows.Forms.Keys 的 KeyCode | Modifiers）。</summary>
+public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers, MouseButton Mouse = MouseButton.None)
 {
     public static readonly KeyBinding None = new(Key.None, KeyModifiers.None);
 
@@ -14,6 +14,10 @@ public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers)
         var key = EffectiveKey(e);
         return Key != Key.None && key == Key && Normalize(key, e.KeyModifiers) == Modifiers;
     }
+
+    /// <summary>鼠标键 + 修饰键。</summary>
+    public static KeyBinding FromMouse(MouseButton button, KeyModifiers modifiers) =>
+        new(Key.None, Normalize(Key.None, modifiers), button);
 
     /// <summary>
     /// 中文输入法打开时字母、数字等键到达时是 ImeProcessed，按物理键位换回原来的键。
@@ -26,18 +30,29 @@ public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers)
     {
         Key.LeftShift or Key.RightShift => modifiers & ~KeyModifiers.Shift,
         Key.LeftCtrl or Key.RightCtrl => modifiers & ~KeyModifiers.Control,
+        Key.LeftAlt or Key.RightAlt => modifiers & ~KeyModifiers.Alt,
         _ => modifiers
     } & (KeyModifiers.Shift | KeyModifiers.Control | KeyModifiers.Alt);
 
     /// <summary>按 vatSys KeyboardSettingsWindow.SetText：修饰键前缀 + 键名（WinForms Keys 的名称）。</summary>
     public override string ToString()
     {
-        if (Key == Key.None) return "None";
+        if (this == None) return "None";
         var prefix = Modifiers.HasFlag(KeyModifiers.Shift) ? "Shift "
             : Modifiers.HasFlag(KeyModifiers.Control) ? "Ctrl "
             : Modifiers.HasFlag(KeyModifiers.Alt) ? "Alt " : "";
-        return prefix + KeyName(Key);
+        return prefix + (Mouse != MouseButton.None ? MouseName(Mouse) : KeyName(Key));
     }
+
+    private static string MouseName(MouseButton button) => button switch
+    {
+        MouseButton.Left => "鼠标左键",
+        MouseButton.Right => "鼠标右键",
+        MouseButton.Middle => "鼠标中键",
+        MouseButton.XButton1 => "鼠标侧键 1",
+        MouseButton.XButton2 => "鼠标侧键 2",
+        _ => button.ToString()
+    };
 
     private static string KeyName(Key key) => key switch
     {
@@ -47,6 +62,8 @@ public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers)
         Key.RightShift => "RShiftKey",
         Key.LeftCtrl => "LControlKey",
         Key.RightCtrl => "RControlKey",
+        Key.LeftAlt => "LMenu",
+        Key.RightAlt => "RMenu",
         >= Key.D0 and <= Key.D9 => ((char)('0' + (key - Key.D0))).ToString(),
         Key.OemComma => ",",
         Key.OemPeriod => ".",
@@ -62,13 +79,17 @@ public readonly record struct KeyBinding(Key Key, KeyModifiers Modifiers)
         _ => key.ToString()
     };
 
-    public string Serialize() => $"{Modifiers}|{Key}";
+    private const string MousePrefix = "Mouse:";
+
+    public string Serialize() => Mouse != MouseButton.None ? $"{Modifiers}|{MousePrefix}{Mouse}" : $"{Modifiers}|{Key}";
 
     public static KeyBinding Parse(string text)
     {
         var parts = text.Split('|');
-        return parts.Length == 2 && Enum.TryParse<KeyModifiers>(parts[0], out var m) && Enum.TryParse<Key>(parts[1], out var k)
-            ? new KeyBinding(k, m) : None;
+        if (parts.Length != 2 || !Enum.TryParse<KeyModifiers>(parts[0], out var m)) return None;
+        if (parts[1].StartsWith(MousePrefix, StringComparison.Ordinal))
+            return Enum.TryParse<MouseButton>(parts[1][MousePrefix.Length..], out var b) ? FromMouse(b, m) : None;
+        return Enum.TryParse<Key>(parts[1], out var k) ? new KeyBinding(k, m) : None;
     }
 }
 
@@ -95,7 +116,7 @@ public static class KeyCommands
         ("ContactMe", new(Key.F6, KeyModifiers.None)), ("TextArea", new(Key.F9, KeyModifiers.None)),
         ("Inhibit", new(Key.Add, KeyModifiers.Shift)), ("UPR", new(Key.Multiply, KeyModifiers.Control)),
         ("AddLatLong", new(Key.F10, KeyModifiers.None)), ("DeleteAllLatLong", new(Key.F10, KeyModifiers.Shift)),
-        // vatSys InputMaps（语音按键；vatSys 还能用鼠标 / 摇杆，这里只支持键盘）
+        // vatSys InputMaps（语音按键；vatSys 还能用摇杆，这里只支持键盘和鼠标）
         ("PTT1", new(Key.LeftShift, KeyModifiers.None)), ("PTT2", new(Key.RightCtrl, KeyModifiers.None)),
         ("PTT3", KeyBinding.None), ("PTT4", KeyBinding.None),
         ("MicMuteToggle", KeyBinding.None), ("PushToMute", KeyBinding.None),
@@ -150,7 +171,7 @@ public static class KeyCommands
             foreach (var (name, text) in saved)
                 if (Current.ContainsKey(name)) Current[name] = KeyBinding.Parse(text);
         }
-        catch (Exception ex) { Errors.Add(new Exception("无法读取按键设置：" + ex.Message), "键盘设置"); }
+        catch (Exception ex) { Errors.Add(new Exception("无法读取按键设置：" + ex.Message), "按键设置"); }
     }
 
     private static void Save()
@@ -161,6 +182,6 @@ public static class KeyCommands
             var data = Current.ToDictionary(p => p.Key, p => p.Value.Serialize());
             File.WriteAllText(FilePath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
-        catch (Exception ex) { Errors.Add(new Exception("无法保存按键设置：" + ex.Message), "键盘设置"); }
+        catch (Exception ex) { Errors.Add(new Exception("无法保存按键设置：" + ex.Message), "按键设置"); }
     }
 }

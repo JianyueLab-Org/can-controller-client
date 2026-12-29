@@ -129,7 +129,7 @@ public partial class MainWindow : Window
         return true;
     }
 
-    /// <summary>启动时后台查一次更新，有新版才弹窗；查不到（接口未上线、离线）什么都不显示。</summary>
+    /// <summary>启动时后台查一次更新，有新版才弹窗；查不到（离线、服务器没有登记）什么都不显示。</summary>
     private async Task CheckUpdateQuietlyAsync()
     {
         if (await Extensions.UpdateChecker.CheckAsync() is not { } info || _shuttingDown) return;
@@ -364,7 +364,7 @@ public partial class MainWindow : Window
         FillInhibitedMenu();
     }
 
-    /// <summary>键盘设置里该命令当前的按键，没有设置时不显示。</summary>
+    /// <summary>按键设置里该命令当前的按键，没有设置或设成鼠标键时不显示。</summary>
     private static KeyGesture? Gesture(string command) =>
         KeyCommands.Get(command) is { Key: not Key.None } k ? new KeyGesture(k.Key, k.Modifiers) : null;
 

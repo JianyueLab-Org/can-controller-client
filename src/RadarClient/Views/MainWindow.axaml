@@ -99,6 +99,8 @@
                         ToolTip.Tip="移交被接受后标牌闪烁 20 秒；单击该航迹或标牌可单独停止" />
               <MenuItem Name="InhibitedMenu" Header="抑制列表" IsEnabled="False" />
               <Separator />
+              <MenuItem Name="ScaleMenu" Header="比例尺" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnScaleClick"
+                        ToolTip.Tip="雷达左上角的比例尺；右键或中键点它可移动位置" />
               <MenuItem Name="WeatherMenu" Header="机场天气" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnWeatherClick"
                         ToolTip.Tip="连线时在雷达上显示可见范围内机场的风和修正海压。按住右键可拖动位置，字号在 设置 → 常规与音频" />
             </MenuItem>
@@ -116,7 +118,7 @@
 
             <MenuItem Name="SettingsMenu" Header="设置">
               <MenuItem Header="常规与音频…" Tag="GeneralSettingsWindow" Click="OnOpenWindow" />
-              <MenuItem Header="键盘…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="按键…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
               <MenuItem Header="进程单…" Tag="StripSetupWindow" Click="OnOpenWindow" />
               <MenuItem Header="Navigraph…" Click="OnNavigraph" />
               <MenuItem Header="切换配置…" Click="OnChangeProfile" />

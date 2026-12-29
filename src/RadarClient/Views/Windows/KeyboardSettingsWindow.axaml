@@ -3,10 +3,10 @@
         xmlns:views="using:RadarClient.Views"
         x:Class="RadarClient.Views.Windows.KeyboardSettingsWindow"
         Classes="vatsys"
-        Title="键盘设置">
+        Title="按键设置">
   <!-- 由 tools/gen.py 从 vatSys KeyboardSettingsWindow.cs 的 InitializeComponent 生成：客户区 608×714，控件位置与原窗口一致。 -->
   <DockPanel>
-    <views:TitleBar DockPanel.Dock="Top" Title="键盘设置" />
+    <views:TitleBar DockPanel.Dock="Top" Title="按键设置" />
     <Canvas Width="608" Height="714">
       <Button Classes="wbutton" Name="defaultButton" Canvas.Left="251" Canvas.Top="674" Width="123" Height="32" Content="恢复默认" />
       <Canvas Canvas.Left="16" Canvas.Top="3" Width="292" Height="665">

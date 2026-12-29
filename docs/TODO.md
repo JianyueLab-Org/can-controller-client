@@ -25,7 +25,7 @@
 | 11 | 方位距离线 BRL（菜单与 BRL 键） | `PaintBRLs` | ⬜ |
 | 12 | 冲突区域 LATC、最接近点 TOP | `PaintLATCs`、`PaintTOPs` | ⬜ |
 | 13 | 文本区、经纬度点（添加 / 全部删除） | `PaintTextAreas`、`PaintLatLonPoints` | ⬜ |
-| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | ⬜ |
+| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | 🟡 比例尺开关：工具 → 比例尺（`MMI.ScaleMarker`，保存在 client-settings.json）。⬜ 罗盘、比例尺位置保存 |
 | 15 | 管制员列表（ATC List，可移动） | `PaintATCList` | ⬜ |
 | 16 | 可见中心：手动设置（VisCenterWindow）、显示 | `PaintVisRange` | ⬜ |
 | 17 | 限制区（RestrictedAreas.xml、RestrictedAreaWindow、动态限制区地图） | `RestrictedAreas`、`DisplayMaps.UpdateDynamicRMaps` | ⬜ |
@@ -83,10 +83,16 @@
 | 日本扇区“扩展扇区”（can-sector OnlineSectors，`extend=on`） | ✅ 离屏测试（模拟连线）；真实服务器未试 |
 | 顶栏菜单整理：只列能用的功能，未实现的项做好后再放进菜单；重复入口合并 | ✅ 离屏截图 + 模拟点击、PluginUiCheck |
 | 进程单颜色和风格统一为客户端主题（`StripTheme`） | ✅ 离屏截图（模拟航班：选中、指向、按下、展开） |
+| 航路显示带离场 / 进场程序（`RouteParser`、`CanClearance.ProcedurePoints`）；标牌按状态分层，本席管辖在最上面 | ✅ 程序：TrafficCheck；标牌分层未单独测试 |
+| 按键设置支持鼠标键（雷达命令、PTT） | ✅ PluginUiCheck（录入、雷达命令）；鼠标 PTT 未实测 |
 | 航路显示标 TC / BOD / TD（`RouteProfile`）；进程单窗口四边可拖、随宽度伸展 | ✅ TrafficCheck、离屏截图 |
 | 升降箭头和 TC / BOD / TD 不再抖动（`VerticalFilter`）；航路显示画 ILS 进近（`ApproachPath`）和各点过点时间 | ✅ TrafficCheck、离屏截图 |
 | 地面显示缩放不设限；消息窗口呼号跟随选中的航班；放行窗口呼号搜索 | ✅ 离屏模拟操作 |
 | 观察员（OBS）限制：不能接管 / 移交、改标牌和计划、放行、发射、频率文字、内话拨号 | ✅ FsdCheck |
 | 地面窗口：四字码跳转机场、最近机场记忆（`GroundAirportBox`） | ✅ 离屏模拟输入 |
 | 进程单航空公司无线电呼号（中英文，`Callsigns\` 可自定义） | ✅ 离屏截图 |
+| 呼号菜单“直飞”：前方航路点列表，改航后同步 FSD（`RouteParser.DirectOptions`） | ✅ TrafficCheck（航路改写）、离屏点击；未联机实测 |
+| 放行页面的机场只列本席管制范围内的，随管辖扇区变化更新 | ✅ TrafficCheck、离屏打开窗口 |
+| 登录向 CAN 账号服务器验证；“管理配置包…”从服务器安装 / 更新 / 卸载（`SectorPackages`） | ✅ PluginUiCheck、线上 API 实测（正确密码登录未测） |
+| 客户端检查更新：ID `can-sector` 要在 can-api 登记 | ⬜ 等 can-api 合并部署 |
 | 界面中文 / 英文切换（`Lang.cs`、`Lang/en.txt`）：登录窗口按钮或 设置 → 常规，立即生效；can-sector 的扇区插件、配置包内容和中文放行指令不翻译 | ✅ LangCheck、离屏检查（48 个窗口） |

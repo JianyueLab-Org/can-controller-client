@@ -79,7 +79,6 @@ CAN备用	CAN Backup
 下载的文件大小与服务器声明的不一致。	The downloaded file size does not match the size the server stated.
 下载的文件校验失败（SHA-256 不一致）。	The downloaded file failed verification (SHA-256 mismatch).
 无法读取按键设置：{0}	Could not read key settings: {0}
-键盘设置	Keyboard Settings
 无法保存按键设置：{0}	Could not save key settings: {0}
 未能保存客户端设置：{0}	Could not save client settings: {0}
 设置	Settings
@@ -193,7 +192,6 @@ SSR 呼号	SSR callsigns
 广播…	Broadcast…
 请求监督员…	Request supervisor…
 常规与音频…	General and audio…
-键盘…	Keyboard…
 进程单…	Strips…
 切换配置…	Change profile…
 检查更新	Check for updates
@@ -461,7 +459,6 @@ Tab 键关闭消息窗口	Tab key closes the message window
 位置在雷达上按住右键拖动天气文字调整	To move it, drag the weather text on the radar with the right button
 位置复位	Reset position
 保存后天气回到左上角	Weather returns to the top left after saving
-PTT 按键设置后立即生效。内话 PTT（PTT 3 / 4）和其他按键在 设置 → 键盘 里。	PTT keys take effect immediately. Intercom PTT (PTT 3 / 4) and other keys are in Settings → Keyboard.
 自动（目录里的第一台）	Automatic (first in the directory)
 正在获取服务器列表……	Getting the server list…
 获取失败，保留当前可选服务器。	Could not get the list. Keeping the current servers.
@@ -572,12 +569,8 @@ Navigraph 账号已关联。	Navigraph account linked.
 插件	Plugins
 尚无已加载的插件	No plugins loaded
 管理配置包	Manage Profiles
-在线下载、更新配置包需要服务器接口，暂未开放。下面是本机已有的配置包。	Downloading and updating profiles online needs a server interface that is not available yet. These profiles are on this computer.
-已安装	Installed
 本机没有配置包。	There are no profiles on this computer.
-服务器上有 {0} 个配置包。	There are {0} profiles on the server.
 卸载	Uninstall
-需要服务器接口，暂未开放	Needs a server interface that is not available yet
 选择配置包	Select Profile
 浏览	Browse
 载入	Load
@@ -588,7 +581,6 @@ Navigraph 账号已关联。	Navigraph account linked.
 管理配置包…	Manage profiles…
 打开	Open
 已登录 {0}，请选择本次使用的配置包：	Signed in as {0}. Select the profile to use:
-未找到配置包，请把配置包放到 {0}	No profiles found. Put profiles in {0}
 快速标记	Quick Tag
 请求监督员	Request Supervisor
 选中的飞行员：	Selected pilot:
@@ -896,3 +888,55 @@ FT 英制	FT Feet
 到达 {0}	Arrival {0}
 信标 {0}	Beacon {0}
 ; 自定义无线电呼号：每行 代码=英文/中文，优先于 ICAO_Airlines.txt，存盘后几秒内生效。\n; 只写英文或只写中文也可以；等号后面留空则不显示。分号开头的行是说明，不起作用。\n; 例：\n;CCA=AIR CHINA/国航\n;ABC=MY AIRLINE/我的航空\n	=
+CAN ID 或密码不正确。	Incorrect CAN ID or password.
+尝试次数过多，请 {0} 分钟后再试。	Too many attempts. Try again in {0} min.
+尝试次数过多，请稍后再试。	Too many attempts. Try again later.
+这个账号不能连接网络（已关闭或被停用）。	This account cannot connect to the network (closed or disabled).
+扇区包里没有配置包。	The sector package contains no profiles.
+新版扇区包里没有 {0}。	The new sector package does not contain {0}.
+只能卸载从服务器安装的配置包。	Only profiles installed from the server can be uninstalled.
+扇区包里有不正常的路径。	The sector package contains an invalid path.
+扇区包解压后过大。	The sector package is too large when extracted.
+鼠标左键	Left mouse button
+鼠标右键	Right mouse button
+鼠标中键	Middle mouse button
+鼠标侧键 1	Mouse side button 1
+鼠标侧键 2	Mouse side button 2
+按键设置	Key Settings
+雷达左上角的比例尺；右键或中键点它可移动位置	Scale marker at the top left of the radar. Right- or middle-click it to move it
+按键…	Keys…
+自由文本…	Free text…
+直飞	Direct to
+已飞过 {0}，不能直飞。	Already past {0}. Direct is not possible.
+由 {0} 跟踪，不能修改	Tracked by {0}. Cannot be changed
+当前不能修改标牌	The label cannot be changed now
+管制范围内没有离场航班。	No departures in your control area.
+PTT 按键设置后立即生效。内话 PTT（PTT 3 / 4）和其他按键在 设置 → 按键 里。	PTT keys take effect immediately. Intercom PTT (PTT 3 / 4) and other keys are in Settings → Keys.
+请按下要使用的键或鼠标键，Esc 取消。	Press the key or mouse button to use, or Esc to cancel.
+请按键或鼠标键…	Press a key or button…
+鼠标右键用于雷达平移和标牌菜单，要和 Shift / Ctrl / Alt 一起按才能作为命令按键。	The right mouse button pans the radar and opens label menus. Hold Shift / Ctrl / Alt with it to use it as a command key.
+正在查询服务器…	Querying the server…
+全部安装	Install all
+暂时无法连接服务器，只能管理本机的配置包。	The server cannot be reached. Only profiles on this computer can be managed.
+服务器版本 {0}{1}	Server version {0}{1}
+全部更新	Update all
+已是最新	Up to date
+未安装	Not installed
+手动安装	Installed manually
+已安装 {0}，有新版	Installed {0}, update available
+已安装 {0}	Installed {0}
+安装	Install
+覆盖配置包	Overwrite Profiles
+{0} 是手动安装的，会换成服务器版本。改过的原有文件会被覆盖，CanPlugins 整个替换，另外添加的文件保留。继续吗？	{0}: installed manually and will be replaced with the server version. Changes to original files are overwritten, CanPlugins is replaced entirely, and files you added are kept. Continue?
+正在安装…	Installing…
+已安装 {0}。	Installed {0}.
+下载已中断，请重试。	The download was interrupted. Try again.
+安装失败：{0}	Installation failed: {0}
+卸载配置包	Uninstall Profile
+删除 {0} 和你放在它文件夹里的文件，以后更新也不再安装它。确定吗？	Delete {0} and any files you put in its folder? Future updates will not install it again.
+已卸载 {0}。	Uninstalled {0}.
+卸载失败：{0}	Uninstall failed: {0}
+账号服务器暂时连不上，{0} 的密码会在连线时验证。请选择本次使用的配置包：	The account server cannot be reached. The password for {0} will be checked when you connect. Select the profile to use:
+本机还没有配置包。请在“管理配置包…”里从服务器安装，或手动放到 {0}	There are no profiles on this computer. Install them from the server in "Manage profiles…", or put them in {0}
+配置包有新版 {0}，可在“管理配置包…”里更新。	Profile version {0} is available. Update in "Manage profiles…".
+PTT 鼠标键处理失败	PTT mouse button handling failed
