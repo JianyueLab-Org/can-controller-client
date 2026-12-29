@@ -70,7 +70,13 @@ internal sealed class RunwayWindow : CrcToolWindow
             RunwayStore.Save();
             ProcedureMaps.Current?.Update();
         };
-        tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { applyAll, hide, procedures, message } };
+        var colours = new Button { Content = "程序颜色" };
+        colours.Click += (_, _) =>
+        {
+            var flyout = new Flyout { Content = ProcedureColours.Editor(), Placement = PlacementMode.BottomEdgeAlignedLeft };
+            flyout.ShowAt(colours);
+        };
+        tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { applyAll, hide, procedures, colours, message } };
         DockPanel.SetDock(toggle, Dock.Left);
         toggle.VerticalAlignment = VerticalAlignment.Center;
         var bar = new DockPanel { Margin = new Thickness(8, 6), Children = { toggle, new Panel { Margin = new Thickness(10, 0, 0, 0), Children = { tools, alerts } } } };

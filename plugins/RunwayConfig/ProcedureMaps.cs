@@ -48,6 +48,8 @@ internal sealed class ProcedureMaps : IDisposable
     private void OnSectors(object? sender, EventArgs e) => Post();
     private void Post() => Dispatcher.UIThread.Post(() => { if (Current == this) Update(); });
 
+    public void Redraw() => asd.InvalidateVisual();
+
     public void Update()
     {
         var next = RunwayStore.Current.ShowProcedures ? RunwayStore.Airports().SelectMany(Maps).ToHashSet() : [];

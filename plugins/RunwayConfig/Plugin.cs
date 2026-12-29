@@ -13,6 +13,7 @@ public sealed class Plugin : ICanPlugin
     public void Initialize(MainWindow mainWindow, string pluginDirectory)
     {
         if (mainWindow.FindControl<AsdView>("Asd") is { } asd) maps = new ProcedureMaps(asd);
+        ProcedureColours.Apply();
         menu = mainWindow.FindControl<MenuItem>("WindowsMenu");
         if (menu == null) return;
         item = new MenuItem { Header = "跑道配置" };
@@ -25,6 +26,7 @@ public sealed class Plugin : ICanPlugin
     {
         menu?.Items.Remove(item);
         RunwayWindow.CloseCurrent();
+        ProcedureColours.Apply(restore: true);
         maps?.Dispose();
     }
 }
