@@ -22,7 +22,8 @@ internal sealed class RunwayWindow : CrcToolWindow
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly Button toggle, applyAll;
     private readonly CheckBox hide = new() { Content = "隐藏无 METAR" };
-    private readonly CheckBox procedures = new() { Content = "自动显示 STAR / ILS Z" };
+    private readonly CheckBox stars = new() { Content = "自动显示 STAR" };
+    private readonly CheckBox ils = new() { Content = "自动显示 ILS Z" };
     private readonly TextBlock message = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Muted };
     private readonly WrapPanel alerts = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel tools;
@@ -63,20 +64,17 @@ internal sealed class RunwayWindow : CrcToolWindow
             if (draft != null && !Shows(draft)) draft = null;
             Refresh(force: true);
         };
-        procedures.IsChecked = RunwayStore.Current.ShowProcedures;
-        procedures.IsCheckedChanged += (_, _) =>
-        {
-            RunwayStore.Current.ShowProcedures = procedures.IsChecked == true;
-            RunwayStore.Save();
-            ProcedureMaps.Current?.Update();
-        };
+        stars.IsChecked = RunwayStore.Current.ShowStar;
+        ils.IsChecked = RunwayStore.Current.ShowIls;
+        stars.IsCheckedChanged += (_, _) => { RunwayStore.Current.ShowStar = stars.IsChecked == true; SaveMaps(); };
+        ils.IsCheckedChanged += (_, _) => { RunwayStore.Current.ShowIls = ils.IsChecked == true; SaveMaps(); };
         var colours = new Button { Content = "程序颜色" };
         colours.Click += (_, _) =>
         {
             var flyout = new Flyout { Content = ProcedureColours.Editor(), Placement = PlacementMode.BottomEdgeAlignedLeft };
             flyout.ShowAt(colours);
         };
-        tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { applyAll, hide, procedures, colours, message } };
+        tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { applyAll, hide, stars, ils, colours, message } };
         DockPanel.SetDock(toggle, Dock.Left);
         toggle.VerticalAlignment = VerticalAlignment.Center;
         var bar = new DockPanel { Margin = new Thickness(8, 6), Children = { toggle, new Panel { Margin = new Thickness(10, 0, 0, 0), Children = { tools, alerts } } } };
@@ -93,6 +91,12 @@ internal sealed class RunwayWindow : CrcToolWindow
         Opened += (_, _) => { SetCollapsed(RunwayStore.Current.Collapsed); Tick(); timer.Start(); };
         Closing += (_, _) => { (RunwayStore.Current.X, RunwayStore.Current.Y) = (Position.X, Position.Y); RunwayStore.Save(); };
         Closed += (_, _) => { timer.Stop(); CanClearance.MetarChanged -= OnMetar; MMI.SectorsControlledChanged -= OnSectors; };
+    }
+
+    private static void SaveMaps()
+    {
+        RunwayStore.Save();
+        ProcedureMaps.Current?.Update();
     }
 
     private void OnMetar(string _) => Refresh();

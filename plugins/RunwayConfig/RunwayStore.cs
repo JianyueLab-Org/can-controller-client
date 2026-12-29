@@ -17,8 +17,10 @@ internal static class RunwayStore
         public Dictionary<string, Use> Airports { get; set; } = new();
         public bool HideNoMetar { get; set; }
         public bool Collapsed { get; set; }
-        /// <summary>主雷达自动显示着陆跑道的进场和 ILS Z 进近图。</summary>
-        public bool ShowProcedures { get; set; } = true;
+        /// <summary>主雷达自动显示着陆跑道的进场图。</summary>
+        public bool ShowStar { get; set; } = true;
+        /// <summary>主雷达自动显示着陆跑道的 ILS Z 进近图。</summary>
+        public bool ShowIls { get; set; } = true;
         /// <summary>改过的程序图颜色：STAR / SID / APP → #RRGGBB。</summary>
         public Dictionary<string, string> Colours { get; set; } = new();
         public int? X { get; set; }

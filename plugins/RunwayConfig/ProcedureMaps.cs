@@ -58,7 +58,7 @@ internal sealed class ProcedureMaps : IDisposable
     public void Update()
     {
         var airports = RunwayStore.Airports();
-        HashSet<DisplayMaps.Map> next = RunwayStore.Current.ShowProcedures ? airports.SelectMany(Maps).ToHashSet() : [];
+        var next = airports.SelectMany(Maps).Where(m => m.Name.StartsWith("IAP") ? RunwayStore.Current.ShowIls : RunwayStore.Current.ShowStar).ToHashSet();
         if (Network.IsConnected)
         {
             var active = airports.Where(a => a.Ends.Any(e => e.Dep || e.Arr)).Select(a => a.Icao).ToHashSet();
