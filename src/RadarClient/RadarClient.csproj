@@ -73,6 +73,7 @@
   -->
   <ItemGroup>
     <CanPluginProject Include="../../plugins/CANPlugin/CANPlugin.csproj" Name="CANPlugin" Folder="CanPlugins/CANPlugin/" />
+    <CanPluginProject Include="../../plugins/RunwayConfig/RunwayConfig.csproj" Name="RunwayConfig" Folder="CanPlugins/RunwayConfig/" />
     <!-- VCH（地面请求 / 待命 / CTL / CFT / 提醒 / 地面列表，GPL v3）：vatSys 插件，只在 Windows 加载 -->
     <CanPluginProject Include="../../plugins/VCH/VCH.csproj" Name="VCH" Folder="Plugins/VCH/" Condition="'$(IsWindowsBuild)' == 'true'" />
   </ItemGroup>

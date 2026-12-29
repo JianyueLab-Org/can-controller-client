@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- CAN 雷达客户端的 .NET 插件，随客户端编译，做法同 ../CANPlugin/CANPlugin.csproj -->
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">$(AppTargetFramework)</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>RunwayConfig</RootNamespace>
+    <AssemblyName>RunwayConfig</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Description>按 METAR / TAF 的风推荐各机场的起降跑道。</Description>
+    <CanClientDir Condition="'$(CanClientDir)' == ''">$(MSBuildThisFileDirectory)../../src/RadarClient/bin/$(Configuration)/$(TargetFramework)/</CanClientDir>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.0" ExcludeAssets="runtime" PrivateAssets="all" />
+    <Reference Include="RadarClient" HintPath="$(CanClientDir)RadarClient.dll" Private="false" />
+    <Reference Include="vatSys" HintPath="$(CanClientDir)vatSys.dll" Private="false" />
+    <None Include="plugin.json;README.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
