@@ -29,6 +29,7 @@ public static partial class Colours
 
     private static readonly Dictionary<Identities, Color> allColours = new();
     private static readonly Dictionary<string, Color> customColours = new();
+    private static readonly Dictionary<string, Color> customOverrides = new(); // 用户改的，优先于配置包
 
     public static bool Loaded;
 
@@ -108,10 +109,21 @@ public static partial class Colours
     public static SharpDX.Color GetColourDX(Identities id) =>
         allColours.TryGetValue(id, out var c) ? new SharpDX.Color(c.R, c.G, c.B) : SharpDX.Color.DarkMagenta;
 
-    public static SharpDX.Color GetCustomColorDX(string name) =>
-        customColours.TryGetValue(name, out var c) ? new SharpDX.Color(c.R, c.G, c.B) : SharpDX.Color.AliceBlue;
+    public static SharpDX.Color GetCustomColorDX(string name)
+    {
+        var c = GetCustomColour(name);
+        return new SharpDX.Color(c.R, c.G, c.B);
+    }
 
-    public static Color GetCustomColour(string name) => customColours.TryGetValue(name, out var c) ? c : Color.AliceBlue;
+    public static Color GetCustomColour(string name) =>
+        customOverrides.TryGetValue(name, out var c) || customColours.TryGetValue(name, out c) ? c : Color.AliceBlue;
+
+    /// <summary>改配置包的自定义颜色（插件用，界面线程调用；配置包载入前后都可以），null 恢复配置包的。</summary>
+    public static void OverrideCustomColour(string name, Color? colour)
+    {
+        if (colour is { } c) customOverrides[name] = c;
+        else customOverrides.Remove(name);
+    }
 
     public static bool CustomColourExists(string name) => customColours.ContainsKey(name);
 }
