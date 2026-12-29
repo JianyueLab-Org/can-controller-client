@@ -779,10 +779,13 @@ public partial class AsdView : Control
 
         // ---------- 标注（与本图已画的标注重叠则跳过） ----------
         var placed = new List<Rect>();
+        bool procedure = map.Folder.EndsWith(" PROC", StringComparison.Ordinal);
         foreach (var label in map.Labels)
         {
             var v = ConvertLLToScreen(label.Location);
             if (!clip.Contains(v)) continue;
+            // 程序图只有航路点名称，没有符号，补上与航路图相同的三角
+            if (procedure) PaintSymbol(ctx, Map.Symbol.Types.HollowTriangle, v, brush, thin);
 
             var width = _mapFontWidth * label.Name.Length;
             var dx = label.Alignment switch
