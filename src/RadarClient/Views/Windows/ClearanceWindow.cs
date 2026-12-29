@@ -125,7 +125,13 @@ public sealed class ClearanceWindow : Window, IHostWindow
         Traffic.Changed += OnTraffic;
         MMI.SectorsControlledChanged += OnSectors;
         CanClearance.ClearedChanged += OnCleared;
-        _refresh.Tick += (_, _) => { if (_dirty) { FillAirports(); RefreshList(); } };
+        _refresh.Tick += (_, _) =>
+        {
+            // 跑道配置插件会改机场的离场跑道
+            if (_airport.SelectedItem is string apt && CanClearance.Settings(apt).Runway is var rwy && rwy != _runway.SelectedItem as string
+                && _runway.ItemsSource is List<string> all && all.Contains(rwy)) _runway.SelectedItem = rwy;
+            if (_dirty) { FillAirports(); RefreshList(); }
+        };
         Closed += (_, _) => { Traffic.Changed -= OnTraffic; MMI.SectorsControlledChanged -= OnSectors; CanClearance.ClearedChanged -= OnCleared; CanClearance.MetarChanged -= OnMetar; _refresh.Stop(); };
         KeyDown += (_, e) => { if (e.Key == Key.Enter && e.Source is not TextBox) { e.Handled = true; Issue(); } };
     }
