@@ -103,6 +103,47 @@ public static class Core
 
     private static string[] Tokens(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
 
+    // ---------------------------------------------------------------- 程序图
+
+    /// <summary>
+    /// 一个机场的程序图里着陆跑道 runways 要显示的：RNAV 进场程序（“STAR … · 名称 跑道…”，跑道没有 RNAV 的才用传统的 conventional），以及 ILS Z 进近（“IAP · 跑道 ILS Z”），
+    /// 只有一种盲降、不分 X / Y / Z 的跑道用 “ILS”。进场过渡段（“STAR CONV · ESBAG.SASAN7”）没写跑道，跟着它的程序。
+    /// </summary>
+    public static HashSet<string> ArrivalMaps(IReadOnlyCollection<string> names, IReadOnlySet<string> conventional, IReadOnlyCollection<string> runways)
+    {
+        var result = new HashSet<string>();
+        var stars = names.Where(n => n.StartsWith("STAR ", StringComparison.Ordinal) && n.Contains(" · ")).Select(n => (Map: n, Words: Tokens(n.Split(" · ")[1]))).ToList();
+        var used = runways.SelectMany(r =>
+        {
+            var all = stars.Where(s => s.Words.Skip(1).Contains(r)).ToList();
+            var rnav = all.Where(s => !conventional.Contains(s.Map)).ToList();
+            return rnav.Count > 0 ? rnav : all;
+        }).ToList();
+        result.UnionWith(used.Select(s => s.Map));
+        var procedures = used.Select(s => s.Words[0]).ToHashSet();
+        result.UnionWith(stars.Where(s => s.Words is [var name] && name.Split('.') is [_, var main] && procedures.Contains(main)).Select(s => s.Map));
+        foreach (var runway in runways)
+            if (new[] { $"IAP · {runway} ILS Z", $"IAP · {runway} ILS" }.FirstOrDefault(names.Contains) is { } ils) result.Add(ils);
+        return result;
+    }
+
+    /// <summary>
+    /// 是否传统进场。旧配置包图名里的 RNAV / CONV 有错（浦东、虹桥标反，广州、深圳全标 CONV），所以先看航路点：
+    /// 没有 RNAV 航路点（PD201）又经过径向 / DME 定位点（D202X、TAN32）或在导航台（两三个字母）结束的是传统；
+    /// 不经过定位点、在 RNAV 航路点结束的是 RNAV；其余按图名。
+    /// </summary>
+    public static bool IsConventional(string name, IEnumerable<string> lines)
+    {
+        var segments = lines.Select(l => l.Split('/', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).Where(s => s.Length > 0).ToList();
+        var ends = segments.Select(s => s[^1]).Except(segments.Select(s => s[0])).ToList();
+        static bool Rnav(string p) => Regex.IsMatch(p, @"^[A-Z]{2}\d{1,3}$");
+        bool rnav = segments.SelectMany(s => s).Any(Rnav);
+        bool fixes = segments.SelectMany(s => s).Any(p => Regex.IsMatch(p, @"^(D\d{3}[A-Z]|[A-Z]{3}\d{2})$"));
+        if (!rnav && (fixes || ends.Any(p => Regex.IsMatch(p, "^[A-Z]{1,3}$")))) return true;
+        if (rnav && !fixes && ends.All(Rnav)) return false;
+        return name.StartsWith("STAR CONV", StringComparison.Ordinal);
+    }
+
     // ---------------------------------------------------------------- 跑道与规则
 
     /// <summary>中国大陆各飞行情报区的机场。</summary>

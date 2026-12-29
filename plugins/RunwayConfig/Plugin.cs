@@ -4,13 +4,15 @@ using RadarClient.Views;
 
 namespace RunwayConfig;
 
-/// <summary>跑道配置：窗口 → 跑道配置（<see cref="RunwayWindow"/>）。规则在 <see cref="Core"/>。</summary>
+/// <summary>跑道配置：窗口 → 跑道配置（<see cref="RunwayWindow"/>），雷达上自动显示进场、进近图（<see cref="ProcedureMaps"/>）。规则在 <see cref="Core"/>。</summary>
 public sealed class Plugin : ICanPlugin
 {
     private MenuItem? menu, item;
+    private ProcedureMaps? maps;
 
     public void Initialize(MainWindow mainWindow, string pluginDirectory)
     {
+        if (mainWindow.FindControl<AsdView>("Asd") is { } asd) maps = new ProcedureMaps(asd);
         menu = mainWindow.FindControl<MenuItem>("WindowsMenu");
         if (menu == null) return;
         item = new MenuItem { Header = "跑道配置" };
@@ -23,5 +25,6 @@ public sealed class Plugin : ICanPlugin
     {
         menu?.Items.Remove(item);
         RunwayWindow.CloseCurrent();
+        maps?.Dispose();
     }
 }

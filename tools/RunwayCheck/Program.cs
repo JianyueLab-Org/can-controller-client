@@ -91,4 +91,19 @@ Check(ParseTafWind("310500Z 3106/0112 VRB02MPS", Day(31, 7)).Variable);
 const string fm = "310500Z 3106/0124 01005KT FM010230 19010KT PROB30 TEMPO 0103/0106 09020G30KT";
 Check(Dir(fm, Day(32, 2, 29)) == 10 && Dir(fm, Day(32, 4)) == 190 && Dir(fm, Day(32, 23, 59)) == 190 && Dir(fm, Day(33, 0)) == -1);
 
+// 着陆跑道的程序图
+string[] maps = ["IAP · 18L ILS Y", "IAP · 18L ILS Z", "IAP · 18R ILS", "IAP · 36L ILS X", "STAR CONV · SASAN7 18L 18R", "STAR CONV · ESBAG.SASAN7",
+    "STAR CONV · SASAN8 36L 36R", "STAR CONV · ESBAG.SASAN8", "SID RNAV · ABC 18L"];
+var conventional = maps.Where(n => n.StartsWith("STAR")).ToHashSet();
+string Shown(params string[] runways) => string.Join("|", ArrivalMaps(maps, conventional, runways).Order(StringComparer.Ordinal));
+Check(Shown("18L") == "IAP · 18L ILS Z|STAR CONV · ESBAG.SASAN7|STAR CONV · SASAN7 18L 18R");
+Check(Shown("18R") == "IAP · 18R ILS|STAR CONV · ESBAG.SASAN7|STAR CONV · SASAN7 18L 18R");
+Check(Shown("36L") == "STAR CONV · ESBAG.SASAN8|STAR CONV · SASAN8 36L 36R" && Shown() == "");
+maps = [.. maps, "STAR CONV · AND6 36L 36R"]; // 有 RNAV 时不显示传统的和它的过渡段（不看图名写的 CONV），不影响别的跑道
+Check(Shown("36L") == "STAR CONV · AND6 36L 36R" && Shown("18L").Contains("STAR CONV · SASAN7"));
+const string rnavName = "STAR RNAV · X 34L", convName = "STAR CONV · X 34L";
+Check(!IsConventional(convName, ["SASAN/SS202", "SS202/JTN", "JTN/PD408", "PD408/PD401"]) && IsConventional(rnavName, ["SASAN/EKIMU", "EKIMU/JTN", "JTN/PDL"]));
+Check(IsConventional(rnavName, ["AND/D202X"]) && IsConventional(rnavName, ["LANDA/TAN32", "TAN32/GUBLO"]) && !IsConventional(convName, ["MATNU/PD228", "PD215/MP1"]));
+Check(IsConventional(convName, ["MATNU/PD228", "BEKOK/HSH"]) && !IsConventional(rnavName, ["SASAN/SS420", "SS420/EKIMU"]) && IsConventional(convName, ["SASAN/SS420", "SS420/EKIMU"])); // 两可的看图名
+
 Console.WriteLine("跑道推荐规则检查通过。");

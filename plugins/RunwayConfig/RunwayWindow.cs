@@ -22,6 +22,7 @@ internal sealed class RunwayWindow : CrcToolWindow
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly Button toggle, applyAll;
     private readonly CheckBox hide = new() { Content = "隐藏无 METAR" };
+    private readonly CheckBox procedures = new() { Content = "自动显示 STAR / ILS Z" };
     private readonly TextBlock message = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Muted };
     private readonly WrapPanel alerts = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel tools;
@@ -62,7 +63,14 @@ internal sealed class RunwayWindow : CrcToolWindow
             if (draft != null && !Shows(draft)) draft = null;
             Refresh(force: true);
         };
-        tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { applyAll, hide, message } };
+        procedures.IsChecked = RunwayStore.Current.ShowProcedures;
+        procedures.IsCheckedChanged += (_, _) =>
+        {
+            RunwayStore.Current.ShowProcedures = procedures.IsChecked == true;
+            RunwayStore.Save();
+            ProcedureMaps.Current?.Update();
+        };
+        tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { applyAll, hide, procedures, message } };
         DockPanel.SetDock(toggle, Dock.Left);
         toggle.VerticalAlignment = VerticalAlignment.Center;
         var bar = new DockPanel { Margin = new Thickness(8, 6), Children = { toggle, new Panel { Margin = new Thickness(10, 0, 0, 0), Children = { tools, alerts } } } };

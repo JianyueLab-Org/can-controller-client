@@ -17,6 +17,8 @@ internal static class RunwayStore
         public Dictionary<string, Use> Airports { get; set; } = new();
         public bool HideNoMetar { get; set; }
         public bool Collapsed { get; set; }
+        /// <summary>主雷达自动显示着陆跑道的进场和 ILS Z 进近图。</summary>
+        public bool ShowProcedures { get; set; } = true;
         public int? X { get; set; }
         public int? Y { get; set; }
     }
@@ -68,5 +70,6 @@ internal static class RunwayStore
             CanClearance.SaveSettings();
         }
         Save();
+        ProcedureMaps.Current?.Update();
     }
 }
