@@ -215,6 +215,7 @@ public static partial class Traffic
         if (track.Radar != null)
         {
             track.Radar.CoupledFDR = fdr;
+            track.Radar.QuickTag = null;
             if (track.Radar.OnGround) track.Radar.ASMGCSCoupledFDR = fdr;
             track.Radar.ActualAircraft.AircraftType = fdr.AircraftType;
             fdr.CoupledTrack = track.Radar;
@@ -244,9 +245,10 @@ public static partial class Traffic
         {
             radar.PositionHistory.Enqueue(new() { LatLong = radar.LatLong, Timestamp = radar.Timestamp, Heading = radar.Heading, Groundspeed = radar.GroundSpeed });
             while (radar.PositionHistory.Count > 10) radar.PositionHistory.TryDequeue(out _);
-            double seconds = (now - radar.Timestamp).TotalSeconds;
-            if (seconds >= .1) radar.VerticalSpeed = (altitudeFeet - radar.CorrectedAltitude) * 60.0 / seconds;
         }
+        radar.Vertical.Add(now, altitudeFeet, onGround);
+        radar.VerticalSpeed = radar.Vertical.Rate;
+        radar.VerticalTrend = radar.Vertical.Trend;
         radar.LatLong = location;
         radar.Coasting = false;
         radar.Timestamp = now;

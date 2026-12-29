@@ -17,9 +17,10 @@ public partial class AsdView
             return (text.Length > cells ? text[..cells] : text, cells, null);
         }
         var pilot = radar.ActualAircraft;
+        var tag = fdr == null ? track.GetQuickTag() : null;
         string squawk = pilot.TransponderCode < 0 ? "" : Convert.ToString(pilot.TransponderCode, 8).PadLeft(4, '0');
         string FL(int feet) => feet < 0 ? "" : (feet / 100).ToString("D3", CultureInfo.InvariantCulture);
-        var cleared = fdr?.CFLUpper >= 0 ? fdr.CFLUpper : fdr?.CFLLower ?? -1;
+        var cleared = fdr?.CFLUpper >= 0 ? fdr.CFLUpper : fdr?.CFLLower ?? tag?.CFL ?? -1;
         var altitude = radar.CorrectedAltitude >= 0 ? radar.CorrectedAltitude : fdr?.PRL ?? -1;
         static string Metric(int feet) => feet < 0 ? "" : Math.Round(feet * 0.003048).ToString("000", CultureInfo.InvariantCulture);
         static string GroundLevel(int feet)
@@ -43,14 +44,14 @@ public partial class AsdView
                     _ => Field("", 0)
                 };
             case Kind.LABEL_ITEM_ACID:
-                string acid = fdr != null ? (MMI.SSRAll ? squawk : fdr.Callsign) :
+                string acid = fdr != null ? (MMI.SSRAll ? squawk : fdr.Callsign) : tag != null ? tag.Callsign :
                     (radar.RadarTypes & (RDP.RadarTypes.ADSB | RDP.RadarTypes.SMR_ADSB)) != 0 ||
                     (!MMI.SSRAll && radar.RadarTypes.HasFlag(RDP.RadarTypes.SSR_ModeS)) ? pilot.Callsign : squawk;
                 return Field(acid, acid.Length);
             case Kind.LABEL_ITEM_LEVEL: return Field(FL(altitude), 3);
             case Kind.LABEL_ITEM_VERTICALINDICATOR:
-                return Field(radar.Coasting ? "" : radar.VerticalSpeed switch
-                { > 300 => "↑", < -300 => "↓", _ => ">" }, 1);
+                return Field(radar.Coasting ? "" : radar.VerticalTrend switch
+                { > 0 => "↑", < 0 => "↓", _ => ">" }, 1);
             case Kind.LABEL_ITEM_GROUNDSPEED:
                 return Field(radar.GroundSpeed is < 0 or > 995 ? "++" :
                 Math.Round(radar.GroundSpeed / 10).ToString("00", CultureInfo.InvariantCulture), 2);
@@ -59,7 +60,7 @@ public partial class AsdView
             case Kind.LABEL_ITEM_CPROMPT: return Field(track.CPrompt ? "C" : "", 1);
             case Kind.LABEL_ITEM_RWY: return Field((radar.OnGround ? fdr?.DepartureRunway : fdr?.ArrivalRunway)?.Name, 3);
             case Kind.LABEL_ITEM_WAKETURBCAT: return Field(fdr?.AircraftWake, 1);
-            case Kind.LABEL_ITEM_OPDATA: return Field(fdr?.LabelOpData, 11);
+            case Kind.LABEL_ITEM_OPDATA: return Field(fdr?.LabelOpData ?? tag?.LabelData, 11);
             case Kind.LABEL_ITEM_ADES: return Field(fdr?.DesAirport, 4);
             case Kind.LABEL_ITEM_ADEP: return Field(fdr?.DepAirport, 4);
             case Kind.LABEL_ITEM_ATYPE: return Field(fdr?.AircraftType ?? pilot.AircraftType, 4);

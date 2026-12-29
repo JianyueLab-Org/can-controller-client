@@ -88,9 +88,20 @@
             <MenuItem Name="ToolsMenu" Header="工具" SubmenuOpened="OnToolsOpened">
               <MenuItem Name="VectorMenu" Header="速度矢量" />
               <MenuItem Name="HistoryMenu" Header="历史轨迹" />
+              <Separator />
+              <MenuItem Name="FindMenu" Header="查找…" Click="OnFind"
+                        ToolTip.Tip="在线管制员、航班、航路点或机场；找到后以它为中心" />
+              <MenuItem Name="ProbeMenu" Header="航路探测" ToolTip.Tip="沿计划航路画出前方的一段；选中航迹后按 SRP 键单独开关" />
               <MenuItem Name="BrlMenu" Header="拉线" Click="OnBrl" />
               <MenuItem Header="清除拉线" Click="OnClearBrls" />
+              <MenuItem Name="ConflictMenu" Header="冲突区域" ToolTip.Tip="先选中一架，选距离，再点另一架；中键点时间文字删除" />
+              <MenuItem Name="ClosestMenu" Header="最接近点" Click="OnClosest" ToolTip.Tip="先选中一架，再点另一架；中键点信息框删除" />
+              <MenuItem Header="清除冲突区域和最接近点" Click="OnClearPairs" />
+              <MenuItem Name="TextAreaMenu" Header="添加文本" Click="OnAddTextArea" ToolTip.Tip="左键修改，右键移动，中键删除" />
+              <MenuItem Name="LatLongMenu" Header="添加经纬度点" Click="OnAddLatLong" ToolTip.Tip="右键复制坐标，中键删除" />
+              <MenuItem Name="ClearLatLongMenu" Header="清除经纬度点" Click="OnClearLatLong" />
               <Separator />
+              <MenuItem Name="FilterMenu" Header="标牌过滤…" ToggleType="CheckBox" Tag="FilterWindow" Click="OnOpenWindow" />
               <MenuItem Name="ExtendedMenu" Header="扩展标牌" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
               <MenuItem Name="SharedMenu" Header="共享标牌" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
               <MenuItem Name="SsrMenu" Header="SSR 呼号" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnLabelOption" />
@@ -101,23 +112,34 @@
               <Separator />
               <MenuItem Name="ScaleMenu" Header="比例尺" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnScaleClick"
                         ToolTip.Tip="雷达左上角的比例尺；右键或中键点它可移动位置" />
+              <MenuItem Name="CompassMenu" Header="罗盘" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnToolToggle" />
+              <MenuItem Name="AtcListMenu" Header="雷达上的管制员列表" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnToolToggle"
+                        ToolTip.Tip="左键点席位打开私聊，右键移动位置" />
+              <MenuItem Name="TerrainMenu" Header="地形高度" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnToolToggle"
+                        ToolTip.Tip="百英尺。第一次打开时从配置包给的地址下载数据" />
               <MenuItem Name="WeatherMenu" Header="机场天气" ToggleType="CheckBox" StaysOpenOnClick="True" Click="OnWeatherClick"
                         ToolTip.Tip="连线时在雷达上显示可见范围内机场的风和修正海压。按住右键可拖动位置，字号在 设置 → 常规与音频" />
+              <Separator />
+              <MenuItem Name="RestrictedMenu" Header="限制区…" Tag="RestrictedAreaWindow" Click="OnOpenWindow" />
+              <MenuItem Header="风分量计算…" Tag="CrosswindCalculatorWindow" Click="OnOpenWindow" />
             </MenuItem>
 
-            <MenuItem Name="MessagesMenu" Header="消息">
+            <MenuItem Name="MessagesMenu" Header="消息" SubmenuOpened="OnMessagesOpened">
               <MenuItem Name="MainMessagesMenu" Header="消息窗口" InputGesture="Ctrl+M" Click="OnMainMessagesClick" />
               <MenuItem Name="SendMenu" Header="私聊">
                 <MenuItem Header="呼号…" Click="OnNewPrivateMessage" />
               </MenuItem>
               <MenuItem Header="广播…" Tag="BroadcastWindow" Click="OnOpenWindow" />
               <MenuItem Header="请求监督员…" Tag="RequestHelpWindow" Click="OnOpenWindow" />
+              <MenuItem Name="BreakMenu" Header="请求休息" ToggleType="CheckBox" Click="OnBreak" ToolTip.Tip="附近的席位会在雷达上的管制员列表里看到 **席位**" />
+              <MenuItem Header="SELCAL…" Tag="SELCALWindow" Click="OnOpenWindow" />
               <!-- 其后是已打开的私聊（SyncPartners） -->
               <Separator Name="PrivateMessagesSeparator" />
             </MenuItem>
 
             <MenuItem Name="SettingsMenu" Header="设置">
               <MenuItem Header="常规与音频…" Tag="GeneralSettingsWindow" Click="OnOpenWindow" />
+              <MenuItem Header="显示…" Tag="DisplaySettingsWindow" Click="OnOpenWindow" />
               <MenuItem Header="按键…" Tag="KeyboardSettingsWindow" Click="OnOpenWindow" />
               <MenuItem Header="进程单…" Tag="StripSetupWindow" Click="OnOpenWindow" />
               <MenuItem Header="Navigraph…" Click="OnNavigraph" />
@@ -127,6 +149,9 @@
             </MenuItem>
 
             <MenuItem Name="InfoMenu" Header="信息">
+              <MenuItem Header="AIS 请求…" Tag="METWindow" Click="OnOpenWindow" />
+              <MenuItem Name="WebMenu" Header="网页" IsEnabled="False" />
+              <Separator />
               <MenuItem Header="插件…" Tag="PluginCatalogWindow" Click="OnOpenWindow" />
               <MenuItem Header="错误…" Tag="ErrorWindow" Click="OnOpenWindow" />
               <MenuItem Header="关于" Tag="AboutWindow" Click="OnOpenWindow" />

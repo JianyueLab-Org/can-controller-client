@@ -15,7 +15,7 @@ internal static class StripBoard
             PointKind.Arrival => string.Equals(fdr.DesAirport, Name, StringComparison.OrdinalIgnoreCase),
             _ => fdr.Route.Split(' ', StringSplitOptions.RemoveEmptyEntries).Any(p => p.Split('/')[0].Equals(Name, StringComparison.OrdinalIgnoreCase))
         };
-        public string Title => (Kind switch { PointKind.Departure => "起飞 ", PointKind.Arrival => "到达 ", _ => "信标 " }) + Name;
+        public string Title => Kind switch { PointKind.Departure => $"起飞 {Name}", PointKind.Arrival => $"到达 {Name}", _ => $"信标 {Name}" };
     }
     public static readonly (MMI.HMIStates State, string Title)[] Groups =
     [

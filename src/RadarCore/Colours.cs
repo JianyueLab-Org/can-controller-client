@@ -8,7 +8,7 @@ namespace vatsys;
 
 /// <summary>
 /// 颜色，移植自 vatSys Colours：先读配置包 Colours.xml，缺的再从公共数据目录的 DefaultColours.xml 补齐。
-/// 亮度调节尚未接入（相当于全部为 1）。
+/// 亮度按类别乘到颜色上（显示设置窗口），1 = 配置包原色。
 /// </summary>
 public static partial class Colours
 {
@@ -25,6 +25,40 @@ public static partial class Colours
         StaticTools, DynamicTools, Frozen, SuperStable, Stable, Unstable, DelayMinor, DelayMajor, VSCSHotline,
         VSCSOpenHotline, VSCSColdline, VSCSOpenColdline, VSCSActiveFrequency, VSCSReceivingFrequency,
         VSCSButtonSelected, VSCSButtonDepressed, VSCSBackground, VSCSFrequencyWarning,
+    }
+
+    /// <summary>亮度类别（vatSys BrightnessCategory）；包含哪些颜色见 <see cref="CategoryOf"/>。</summary>
+    public enum BrightnessCategory { PrimaryMap, SecondaryMap, Infill, Tool, Jurisdiction, NonJurisdictionLabel, NonJurisdiction }
+
+    private static readonly float[] brightness = { 1, 1, 1, 1, 1, 1, 1 };
+
+    public static float GetBrightness(BrightnessCategory category) => brightness[(int)category];
+    public static void SetBrightness(BrightnessCategory category, float value) =>
+        brightness[(int)category] = float.IsFinite(value) ? Math.Clamp(value, 0, 2) : 1;
+
+    public static float ToolBrightness
+    {
+        get => GetBrightness(BrightnessCategory.Tool);
+        set => SetBrightness(BrightnessCategory.Tool, value);
+    }
+
+    private static BrightnessCategory? CategoryOf(Identities id) => id switch
+    {
+        Identities.PrimaryMap or Identities.GroundApron or Identities.GroundBackground or Identities.GroundRunway or Identities.GroundTaxiway => BrightnessCategory.PrimaryMap,
+        Identities.SecondaryMap or Identities.PRDArea or Identities.UserMap => BrightnessCategory.SecondaryMap,
+        Identities.Infill => BrightnessCategory.Infill,
+        Identities.Jurisdiction or Identities.Announced or Identities.PostJurisdiction or Identities.Handover => BrightnessCategory.Jurisdiction,
+        Identities.NonJurisdiction => BrightnessCategory.NonJurisdiction,
+        Identities.NonJurisdictionLabel => BrightnessCategory.NonJurisdictionLabel,
+        Identities.StaticTools or Identities.DynamicTools or Identities.Route => BrightnessCategory.Tool,
+        _ => null
+    };
+
+    private static Color Dim(Identities id, Color c)
+    {
+        if (CategoryOf(id) is not { } category || brightness[(int)category] is 1f) return c;
+        int Scale(int v) => Math.Clamp((int)Math.Round(v * brightness[(int)category]), 0, 255);
+        return Color.FromArgb(c.A, Scale(c.R), Scale(c.G), Scale(c.B));
     }
 
     private static readonly Dictionary<Identities, Color> allColours = new();
@@ -82,7 +116,7 @@ public static partial class Colours
     private static int ToByte(string s) => int.TryParse(s, out var v) ? Math.Clamp(v, 0, 255) : 0;
 
     /// <summary>找不到时返回暗洋红（与 vatSys GetColourDX 一样醒目，便于发现缺失）。</summary>
-    public static Color GetColour(Identities id) => allColours.TryGetValue(id, out var c) ? c : Color.DarkMagenta;
+    public static Color GetColour(Identities id) => allColours.TryGetValue(id, out var c) ? Dim(id, c) : Color.DarkMagenta;
 
     /// <summary>按钮凹凸边的暗色 / 亮色（vatSys GetDarkColourDX / GetLightColourDX = ControlPaint.DarkDark / LightLight）。</summary>
     public static Color GetDarkColour(Identities id)
@@ -107,7 +141,7 @@ public static partial class Colours
 
     /// <summary>SharpDX 颜色（vatSys 绘图用；插件也会调用）。找不到时 DarkMagenta。</summary>
     public static SharpDX.Color GetColourDX(Identities id) =>
-        allColours.TryGetValue(id, out var c) ? new SharpDX.Color(c.R, c.G, c.B) : SharpDX.Color.DarkMagenta;
+        allColours.ContainsKey(id) && GetColour(id) is var c ? new SharpDX.Color(c.R, c.G, c.B) : SharpDX.Color.DarkMagenta;
 
     public static SharpDX.Color GetCustomColorDX(string name)
     {

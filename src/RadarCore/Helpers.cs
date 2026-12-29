@@ -70,6 +70,7 @@ public static partial class Profile
         SectorsVolumes.LoadSectorsAndVolumes();
         LogicalPositions.Load();
         SquawkAssignment.LoadCodes();
+        RestrictedAreas.Load();
         loaded = true;
     }
 }

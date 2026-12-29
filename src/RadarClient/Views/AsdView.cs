@@ -27,9 +27,10 @@ namespace RadarClient.Views;
 /// </summary>
 public partial class AsdView : Control
 {
-    // MMI.Minimum/MaximumASDRange：普通 ASD 10 ~ 9999，地面 0.1 ~ 30
-    private double MinRange => IsGround ? 0.1 : 10;
-    private double MaxRange => IsGround ? 30 : 9999;
+    // 普通 ASD 同 vatSys MMI.Minimum/MaximumASDRange（10 ~ 9999）。地面不设限（用户要求，vatSys 为 0.1 ~ 30）；
+    // 0.01 海里（整个画面约 18 米宽）只是保证数值有效，地图坐标本身的精度约 1 米。
+    private double MinRange => IsGround ? 0.01 : 10;
+    private const double MaxRange = 9999;
 
     /// <summary>地面显示（vatSys ASDTypes.Ground）：画 Ground 类地图、地面背景色、填充不用图案。</summary>
     public bool IsGround { get; set; }
@@ -53,7 +54,7 @@ public partial class AsdView : Control
     private Point _startPanXY;
     private Vector _startCentreXYOffset;
     private Coordinate? _storedCentre;
-    private int _storedRange = -1;
+    private double _storedRange = -1;
     private Rect _scaleRect = new(240, 100, 100, 100); // 左上角留给机场天气（PaintWeather）
     // 比例尺移动（vatSys scaleMoving）：右键 / 中键点比例尺拿起，跟随鼠标，再按右键放下、中键取消
     private bool _scaleMoving;
@@ -66,9 +67,12 @@ public partial class AsdView : Control
 
     // 标注字体（vatSys MMI.ASDMapFont：Terminus (TTF) 18px 粗体）
     private readonly Typeface _mapTypeface;
-    private const double MapFontSize = 18;
-    private double _mapFontWidth = -1, _mapFontHeight = -1;
-    private readonly Dictionary<(string, Color), FormattedText> _textCache = [];
+    // 字号在显示设置里改，地图（和叠加层）与标牌分开
+    private static double MapFontSize => ClientSettings.Current.Display.EffectiveMapFontSize;
+    private static double LabelFontSize => ClientSettings.Current.Display.EffectiveLabelFontSize;
+    private double _mapFontWidth = -1, _mapFontHeight = -1, _labelFontWidth = -1, _labelFontHeight = -1;
+    private (double Map, double Label) _fontSizes;
+    private readonly Dictionary<(string, Color, double), FormattedText> _textCache = [];
 
     // 线型：与 vatSys StrokeStyle 一致，单位为线宽
     private static readonly DashStyle DashDot = new([12, 6, 2, 6], 0);   // Broken
@@ -83,6 +87,9 @@ public partial class AsdView : Control
     public event EventHandler<string>? StatusChanged;
 
     public int Range => (int)Math.Round(_range);
+    /// <summary>范围的文字：10 海里以上取整，以下（地面）保留小数。</summary>
+    public string RangeText => _range >= 10 ? Range.ToString(CultureInfo.InvariantCulture)
+        : _range.ToString(_range >= 1 ? "0.#" : "0.##", CultureInfo.InvariantCulture);
     public Position? DisplayPosition => _position;
     public Coordinate DisplayCentre => _screenCentre;
 
@@ -196,17 +203,13 @@ public partial class AsdView : Control
         var lon = centre.LongitudeRads + Math.Atan2(x * Math.Sin(c),
             rho * Math.Cos(centre.LatitudeRads) * Math.Cos(c) - y * Math.Sin(centre.LatitudeRads) * Math.Sin(c));
         if (rho == 0) (lat, lon) = (centre.LatitudeRads, centre.LongitudeRads);
-        return Conversions.CheckLLExtents(new Coordinate(Conversions.RadiansToDegrees(lat), Conversions.RadiansToDegrees(lon)));
+        // Coordinate 的构造函数会截成 float（约 1 米），地面放大后平移和缩放会跳，这里直接写双精度
+        return Conversions.CheckLLExtents(new Coordinate { Latitude = Conversions.RadiansToDegrees(lat), Longitude = Conversions.RadiansToDegrees(lon) });
     }
 
-    private double CalculateZoom(Coordinate halfRangeLocation)
-    {
-        var c = _screenCentre;
-        var half = Bounds.Width / 2.0;
-        var dLon = halfRangeLocation.LongitudeRads - c.LongitudeRads;
-        var k = 2.0 / (1.0 + c.SinLatitudeRads * halfRangeLocation.SinLatitudeRads + c.CosLatitudeRads * halfRangeLocation.CosLatitudeRads * Math.Cos(dLon));
-        return half / (k * halfRangeLocation.CosLatitudeRads * Math.Sin(dLon) * _viewScale);
-    }
+    /// <summary>画面宽度为 rangeNm 海里时的缩放：立体投影里离切点角距 c 的点在 2·tan(c/2) 处。</summary>
+    private double CalculateZoom(double rangeNm) =>
+        Bounds.Width / 2.0 / (2.0 * Math.Tan(rangeNm / 2.0 * Math.PI / 10800.0 / 2.0) * _viewScale);
 
     private double CalculateRange() =>
         Conversions.CalculateDistance(
@@ -228,8 +231,8 @@ public partial class AsdView : Control
             _range = nRange;
             return;
         }
-        var half = Conversions.CalculateLLFromBearingRange(_screenCentre, nRange / 2.0, 90.0);
-        _zoom = Math.Min(Math.Max(0.5, CalculateZoom(half)), 16000.0);
+        _zoom = Math.Max(0.5, CalculateZoom(nRange));
+        if (!IsGround) _zoom = Math.Min(_zoom, 16000.0);
         _range = CalculateRange();
         InvalidateVisual();
         RangeChanged?.Invoke(this, EventArgs.Empty);
@@ -269,6 +272,7 @@ public partial class AsdView : Control
         var pt = e.GetCurrentPoint(this);
         var p = pt.Position;
         if (HandleVisPickPress(e, p)) return;
+        if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null && !BrlInteractive && HandleToolPress(e, p)) return;
         if (!_scaleMoving && !_quickPan && !_rightPanning && HandleBrlPress(e, p)) return;
         // 设置 → 按键 里绑定的鼠标键优先于雷达原有的鼠标操作；正在拖动或移动标牌时除外
         if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null)
@@ -288,6 +292,11 @@ public partial class AsdView : Control
             {
                 _scaleMoving = false;
                 _scaleRect = _scaleMovingRect;
+                if (IsMain)
+                {
+                    (ClientSettings.Current.Display.ScaleX, ClientSettings.Current.Display.ScaleY) = (_scaleRect.X, _scaleRect.Y);
+                    ClientSettings.Current.Save();
+                }
                 EndInteractiveFunction();
                 InvalidateVisual();
             }
@@ -327,7 +336,8 @@ public partial class AsdView : Control
     {
         base.OnPointerMoved(e);
         var p = _cursor = e.GetPosition(this);
-        if (PickingVisCenter || BrlInteractive) { InvalidateVisual(); return; }
+        if (PickingVisCenter || BrlInteractive || ToolInteractive) { InvalidateVisual(); return; }
+        if (MMI.TerrainHeights && Terrain.HasData && !IsGround) InvalidateVisual(); // 鼠标旁的高度
         if (MoveTag(p)) { e.Handled = true; return; }
         if (_weatherGrab is { } grab)
         {
@@ -396,24 +406,22 @@ public partial class AsdView : Control
             if (click is { } down)
             {
                 if (HitScaleMarker(down)) BeginScaleMove();
-                else OpenTagMenu(down);
+                else if (!RunSpot(down, MouseButton.Right)) OpenTagMenu(down);
             }
         }
         else if (e.InitialPressMouseButton == MouseButton.Middle && _quickPan) EndQuickPan();
     }
 
     /// <summary>
-    /// 滚轮缩放（ZoomWithWheel）：向上范围 ×0.8，向下 ×1.25，四舍五入到整数海里。
+    /// 滚轮缩放（ZoomWithWheel）：向上范围 ×0.8，向下 ×1.25；10 海里以上四舍五入到整数，以下（地面）不取整，否则到 1 海里就放不大了。
     /// 以鼠标所在位置为中心缩放（用户要求）：缩放后平移，使鼠标下的经纬度仍在鼠标下。
     /// </summary>
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
         if (e.Delta.Y == 0) return;
-        var current = Range;
-        var next = e.Delta.Y > 0
-            ? Math.Round(current * 0.8, MidpointRounding.AwayFromZero)
-            : Math.Round(current * 1.25, MidpointRounding.AwayFromZero);
+        var next = e.Delta.Y > 0 ? _range * 0.8 : _range * 1.25;
+        if (next >= 10) next = Math.Round(next, MidpointRounding.AwayFromZero);
         var cursor = e.GetPosition(this);
         var anchor = ConvertScreenToLL(cursor);
         var zoom = _zoom;
@@ -497,6 +505,7 @@ public partial class AsdView : Control
             CancelBrlInteraction();
             InvalidateVisual();
         }
+        else if (e.Key == Key.Escape && CancelTool()) { }
         else e.Handled = RunCommand(name => KeyCommands.Is(name, e));
     }
 
@@ -523,9 +532,7 @@ public partial class AsdView : Control
             if (MMI.SelectedTrack is { } inhibit)
             {
                 if (inhibit.GetFDR() is { } plan) MMI.Inhibit(plan);
-#if WINDOWS
-                else if (inhibit.GetQuickTag() is { } tag) { RDP.RemoveQuickTag(tag); }
-#endif
+                else if (inhibit.GetQuickTag() is { } tag) RDP.RemoveQuickTag(tag);
                 else Errors.Add(new Exception("选中的航迹没有关联的飞行计划或快速标记。"), "抑制");
                 InvalidateVisual();
             }
@@ -548,7 +555,7 @@ public partial class AsdView : Control
         else if (Is("Store"))
         {
             _storedCentre = _screenCentre;
-            _storedRange = Range;
+            _storedRange = _range;
             Status("STO");
             if (_quickPan)
             {
@@ -595,6 +602,15 @@ public partial class AsdView : Control
         else if (Is("PanLeft")) { if (!_quickPan) PanDisplay(270); }
         else if (Is("PanRight")) { if (!_quickPan) PanDisplay(90); }
         else if (Is("Quicktext") && QuickTextRequested is { } quickText) quickText();
+        else if (Is("Find") && FindRequested is { } find) find(this);
+        else if (Is("SRP")) { if (!IsGround && MMI.SelectedTrack is { } probe) { probe.ToggleSRP(); MMI.RequestRedraw(); } }
+        else if (Is("LATC")) BeginPair(PairTools.ConflictArea);
+        else if (Is("TOP")) BeginPair(PairTools.ClosestApproach);
+        else if (Is("Reroute")) { if (RouteKeyTarget() is { } reroute) BeginReroute(reroute); }
+        else if (Is("DeleteAllLatLong")) ClearLatLongPoints(); // 默认 Shift+F10，先于 F10 判断
+        else if (Is("AddLatLong")) AddLatLongPoint();
+        else if (Is("TextArea")) AddTextArea();
+        else if (Is("ContactMe")) { if (SelectedOf(IsGround) is { } contact) TagMenus.SendContactMe(contact); }
         else return false;
         return true;
     }
@@ -614,20 +630,34 @@ public partial class AsdView : Control
         }
 
         EnsureFontMetrics();
+        _spots.Clear();
 
         // 地图层：以画面中心为原点
         using (ctx.PushTransform(Matrix.CreateTranslation(Bounds.Width / 2, Bounds.Height / 2)))
         {
             if (!IsGround && MMI.DynamicInfill)
                 PaintMap(ctx, DisplayMaps.DynamicInfill);
+            if (!IsGround) PaintMap(ctx, DisplayMaps.DynamicRestrictedAreaInfills);
             var visible = new HashSet<uint>(_visibleMaps);
             foreach (var map in DisplayMaps.Maps)
                 if (visible.Contains(map.Id) && map.Category == (IsGround ? MapCategories.Ground : MapCategories.ASD))
                     PaintMap(ctx, map);
+            if (!IsGround)
+            {
+                PaintMap(ctx, DisplayMaps.DynamicRestrictedAreas);
+                PaintProbes(ctx);
+            }
             PaintTracks(ctx);
             PaintRoutes(ctx);
             PaintVisCenters(ctx);
             PaintBrls(ctx);
+            if (!IsGround)
+            {
+                PaintPairs(ctx);
+                PaintReroute(ctx);
+            }
+            PaintNotes(ctx);
+            PaintFound(ctx);
         }
 
         if (!IsGround)
@@ -648,16 +678,26 @@ public partial class AsdView : Control
                 _scaleRect = r;
             }
             PaintWeather(ctx);
+            if (MMI.CompassRose) PaintCompassRose(ctx);
+            if (MMI.TerrainHeights) PaintTerrain(ctx);
+            if (IsMain ? MMI.ATCList : MMI.ATCList2) PaintAtcList(ctx);
         }
         DrawOverlay?.Invoke(this, ctx);
     }
 
     private void EnsureFontMetrics()
     {
-        if (_mapFontWidth > 0) return;
-        var probe = new FormattedText("_", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _mapTypeface, MapFontSize, Brushes.White);
-        _mapFontWidth = Math.Round(probe.WidthIncludingTrailingWhitespace);
-        _mapFontHeight = Math.Round(probe.Baseline) + 1; // MMI.GetFontHeight：字号 × 上升高度 / em + 1
+        var sizes = (MapFontSize, LabelFontSize);
+        if (_mapFontWidth > 0 && _fontSizes == sizes) return;
+        _fontSizes = sizes;
+        _textCache.Clear();
+        (double, double) Measure(double size)
+        {
+            var probe = new FormattedText("_", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _mapTypeface, size, Brushes.White);
+            return (Math.Round(probe.WidthIncludingTrailingWhitespace), Math.Round(probe.Baseline) + 1); // MMI.GetFontHeight：字号 × 上升高度 / em + 1
+        }
+        (_mapFontWidth, _mapFontHeight) = Measure(sizes.MapFontSize);
+        (_labelFontWidth, _labelFontHeight) = Measure(sizes.LabelFontSize);
     }
 
     private static Color ToAvalonia(System.Drawing.Color c) => Color.FromArgb(c.A, c.R, c.G, c.B);
@@ -862,11 +902,12 @@ public partial class AsdView : Control
         if (border.HasFlag(BorderFlags.Bottom)) ctx.DrawLine(pen, new Point(xy.X, xy.Y + height), new Point(xy.X + width, xy.Y + height));
     }
 
-    private FormattedText MapText(string s, Color colour)
+    private FormattedText MapText(string s, Color colour, double size = 0)
     {
-        if (!_textCache.TryGetValue((s, colour), out var t))
-            _textCache[(s, colour)] = t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                _mapTypeface, MapFontSize, new SolidColorBrush(colour));
+        if (size == 0) size = _fontSizes.Map;
+        if (!_textCache.TryGetValue((s, colour, size), out var t))
+            _textCache[(s, colour, size)] = t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                _mapTypeface, size, new SolidColorBrush(colour));
         return t;
     }
 
