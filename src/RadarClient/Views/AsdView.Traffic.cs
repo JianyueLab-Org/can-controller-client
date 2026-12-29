@@ -24,6 +24,12 @@ public partial class AsdView
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        if (IsMain)
+        {
+            var saved = ClientSettings.Current.Display;
+            _scaleRect = new Rect(saved.ScaleX, saved.ScaleY, _scaleRect.Width, _scaleRect.Height);
+            _atcListAt = new Point(saved.AtcListX, saved.AtcListY);
+        }
         Traffic.Changed += TrafficChanged;
         _flashTimer.Tick += OnFlash;
         _flashTimer.Start();
@@ -94,11 +100,11 @@ public partial class AsdView
         }
         if (track.State == MMI.HMIStates.None || (r.RadarTypes == RDP.RadarTypes.PRI && fdr == null)) return null;
         if (r.OnGround && track.State == MMI.HMIStates.NonJurisdiction && !track.IQL && !MMI.QuicklookAll) return null;
+        if (MMI.IsFiltered(track)) return null;
         if (fdr != null) return track.ManualExtend || (MMI.ExtendedLabels && track.State > MMI.HMIStates.PostJurisdiction)
             ? Style.Extended : Style.Normal;
-#if WINDOWS
-        if (track.GetQuickTag() != null) return Style.Quicktag;
-#endif
+        // 配置包没有 Quicktag 标牌时用缩略标牌，呼号照样显示快速标记的
+        if (track.GetQuickTag() != null && Labels.LabelContainers.Any(l => l.type == Style.Quicktag)) return Style.Quicktag;
         return Style.Limited;
     }
 
@@ -177,8 +183,8 @@ public partial class AsdView
         var end = LeaderEnd(point, dir);
         int anchorRow = Math.Max(0, lines.FindIndex(l => l.Items.Any(i => i.LeaderLineAnchor)) + (int)layout.LabelAnchorPosition);
         bool west = dir.Direction is > 4 and < 12;
-        double width = layout.MaxWidth * _mapFontWidth, height = lines.Count * _mapFontHeight;
-        var box = new Rect(end.X - (west ? width : 0), end.Y - anchorRow * _mapFontHeight, width, height);
+        double width = layout.MaxWidth * _labelFontWidth, height = lines.Count * _labelFontHeight;
+        var box = new Rect(end.X - (west ? width : 0), end.Y - anchorRow * _labelFontHeight, width, height);
         ctx.DrawLine(new Pen(new SolidColorBrush(colour)), point, end);
         int row = 0;
         foreach (var baseLine in lines)
@@ -189,11 +195,11 @@ public partial class AsdView
             foreach (var field in line.Items)
             {
                 var (s, cells, plugin) = LabelValue(field, t, plan, t.GetRadarTrack());
-                offset += field.LeftPadding * _mapFontWidth;
-                double fieldWidth = cells * _mapFontWidth;
+                offset += field.LeftPadding * _labelFontWidth;
+                double fieldWidth = cells * _labelFontWidth;
                 double x = (west && (layout.Justified || line.Justified)) ? box.Right - offset - fieldWidth : box.X + offset;
                 if (west) x = Math.Min(x, box.Right - fieldWidth);
-                var rect = new Rect(x, box.Y + row * _mapFontHeight, fieldWidth, _mapFontHeight);
+                var rect = new Rect(x, box.Y + row * _labelFontHeight, fieldWidth, _labelFontHeight);
                 offset += fieldWidth;
                 if (cells <= 0) continue;
                 Color Resolve(Colour id, CustomColour? custom, Color fallback) => colour.A == 0 ? Colors.Transparent :
@@ -216,8 +222,8 @@ public partial class AsdView
                 if (back.A > 0 && (!alertOrMessage || s.Length != 0)) ctx.FillRectangle(new SolidColorBrush(back), rect);
                 for (int i = 0; i < s.Length; i++)
                 {
-                    var text = MapText(s[i].ToString(), fore);
-                    ctx.DrawText(text, new Point(x + i * _mapFontWidth, rect.Y + (_mapFontHeight - text.Height) / 2));
+                    var text = MapText(s[i].ToString(), fore, _fontSizes.Label);
+                    ctx.DrawText(text, new Point(x + i * _labelFontWidth, rect.Y + (_labelFontHeight - text.Height) / 2));
                 }
                 if (border != BorderFlags.None) DrawTextBorder(ctx, new Pen(new SolidColorBrush(edge)), rect.TopLeft, rect.Width, rect.Height, border);
                 if (plugin != null || field.LeftClick != Spot.Null || field.MiddleClick != Spot.Null || field.RightClick != Spot.Null)
@@ -230,7 +236,7 @@ public partial class AsdView
             var dest = LeaderEnd(point, _preview);
             var pen = new Pen(new SolidColorBrush(C(Colour.DynamicTools)));
             ctx.DrawLine(pen, point, dest);
-            ctx.DrawRectangle(pen, new Rect(dest.X - (_preview.Direction is > 4 and < 12 ? width : 0), dest.Y - 2 * _mapFontHeight, width, height));
+            ctx.DrawRectangle(pen, new Rect(dest.X - (_preview.Direction is > 4 and < 12 ? width : 0), dest.Y - 2 * _labelFontHeight, width, height));
         }
     }
 }

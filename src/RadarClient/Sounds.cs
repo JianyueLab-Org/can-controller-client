@@ -120,6 +120,9 @@ public sealed class ClientSettings
     public Dictionary<string, WindowPlacement> StripWindows { get; set; } = new();
     public sealed record WindowPlacement(int X, int Y, double Width, double Height);
 
+    /// <summary>雷达显示和窗口位置。</summary>
+    public DisplayState Display { get; set; } = new();
+
     /// <summary>地面窗口机场输入框的历史，最新在前（GroundAirportBox，最多 15 个）。</summary>
     public List<string> GroundAirports { get; set; } = new();
 

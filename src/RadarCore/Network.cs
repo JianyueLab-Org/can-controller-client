@@ -55,7 +55,8 @@ public static partial class Network
     public static NetworkATC Me => new NetworkATC
     {
         Callsign = Callsign, Facility = Facility, ValidATC = ValidATC, IsRealATC = IsRealATC, ATIS = ControllerInfo,
-        Frequencies = Audio.VSCSFrequencies.Where(f => f.Transmit).Select(f => f.GetFSDFrequency()).DefaultIfEmpty(99998).ToArray()
+        Frequencies = Audio.VSCSFrequencies.Where(f => f.Transmit).Select(f => f.GetFSDFrequency()).DefaultIfEmpty(99998).ToArray(),
+        RequestingBreak = RequestingBreak
     };
 
     public static event EventHandler Connected;
@@ -70,6 +71,7 @@ public static partial class Network
     {
         if (initialized) return;
         initialized = true;
+        InitializeTools();
         CanFsd.StateChanged += () =>
         {
             var state = CanFsd.State;
@@ -83,7 +85,13 @@ public static partial class Network
                 Callsign = atc.Callsign, Facility = (NetworkFacility)atc.Facility, ValidATC = true, IsRealATC = atc.Facility > 0,
                 Frequencies = atc.Frequencies.Select(f => (int)(f * 1000) - 100000).ToArray()
             };
-            lock (controllers) controllers[updated.Callsign] = updated;
+            updated.Position = new Coordinate(atc.Latitude, atc.Longitude);
+            lock (controllers)
+            {
+                // 每次位置报文都换新对象，请求休息的状态要带过来
+                if (controllers.TryGetValue(updated.Callsign, out var old)) updated.RequestingBreak = old.RequestingBreak;
+                controllers[updated.Callsign] = updated;
+            }
             OnlineATCChanged?.Invoke(null, new ATCUpdateEventArgs { UpdatedATC = updated });
         });
         CanFsd.ControllerRemoved += callsign => MMI.HostInvoke(() =>

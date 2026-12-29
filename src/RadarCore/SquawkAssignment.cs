@@ -121,7 +121,7 @@ public static partial class SquawkAssignment
 
     public static bool IsCodeAvailable(int code) =>
         IsCodeDiscrete(code) && !Rules.Exists(r => r.Excluded && r.Codes.Contains(code)) &&
-        !FDP2.GetFDRs.Any(f => f.AssignedSSRCode == code);
+        !FDP2.GetFDRs.Any(f => f.AssignedSSRCode == code) && !RDP.QuickTags.Any(q => q.AssignedSSRCode == code);
 
     public static bool IsCodeDiscrete(int code) => code is >= 0 and <= 4095 && IsCodeDiscrete(Convert.ToString(code, 8));
 

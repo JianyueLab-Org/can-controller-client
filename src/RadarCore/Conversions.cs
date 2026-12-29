@@ -151,17 +151,13 @@ public static partial class Conversions
 
     public static string ConvertToReadableLatLongDDDMMSS(Coordinate latlon)
     {
-        var lat = Math.Abs(latlon.Latitude);
-        var d = Math.Floor(lat);
-        var m = (lat - d) * 60.0;
-        var mm = Math.Floor(m);
-        var ss = Math.Round((m - mm) * 60.0);
-        var text = $"{d,2:00} {mm,2:00} {ss,2:00}" + (latlon.Latitude < 0.0 ? "S" : "N");
-        d = Math.Floor(Math.Abs(latlon.Longitude));
-        var m2 = (Math.Abs(latlon.Longitude) - d) * 60.0;
-        mm = Math.Floor(m2);
-        ss = Math.Round((m2 - mm) * 60.0);
-        return text + " " + $"{d,3:000} {mm,2:00} {ss,2:00}" + (latlon.Longitude < 0.0 ? "W" : "E");
+        // 先取整到秒再拆开，不会出现 60 秒
+        static string Text(double value, string degrees)
+        {
+            int seconds = (int)Math.Round(Math.Abs(value) * 3600);
+            return $"{(seconds / 3600).ToString(degrees)} {seconds / 60 % 60:00} {seconds % 60:00}";
+        }
+        return Text(latlon.Latitude, "00") + (latlon.Latitude < 0 ? "S " : "N ") + Text(latlon.Longitude, "000") + (latlon.Longitude < 0 ? "W" : "E");
     }
 
     public static string FSDFrequencyToString(int freq) => "1" + (freq / 1000.0).ToString("00.0##", CultureInfo.InvariantCulture);

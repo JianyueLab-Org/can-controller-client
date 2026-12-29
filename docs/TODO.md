@@ -1,6 +1,6 @@
 # 未实现功能清单（逐项实现）
 
-对照 vatSys 源码（`G:\vatSys\source-code\vatSys\vatsys`）逐项核对，2026-12-03 建立。做完一项就把 ⬜ 改成 ✅ 并写一句验证方式。
+对照原版逐项核对，2026-12-03 建立，2026-12-29 重新核实。做完一项就把 ⬜ 改成 ✅ 并写一句验证方式。
 顺序按依赖和对实际管制的影响排：先联网共享、管制必需，再显示工具，最后辅助窗口。
 
 ## 第一组：联网与标牌（管制必需）
@@ -12,44 +12,44 @@
 | 3 | 指配应答机：自动分配（SSRAssignment.xml）、飞行计划窗口 SSR 字段 | `SquawkAssignment`、`FDP2.SetASSR` | ✅ 规则匹配、排除组、占用检查同 vatSys；飞行计划窗口 SSR 留空 = 自动分配；进程单 ASSR 点击 → 自动分配菜单；顺带补了进程单全局 / 本地操作信息（显示与就地输入）和 ATD 项。TrafficCheck |
 | 4 | 管制员消息 / 私聊（ChatWindow、呼号输入框）、系统消息 | `ChatWindow`、`MainForm.pmCallsignTextField_OnReturn` | ✅ 三种聊天窗口（系统 / 管制员 @49999 / 私聊），未读数、私聊列表（中键删除）、发送 → 呼号与在线管制员；分流照 vatSys。TrafficCheck + 截图 |
 | 5 | 广播（BroadcastWindow）、请求监督员（RequestHelpWindow） | `Network.SendBroadcast/SendSupervisorMessage` | ✅ 广播须监督员等级；请求监督员发 Wallop（*S），空内容同 vatSys |
-| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/RadarCore/Inhibit.cs`）；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 快速查看全部。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测；快速标记的抑制等快速标记（第 24 项） |
-| 7 | 查找呼号 / 航路点（菜单输入框 + Find 键，`PaintFoundLocation`） | `MainForm.findTextField`、`ASDControlDX.ShowFoundItem` | ⬜ |
-| 8 | 航路显示 / 隐藏 / 改航（Route、HideRoutes、Reroute 键） | `ASDControlDX.PaintRoutes` | ⬜ |
-| 9 | 列表 → 隐藏未知航班 | `hideUnknownFlights` | ⬜ |
+| 6 | 移交相关按键：抑制（Inhibit）、快速查看（QuickLook）、UPR | `ASDControlDX` 按键分支 | 🟡 抑制（Shift+小键盘+）：同 vatSys MMI.Inhibit，移交出先撤回、本席管辖先释放、清 CFL、转非管辖、进程单移出，工具 → 抑制列表点击解除，本席接管或收到移交时自动解除，只在本席（`src/RadarCore/Inhibit.cs`）；快速标记按抑制键去掉；快速查看（F3）：选中航迹切换 IQL，否则切换全部 = 工具 → 快速查看全部。TrafficCheck。⬜ UPR 依赖未移植的 FDP2 航路预测 |
+| 7 | 查找呼号 / 航路点（菜单输入框 + Find 键，`PaintFoundLocation`） | `MainForm.findTextField`、`ASDControlDX.ShowFoundItem` | ✅ 工具 → 查找 / F4：在线管制员、航迹、航路点、机场，居中并标记 10 秒（`AsdView.Find`）。离屏截图 |
+| 8 | 航路显示 / 隐藏 / 改航（Route、HideRoutes、Reroute 键） | `ASDControlDX.PaintRoutes` | ✅ 显示 / 隐藏航路；改航（Reroute 键 / 呼号菜单“在雷达上改航”）：点起点、经过的点、接回的航路点，写回航路并同步 FSD（`RouteParser.Reroute`）。TrafficCheck、离屏模拟点击；未联机实测 |
+| 9 | 列表 → 隐藏未知航班 | `hideUnknownFlights` | ⬜ 原版只作用于进场管理的列表，随第 31 项 |
 
 ## 第二组：雷达显示工具
 
 | # | 功能 | vatSys 来源 | 状态 |
 |---|---|---|---|
-| 10 | 短期航路探测 SRP（时间 / 距离 / 默认 / 复位、SRP 键） | `ASDControlDX` SRP | ⬜ |
-| 11 | 方位距离线 BRL（菜单与 BRL 键） | `PaintBRLs` | ⬜ |
-| 12 | 冲突区域 LATC、最接近点 TOP | `PaintLATCs`、`PaintTOPs` | ⬜ |
-| 13 | 文本区、经纬度点（添加 / 全部删除） | `PaintTextAreas`、`PaintLatLonPoints` | ⬜ |
-| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | 🟡 比例尺开关：工具 → 比例尺（`MMI.ScaleMarker`，保存在 client-settings.json）。⬜ 罗盘、比例尺位置保存 |
-| 15 | 管制员列表（ATC List，可移动） | `PaintATCList` | ⬜ |
-| 16 | 可见中心：手动设置（VisCenterWindow）、显示 | `PaintVisRange` | ⬜ |
-| 17 | 限制区（RestrictedAreas.xml、RestrictedAreaWindow、动态限制区地图） | `RestrictedAreas`、`DisplayMaps.UpdateDynamicRMaps` | ⬜ |
-| 18 | 高度过滤 / SSR 过滤、禁用过滤、抑制列表、FPASD | `FiltersMenuControl` | ⬜ |
-| 19 | 显示设置：亮度 7 项、字号、引线长度 | `DisplaySettingsWindow` | ⬜ |
-| 20 | 闪烁（移交、告警，600 ms） | `FlashShareTimer` | ⬜ |
-| 21 | 地形高度 | `DEM`、`PaintTerrainHeights` | ⬜ |
+| 10 | 短期航路探测 SRP（时间 / 距离 / 默认 / 复位、SRP 键） | `ASDControlDX` SRP | ✅ 工具 → 航路探测（时间 / 距离 / 默认显示 / 恢复），小键盘 * 开关选中的一架，呼号菜单可单独设。按当前地速匀速推算，没有爬升和风。TrafficCheck、离屏截图 |
+| 11 | 方位距离线 BRL（菜单与 BRL 键） | `PaintBRLs` | ✅ `AsdView.Brl.cs` |
+| 12 | 冲突区域 LATC、最接近点 TOP | `PaintLATCs`、`PaintTOPs` | ✅ 工具菜单 / F2、F1：选中一架再点另一架，中键删除，每 5 秒重算；距离取配置包 Misc.xml 的 LATCValues；推算方法同第 10 项（`ConflictArea`、`ClosestApproach`）。TrafficCheck、离屏模拟点击 |
+| 13 | 文本区、经纬度点（添加 / 全部删除） | `PaintTextAreas`、`PaintLatLonPoints` | ✅ 工具菜单 / F9、F10、Shift+F10；只在本次运行有效。经纬度点有离屏截图，文本区未单独测试 |
+| 14 | 罗盘、比例尺开关与位置保存 | `PaintCompassRose`、`Settings.ScaleMarkerPosition` | ✅ 工具 → 罗盘、比例尺，位置存 client-settings.json。离屏截图 |
+| 15 | 管制员列表（ATC List，可移动） | `PaintATCList` | ✅ 工具 → 雷达上的管制员列表；第二雷达和“过滤非管制员”在显示设置里。未联机实测 |
+| 16 | 可见中心：手动设置（VisCenterWindow）、显示 | `PaintVisRange` | ✅ `VisCenterWindow`、地图 → 可见范围圈 |
+| 17 | 限制区（RestrictedAreas.xml、RestrictedAreaWindow、动态限制区地图） | `RestrictedAreas`、`DisplayMaps.UpdateDynamicRMaps` | 🟡 读取、按时段显示（提前 15 分钟）、工具 → 限制区 修改（只在本次运行有效）。TrafficCheck、PluginUiCheck。⬜ DAIW 告警（没有移植告警系统） |
+| 18 | 高度过滤 / SSR 过滤、禁用过滤、抑制列表、FPASD | `FiltersMenuControl` | 🟡 工具 → 标牌过滤（高度、两组应答机编码；紧急应答机不过滤，重启不保留），禁用过滤 = 快速查看全部，抑制列表。TrafficCheck、PluginUiCheck。⬜ FPASD（显示没有雷达的计划航迹）依赖未移植的 FDP2 航路预测 |
+| 19 | 显示设置：亮度 7 项、字号、引线长度 | `DisplaySettingsWindow` | ✅ 设置 → 显示。PluginUiCheck、离屏截图 |
+| 20 | 闪烁（移交、告警，600 ms） | `FlashShareTimer` | 🟡 移交闪烁 ✅；⬜ 告警闪烁（没有移植告警系统） |
+| 21 | 地形高度 | `DEM`、`PaintTerrainHeights` | ✅ 工具 → 地形高度：第一次打开时从配置包 DEM.xml 的地址下载到数据目录 dem\（`Terrain`）。TrafficCheck；上海配置包实际下载并截图 |
 
 ## 第三组：设置与辅助窗口
 
 | # | 功能 | vatSys 来源 | 状态 |
 |---|---|---|---|
-| 22 | 设置持久化（席位、亮度、字号、SRP / 矢量 / 历史点、窗口位置…） | `Properties.Settings` | ⬜ |
-| 23 | 风分量计算 | `CrosswindCalculatorWindow` | ⬜ |
-| 24 | 快速标记（QuickTagWindow） | `QuickTag` | ⬜ |
-| 25 | 发送“联系我”、请求休息 | `Network.SendContactMe` | ⬜ |
-| 26 | SELCAL | `SELCALWindow`、`Network.SendSELCAL` | ⬜ |
-| 27 | 通播编辑器 / 请求（ATIS）、AIS 请求与显示（METAR） | `ATISEditorWindow`、`METWindow`、`MET` | ⬜ |
-| 28 | 预计（ESTWindow）与 EST 报文 | `Network.SendEST` | ⬜ |
-| 29 | 踢出（KillWindow，监督员）、调试窗口 | `Network.SendKillRequest` | ⬜ |
-| 30 | 浏览器窗口（配置包网页） | `BrowserWindow` | ⬜ |
-| 31 | 进场列表 / 进场管理（AMAN） | `SequenceWindow`、SequenceLadder | ⬜ |
-| 32 | GRIB 高空风 | `GRIB` | ⬜ |
-| 33 | CPDLC | `CPDLC`、`MessageEditorWindow` | ⬜ |
+| 22 | 设置持久化（席位、亮度、字号、SRP / 矢量 / 历史点、窗口位置…） | `Properties.Settings` | ✅ 席位、亮度、字号、引线、航路探测、矢量、历史点、扩展 / 共享标牌、罗盘等开关、各窗口位置（`DisplayState`）。标牌过滤、快速查看全部、SSR 呼号故意不保存。PluginUiCheck（显示设置存取） |
+| 23 | 风分量计算 | `CrosswindCalculatorWindow` | ✅ 工具 → 风分量计算。PluginUiCheck |
+| 24 | 快速标记（QuickTagWindow） | `QuickTag` | ✅ 点没有计划的航迹呼号 → 快速标记；收到计划、航迹消失或按抑制键后去掉（`QuickTags.cs`）。TrafficCheck、离屏截图 |
+| 25 | 发送“联系我”、请求休息 | `Network.SendContactMe` | ✅ F6 / 呼号菜单“请机组联系我”（私聊本席主频率，每架每分钟一次）；消息 → 请求休息（$CQ BY / HI）。FsdCheck（请求休息）；“联系我”未联机实测 |
+| 26 | SELCAL | `SELCALWindow`、`Network.SendSELCAL` | ✅ 消息 → SELCAL / 呼号菜单：在发射频率上发文字，按备注 SEL/ 查呼号；不发音调（语音引擎没有接口）。编码检查 TrafficCheck；未联机实测 |
+| 27 | 通播编辑器 / 请求（ATIS）、AIS 请求与显示（METAR） | `ATISEditorWindow`、`METWindow`、`MET` | 🟡 信息 → AIS 请求：METAR、在线席位的 ATIS。FsdCheck（ATIS 报文）。⬜ 通播编辑器（另有 can-atis 项目）、配置包 MET.xml 里的 TAF / NOTAM 网址 |
+| 28 | 预计（ESTWindow）与 EST 报文 | `Network.SendEST` | ⬜ 服务器会转发 EST 报文；各点预计时间依赖未移植的 FDP2 航路预测 |
+| 29 | 踢出（KillWindow，监督员）、调试窗口 | `Network.SendKillRequest` | 🟡 呼号菜单“踢出…”，只有监督员可见，必须写原因，服务器也检查等级。FsdCheck（报文），未在真实服务器上试。⬜ 调试窗口 |
+| 30 | 浏览器窗口（配置包网页） | `BrowserWindow` | ✅ 信息 → 网页：配置包 MET.xml 的 Browsers，用系统浏览器打开（不做内置浏览器窗口）。未单独测试 |
+| 31 | 进场列表 / 进场管理（AMAN） | `SequenceWindow`、SequenceLadder | ⬜ 依赖未移植的 FDP2 航路预测和排序 |
+| 32 | GRIB 高空风 | `GRIB` | ⬜ 数据来自第三方私人服务器，没有可用的数据源 |
+| 33 | CPDLC | `CPDLC`、`MessageEditorWindow` | ⬜ 服务器协议里没有 CPDLC 的说明；没有功能的 CPDLC 菜单项已去掉 |
 | 34 | 音频设置、语音 / 内话（AFV） | `AudioSettingsWindow`、`AFV` | ✅ 经 can-audio 引擎；真实服务器上的联调未做 |
 
 ## 清单外（用户追加）
