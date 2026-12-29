@@ -797,15 +797,14 @@ public partial class AsdView : Control
                 Map.Label.VerticalAlignments.Middle => _mapFontHeight / 2,
                 _ => _mapFontHeight,
             };
-            Point leaderEnd, origin;
+            Point origin; // 有引线的标注只错开位置，不画引线：密集时像航线，容易看错
             if (!label.Leader)
             {
-                leaderEnd = default;
                 origin = new Point(v.X - dx, v.Y - dy);
             }
             else
             {
-                leaderEnd = label.Direction switch
+                var leaderEnd = label.Direction switch
                 {
                     Map.Label.Directions.N => new Point(v.X, v.Y - 14),
                     Map.Label.Directions.E => new Point(v.X + 14, v.Y),
@@ -823,7 +822,6 @@ public partial class AsdView : Control
             if (placed.Any(r => r.Intersects(box))) continue;
             placed.Add(box);
 
-            if (label.Leader) ctx.DrawLine(thin, v, leaderEnd);
             var text = MapText(label.Name, colour);
             ctx.DrawText(text, new Point(origin.X, origin.Y + (_mapFontHeight - text.Height) / 2));
             DrawTextBorder(ctx, thin, new Point(origin.X - 1, origin.Y + 1), width + 1, _mapFontHeight, label.Border);
