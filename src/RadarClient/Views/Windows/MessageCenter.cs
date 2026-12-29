@@ -92,7 +92,12 @@ public static class MessageCenter
         Network.ATCMessagesChanged += (_, e) => Post(() => OnAtc(e.Message));
         Network.SystemMessagesChanged += (_, e) => Post(() => OnSystem(e.Message));
         Network.PrivateMessagesChanged += (_, e) => Post(() => OnPrivate(e.Message));
+        // 在雷达、地面或进程单上选中航班，命令行前的呼号跟着变；取消选中就清空
+        MMI.SelectedTrackChanged += (_, _) => Post(() => FollowSelection(MMI.SelectedTrack ?? MMI.SelectedGroundTrack));
+        MMI.SelectedGroundTrackChanged += (_, _) => Post(() => FollowSelection(MMI.SelectedGroundTrack ?? MMI.SelectedTrack));
     }
+
+    private static void FollowSelection(Track? track) => SetSelectedAircraft(track?.Callsign ?? "");
 
     private static void Post(Action a) => Dispatcher.UIThread.Post(a);
 

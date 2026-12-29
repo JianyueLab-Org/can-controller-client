@@ -86,6 +86,8 @@
 | 航路显示带离场 / 进场程序（`RouteParser`、`CanClearance.ProcedurePoints`）；标牌按状态分层，本席管辖在最上面 | ✅ 程序：TrafficCheck；标牌分层未单独测试 |
 | 按键设置支持鼠标键（雷达命令、PTT） | ✅ PluginUiCheck（录入、雷达命令）；鼠标 PTT 未实测 |
 | 航路显示标 TC / BOD / TD（`RouteProfile`）；进程单窗口四边可拖、随宽度伸展 | ✅ TrafficCheck、离屏截图 |
+| 升降箭头和 TC / BOD / TD 不再抖动（`VerticalFilter`）；航路显示画 ILS 进近（`ApproachPath`）和各点过点时间 | ✅ TrafficCheck、离屏截图 |
+| 地面显示缩放不设限；消息窗口呼号跟随选中的航班；放行窗口呼号搜索 | ✅ 离屏模拟操作 |
 | 观察员（OBS）限制：不能接管 / 移交、改标牌和计划、放行、发射、频率文字、内话拨号 | ✅ FsdCheck |
 | 地面窗口：四字码跳转机场、最近机场记忆（`GroundAirportBox`） | ✅ 离屏模拟输入 |
 | 进程单航空公司无线电呼号（中英文，`Callsigns\` 可自定义） | ✅ 离屏截图 |
@@ -93,3 +95,4 @@
 | 放行页面的机场只列本席管制范围内的，随管辖扇区变化更新 | ✅ TrafficCheck、离屏打开窗口 |
 | 登录向 CAN 账号服务器验证；“管理配置包…”从服务器安装 / 更新 / 卸载（`SectorPackages`） | ✅ PluginUiCheck、线上 API 实测（正确密码登录未测） |
 | 客户端检查更新：ID `can-sector` 要在 can-api 登记 | ⬜ 等 can-api 合并部署 |
+| 界面中文 / 英文切换（`Lang.cs`、`Lang/en.txt`）：登录窗口按钮或 设置 → 常规，立即生效；can-sector 的扇区插件、配置包内容和中文放行指令不翻译 | ✅ LangCheck、离屏检查（48 个窗口） |

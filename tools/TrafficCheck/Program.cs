@@ -409,6 +409,9 @@ Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用�
         var r = new RDP.RadarTrack();
         foreach (var (name, value) in new (string, object)[] { ("CorrectedAltitude", altitude), ("VerticalSpeed", fpm), ("GroundSpeed", speed) })
             typeof(RDP.RadarTrack).GetProperty(name)!.SetValue(r, value);
+        // 按给定升降率飞 40 秒，得到趋势和平滑后的升降率
+        for (int s = 0; s <= 40; s += 5) r.Vertical.Add(now.AddSeconds(s), (int)Math.Round(altitude + fpm * (s - 40) / 60), false);
+        r.VerticalTrend = r.Vertical.Trend;
         return r;
     }
     var plan = new FDP2.FDR { DesAirport = "ZZBB", RFL = 29100, CFLUpper = 29100 };
@@ -417,18 +420,18 @@ Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用�
     var straight = new[] { start, des.LatLong };
     double total = Conversions.CalculateDistance(start, des.LatLong), before = (29100 - elevation) / 1000.0 * 3 + 10;
     var climb = RouteProfile.Markers(plan, Radar(19100, 2000), straight);
-    Check(climb.Count == 2 && climb[0].Kind == "TC" && Math.Abs(climb[0].DistanceNm - 40) < 0.01 && climb[0].LevelFeet == 29100
-          && Math.Abs(Conversions.CalculateDistance(start, climb[0].Position) - 40) < 0.1, "TC：10000 英尺、2000 英尺/分、480 节 = 40 海里");
+    Check(climb.Count == 2 && climb[0].Kind == "TC" && Math.Abs(climb[0].DistanceNm - 40) < 0.2 && climb[0].LevelFeet == 29100
+          && Math.Abs(Conversions.CalculateDistance(start, climb[0].Position) - 40) < 0.3, "TC：10000 英尺、2000 英尺/分、480 节 = 40 海里");
     Check(climb[1].Kind == "TD" && Math.Abs(climb[1].DistanceNm - (total - before)) < 0.01
           && Math.Abs(Conversions.CalculateDistance(climb[1].Position, des.LatLong) - before) < 0.1, "爬升中按许可高度算 TD");
     var cruise = RouteProfile.Markers(plan, Radar(29100, 0), straight);
     Check(cruise.Count == 1 && cruise[0].Kind == "TD", "平飞只有 TD");
     var bend = Conversions.CalculateLLFromBearingRange(start, 30, 0);
     var turned = RouteProfile.Markers(plan, Radar(19100, 2000), new[] { start, bend, des.LatLong });
-    Check(Math.Abs(Conversions.CalculateDistance(bend, turned[0].Position) - 10) < 0.1, "TC 沿航路过转折点");
+    Check(Math.Abs(Conversions.CalculateDistance(bend, turned[0].Position) - 10) < 0.3, "TC 沿航路过转折点");
     plan.CFLUpper = 9100;
     var down = RouteProfile.Markers(plan, Radar(29100, -2000), straight);
-    Check(down.Count == 1 && down[0].Kind == "BOD" && Math.Abs(down[0].DistanceNm - 80) < 0.01, "下降中只有 BOD");
+    Check(down.Count == 1 && down[0].Kind == "BOD" && Math.Abs(down[0].DistanceNm - 80) < 0.4, "下降中只有 BOD");
     Check(RouteProfile.Markers(plan, Radar(29100, 0, 20), straight).Count == 0
           && RouteProfile.Markers(plan, Radar(29100, 0), new[] { Conversions.CalculateLLFromBearingRange(des.LatLong, 50, 270), des.LatLong }).Count == 0, "地速太低、已过 TD 不显示");
     bool feet = CanClearance.UseFeet;
@@ -437,6 +440,89 @@ Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用�
     CanClearance.UseFeet = true;
     Check(metric == "TC 0890 74KM" && RouteProfile.Text(climb[0]) == "TC 291 40NM", "米 / 英尺文字：" + metric);
     CanClearance.UseFeet = feet;
+}
+
+// 升降趋势：平飞小幅起伏不变，升降和改平能及时反映，报告间隔很短也不乱跳
+{
+    var random = new Random(1);
+    int Changes(IEnumerable<(double Second, double Feet)> reports, out int last, out double rate)
+    {
+        var filter = new VerticalFilter();
+        int changes = 0; last = 0;
+        foreach (var (second, feet) in reports)
+        {
+            filter.Add(now.AddSeconds(second), (int)Math.Round(feet), false);
+            if (filter.Trend != last) { changes++; last = filter.Trend; }
+        }
+        rate = filter.Rate;
+        return changes;
+    }
+    // 2400 米（7900 英尺）保持，±40 英尺随机起伏，5 秒一报和 0.2~1 秒一报
+    Check(Changes(Enumerable.Range(0, 400).Select(i => (i * 5.0, 7900 + random.NextDouble() * 80 - 40)), out _, out _) == 0, "平飞起伏不应出现升降箭头（5 秒一报）");
+    double clock = 0;
+    Check(Changes(Enumerable.Range(0, 2000).Select(_ => (clock += .2 + random.NextDouble() * .8, 7900 + random.NextDouble() * 80 - 40)), out _, out _) == 0, "平飞起伏不应出现升降箭头（密集报告）");
+    // 升降中带 ±10 英尺误差：只变一次
+    foreach (int fpm in new[] { 500, 1500, -700, -2500 })
+        Check(Changes(Enumerable.Range(0, 60).Select(i => (i * 5.0, 20000 + fpm * i * 5 / 60.0 + random.NextDouble() * 20 - 10)), out var trend, out var rate) == 1
+              && trend == Math.Sign(fpm) && Math.Abs(rate - fpm) < 200, $"{fpm} 英尺/分 应稳定显示：{trend} {rate:0}");
+    // 1500 英尺/分 爬升一分钟后改平：20 秒内回到平飞，不反向
+    Check(Changes(Enumerable.Range(0, 17).Select(i => (i * 5.0, 5000 + 1500 * Math.Min(i * 5, 60) / 60.0)), out var levelled, out _) == 2 && levelled == 0, "改平后回到平飞");
+}
+
+// 航路末段的 ILS 进近
+{
+    var nav = Directory.CreateTempSubdirectory("can-approach").FullName;
+    try
+    {
+        File.WriteAllLines(Path.Combine(nav, "apps.txt"), new[]
+        {
+            "[ZZAA]", "09   ILSZ WRONG                 MAP    58     1.0         1.0          ----  ", "",
+            "[ZZBB]",
+            "09   ILSY SOUTH                 IAF    3000+  29.700000    117.500000   SOUTH ",
+            "09   ILSY CF09                  SOUTH  2000   30.000000    117.700000   SOUTH ",
+            "09   ILSY CF09                  IAF    2000   30.000000    117.700000   ----  ",
+            "09   ILSY RW09                  MAP    58     30.000000    118.000000   ----  ",
+            "09   ILSZ NORTH                 IAF    3000+  30.300000    117.500000   NORTH ",
+            "09   ILSZ TAIL  /T085/UD14.5    NORTH  ---    35.000000    120.000000   NORTH ",
+            "09   ILSZ CF09                         2000   30.000000    117.700000   NORTH ",
+            "09   ILSZ SOUTH                 IAF    3000+  29.700000    117.500000   SOUTH ",
+            "09   ILSZ CF09                  SOUTH  2000   30.000000    117.700000   SOUTH ",
+            "09   ILSZ CF09                  IAF    2000   30.000000    117.700000   ----  ",
+            "09   ILSZ FI09                  FAF    2000+  30.000000    117.850000   ----  ",
+            "09   ILSZ RW09                  MAP    58     30.000000    118.000000   ----  ",
+            "09   ILSZ       /T168/UA        ---    500+   ---          ---          ----  ",
+            "09   ILSZ MISS                  ---    2960   31.000000    118.500000   ----  ",
+            "27   RNVZ RW27                  MAP    58     30.000000    118.010000   ----  ",
+        });
+        File.WriteAllLines(Path.Combine(nav, "stars.txt"), new[] { "[ZZBB]", "T    ABC1A       ABC1A       09",
+            "ABC1A           ABC                   ---    09           29.0         116.0        ",
+            "ABC1A           NORTH                 3000+  09           30.300000    117.500000   " });
+        ApproachPath.UseFolder(nav);
+        var data = await ApproachPath.LoadAsync("ZZBB");
+        string Names(string rwy, string star, Coordinate from) => string.Join(" ", ApproachPath.Select(data, rwy, star, from).Select(f => f.Name));
+        var south = new Coordinate(29.0, 117.0);
+        Check(Names("09", "ABC1A", south) == "NORTH CF09 FI09 RW09", "过渡段接 STAR 最后一点：" + Names("09", "ABC1A", south));
+        Check(Names("09", null, south) == "SOUTH CF09 FI09 RW09", "没有 STAR 时取最近的过渡段：" + Names("09", null, south));
+        Check(Names("27", null, south) == "", "没有 ILS 的跑道不画");
+
+        var flight = new FDP2.FDR { DepAirport = "ZZAA", DesAirport = "ZZBB", Route = "ABC" };
+        var route = new List<(string Name, Coordinate Location)> { ("ZZAA", new(29, 110)), ("ABC", new(29, 116)), ("ZZBB", new(30, 118)) };
+        RDP.RadarTrack At(double lat, double lon, double heading) => new() { LatLong = new(lat, lon), Heading = heading, GroundSpeed = 200 };
+        string Shown(int next, RDP.RadarTrack r) => string.Join(" ", ApproachPath.Extend(flight, r, route, next).Select(p => p.Name));
+        Check(Shown(1, At(29, 115, 90)) == "ABC ZZBB", "没有落地跑道时不变");
+        flight.ArrivalRunway = Airspace2.GetRunway("ZZBB", "09");
+        Check(flight.ArrivalRunway != null && Shown(1, At(29, 115, 90)) == "ABC SOUTH CF09 FI09 RW09", "机场换成 ILS 进近");
+        // 航路带进场程序的点（RouteParser procedures: true）时，程序最后一点就是起始进近点
+        var arrival = new List<(string Name, Coordinate Location)> { ("ZZAA", new(29, 110)), ("ABC", new(29, 116)), ("NORTH", new(30.3, 117.5)), ("ZZBB", new(30, 118)) };
+        var viaStar = new FDP2.FDR { DepAirport = "ZZAA", DesAirport = "ZZBB", Route = "ABC", ArrivalRunway = flight.ArrivalRunway };
+        var joined = string.Join(" ", ApproachPath.Extend(viaStar, At(29, 115, 90), arrival, 1).Select(p => p.Name));
+        Check(joined == "ABC NORTH CF09 FI09 RW09", "进场程序接 ILS 进近，相接的点不重复：" + joined);
+        Check(Shown(2, At(29.99, 118.0, 270)) == "SOUTH CF09 FI09 RW09", "三边经过跑道旁时仍显示完整进近");
+        Check(Shown(2, At(30, 117.75, 90)) == "FI09 RW09", "五边上只画前面的点：" + Shown(2, At(30, 117.75, 90)));
+        Check(Shown(2, At(30, 117.8, 200)) == "FI09 RW09", "转弯时不回头");
+        Check(Shown(2, At(30, 117.9, 90)) == "RW09" && Shown(2, At(30, 118.1, 90)) == "SOUTH CF09 FI09 RW09", "复飞后重新显示进近");
+    }
+    finally { ApproachPath.UseFolder(null); Directory.Delete(nav, true); }
 }
 
 // 观察员（TEST_OBS）连线：界面和插件用的入口全部拒绝管制操作；断开后恢复

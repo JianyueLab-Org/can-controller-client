@@ -27,9 +27,10 @@ namespace RadarClient.Views;
 /// </summary>
 public partial class AsdView : Control
 {
-    // MMI.Minimum/MaximumASDRange：普通 ASD 10 ~ 9999，地面 0.1 ~ 30
-    private double MinRange => IsGround ? 0.1 : 10;
-    private double MaxRange => IsGround ? 30 : 9999;
+    // 普通 ASD 同 vatSys MMI.Minimum/MaximumASDRange（10 ~ 9999）。地面不设限（用户要求，vatSys 为 0.1 ~ 30）；
+    // 0.01 海里（整个画面约 18 米宽）只是保证数值有效，地图坐标本身的精度约 1 米。
+    private double MinRange => IsGround ? 0.01 : 10;
+    private const double MaxRange = 9999;
 
     /// <summary>地面显示（vatSys ASDTypes.Ground）：画 Ground 类地图、地面背景色、填充不用图案。</summary>
     public bool IsGround { get; set; }
@@ -53,7 +54,7 @@ public partial class AsdView : Control
     private Point _startPanXY;
     private Vector _startCentreXYOffset;
     private Coordinate? _storedCentre;
-    private int _storedRange = -1;
+    private double _storedRange = -1;
     private Rect _scaleRect = new(240, 100, 100, 100); // 左上角留给机场天气（PaintWeather）
     // 比例尺移动（vatSys scaleMoving）：右键 / 中键点比例尺拿起，跟随鼠标，再按右键放下、中键取消
     private bool _scaleMoving;
@@ -83,6 +84,9 @@ public partial class AsdView : Control
     public event EventHandler<string>? StatusChanged;
 
     public int Range => (int)Math.Round(_range);
+    /// <summary>范围的文字：10 海里以上取整，以下（地面）保留小数。</summary>
+    public string RangeText => _range >= 10 ? Range.ToString(CultureInfo.InvariantCulture)
+        : _range.ToString(_range >= 1 ? "0.#" : "0.##", CultureInfo.InvariantCulture);
     public Position? DisplayPosition => _position;
     public Coordinate DisplayCentre => _screenCentre;
 
@@ -196,17 +200,13 @@ public partial class AsdView : Control
         var lon = centre.LongitudeRads + Math.Atan2(x * Math.Sin(c),
             rho * Math.Cos(centre.LatitudeRads) * Math.Cos(c) - y * Math.Sin(centre.LatitudeRads) * Math.Sin(c));
         if (rho == 0) (lat, lon) = (centre.LatitudeRads, centre.LongitudeRads);
-        return Conversions.CheckLLExtents(new Coordinate(Conversions.RadiansToDegrees(lat), Conversions.RadiansToDegrees(lon)));
+        // Coordinate 的构造函数会截成 float（约 1 米），地面放大后平移和缩放会跳，这里直接写双精度
+        return Conversions.CheckLLExtents(new Coordinate { Latitude = Conversions.RadiansToDegrees(lat), Longitude = Conversions.RadiansToDegrees(lon) });
     }
 
-    private double CalculateZoom(Coordinate halfRangeLocation)
-    {
-        var c = _screenCentre;
-        var half = Bounds.Width / 2.0;
-        var dLon = halfRangeLocation.LongitudeRads - c.LongitudeRads;
-        var k = 2.0 / (1.0 + c.SinLatitudeRads * halfRangeLocation.SinLatitudeRads + c.CosLatitudeRads * halfRangeLocation.CosLatitudeRads * Math.Cos(dLon));
-        return half / (k * halfRangeLocation.CosLatitudeRads * Math.Sin(dLon) * _viewScale);
-    }
+    /// <summary>画面宽度为 rangeNm 海里时的缩放：立体投影里离切点角距 c 的点在 2·tan(c/2) 处。</summary>
+    private double CalculateZoom(double rangeNm) =>
+        Bounds.Width / 2.0 / (2.0 * Math.Tan(rangeNm / 2.0 * Math.PI / 10800.0 / 2.0) * _viewScale);
 
     private double CalculateRange() =>
         Conversions.CalculateDistance(
@@ -228,8 +228,8 @@ public partial class AsdView : Control
             _range = nRange;
             return;
         }
-        var half = Conversions.CalculateLLFromBearingRange(_screenCentre, nRange / 2.0, 90.0);
-        _zoom = Math.Min(Math.Max(0.5, CalculateZoom(half)), 16000.0);
+        _zoom = Math.Max(0.5, CalculateZoom(nRange));
+        if (!IsGround) _zoom = Math.Min(_zoom, 16000.0);
         _range = CalculateRange();
         InvalidateVisual();
         RangeChanged?.Invoke(this, EventArgs.Empty);
@@ -403,17 +403,15 @@ public partial class AsdView : Control
     }
 
     /// <summary>
-    /// 滚轮缩放（ZoomWithWheel）：向上范围 ×0.8，向下 ×1.25，四舍五入到整数海里。
+    /// 滚轮缩放（ZoomWithWheel）：向上范围 ×0.8，向下 ×1.25；10 海里以上四舍五入到整数，以下（地面）不取整，否则到 1 海里就放不大了。
     /// 以鼠标所在位置为中心缩放（用户要求）：缩放后平移，使鼠标下的经纬度仍在鼠标下。
     /// </summary>
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
         if (e.Delta.Y == 0) return;
-        var current = Range;
-        var next = e.Delta.Y > 0
-            ? Math.Round(current * 0.8, MidpointRounding.AwayFromZero)
-            : Math.Round(current * 1.25, MidpointRounding.AwayFromZero);
+        var next = e.Delta.Y > 0 ? _range * 0.8 : _range * 1.25;
+        if (next >= 10) next = Math.Round(next, MidpointRounding.AwayFromZero);
         var cursor = e.GetPosition(this);
         var anchor = ConvertScreenToLL(cursor);
         var zoom = _zoom;
@@ -548,7 +546,7 @@ public partial class AsdView : Control
         else if (Is("Store"))
         {
             _storedCentre = _screenCentre;
-            _storedRange = Range;
+            _storedRange = _range;
             Status("STO");
             if (_quickPan)
             {

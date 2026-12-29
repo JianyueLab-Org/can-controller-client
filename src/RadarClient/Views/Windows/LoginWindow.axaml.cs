@@ -29,6 +29,13 @@ public partial class LoginWindow : Window
         CidField.TextChanged += (_, _) => UpdateState();
         PasswordField.TextChanged += (_, _) => UpdateState();
         LoginButton.Click += OnLogin;
+        // 按钮上写的是要换成的语言
+        LanguageButton.Content = Lang.English ? "中文" : "English";
+        LanguageButton.Click += (_, _) =>
+        {
+            Lang.Set(!Lang.English);
+            LanguageButton.Content = Lang.English ? "中文" : "English";
+        };
         CancelButton.Click += (_, _) => Close();
         UpdateState();
     }
