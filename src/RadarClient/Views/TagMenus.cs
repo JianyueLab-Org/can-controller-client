@@ -48,7 +48,6 @@ internal static class TagMenus
                 return true;
             case Spot.Strip_ASSR: OpenAssignCode(anchor, fdr); return true;
             case Spot.Strip_SIDSTAR: OpenSIDSTAR(anchor, fdr); return true;
-            case Spot.Label_CPDLC_Editor or Spot.Label_CPDLC_Menu: if (fdr != null) Host(anchor)?.OpenWindowByName("MessageEditorWindow"); return true;
             case Spot.Label_Field18_Popup when !fromAsd: if (fdr != null) Host(anchor)?.OpenFlightPlan(fdr); return true;
             default: return false;
         }
@@ -67,7 +66,7 @@ internal static class TagMenus
     public static void OpenAircraftMenu(Control anchor, Track t, bool ground)
     {
         var fdr = t.GetFDR(ground);
-        if (fdr == null) return; // 无计划的航迹在 vatSys 里只有快速标记，本程序未实现。
+        if (fdr == null) { OpenQuickTagMenu(anchor, t, ground); return; }
         var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         menu.Items.Add(new MenuItem { Header = fdr.Callsign.Replace("_", "__"), IsEnabled = false });
         void Add(string title, Action action)
@@ -87,8 +86,7 @@ internal static class TagMenus
         bool active = state is MMI.HMIStates.Announced or MMI.HMIStates.GhostJurisdiction or MMI.HMIStates.Jurisdiction;
         if (active && !ground)
         {
-            Add("CPDLC", () => Host(anchor)?.OpenWindowByName("MessageEditorWindow"));
-            Add("SELCAL", () => Host(anchor)?.OpenWindowByName("SELCALWindow"));
+            Add("SELCAL", () => { if (Host(anchor)?.OpenNamed("SELCALWindow") is SELCALWindow selcal) selcal.SetFlight(fdr); });
         }
         if (!ground)
         {
@@ -99,6 +97,8 @@ internal static class TagMenus
                 else { t.GraphicRTE = !t.GraphicRTE; t.GraphicRTELabelsVisible = t.GraphicRTE; MMI.RequestRedraw(); }
             });
             if (active && fdr.HavePermission) AddDirect(menu, t, fdr);
+            if (active && fdr.HavePermission && anchor is AsdView view && t.GetRadarTrack() is { OnGround: false }) Add("在雷达上改航", () => view.BeginReroute(t));
+            AddProbe(menu, t);
             bool handoff = state == MMI.HMIStates.Jurisdiction ||
                 (state is MMI.HMIStates.Announced or MMI.HMIStates.GhostJurisdiction && fdr.IsTrackedByMe);
             if (handoff && Traffic.CanCoordinate(t, CanTrackAction.Offer))
@@ -106,7 +106,50 @@ internal static class TagMenus
             if (state != MMI.HMIStates.Jurisdiction && CanAccept(t))
                 Add("接受", () => MMI.AcceptJurisdiction(t));
         }
+        if (Network.ValidATC && !Network.IsObserver) Add("请机组联系我", () => SendContactMe(t));
+        if (Network.IsSupervisor) Add("踢出…", () => { if (Host(anchor)?.OpenNamed("KillWindow") is KillWindow kill) kill.SetCallsign(fdr.Callsign); });
         menu.Open(anchor);
+    }
+
+    /// <summary>没有飞行计划的雷达航迹：只有快速标记（vatSys QuickTag）。</summary>
+    private static void OpenQuickTagMenu(Control anchor, Track t, bool ground)
+    {
+        if (ground || t.GetRadarTrack() == null) return;
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
+        void Add(string title, Action action)
+        {
+            var item = new MenuItem { Header = title };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        Add("快速标记…", () => { if (Host(anchor)?.OpenNamed("QuickTagWindow") is QuickTagWindow tag) tag.SetTrack(t); });
+        if (t.GetQuickTag() is { } existing) Add("去掉快速标记", () => { RDP.RemoveQuickTag(existing); MMI.RequestRedraw(); });
+        menu.Open(anchor);
+    }
+
+    /// <summary>这一架的短期航路探测：跟随全局、关闭，或单独的时间 / 距离。</summary>
+    private static void AddProbe(ContextMenu menu, Track t)
+    {
+        var root = new MenuItem { Header = "航路探测" };
+        void Add(string title, MMI.SRPTypes type, int value, MMI.SRPVisibilities visible)
+        {
+            var item = new MenuItem { Header = title, ToggleType = MenuItemToggleType.Radio, GroupName = "srp", IsChecked = (t.SRPType, t.SRPVisible) == (type, visible) && (type == MMI.SRPTypes.Global || t.SRPValue == value) };
+            item.Click += (_, _) => { (t.SRPType, t.SRPValue, t.SRPVisible) = (type, value, visible); MMI.RequestRedraw(); };
+            root.Items.Add(item);
+        }
+        Add("跟随全局", MMI.SRPTypes.Global, 0, MMI.SRPVisibilities.Global);
+        Add("关", MMI.SRPTypes.Global, 0, MMI.SRPVisibilities.Off);
+        Add("开", MMI.SRPTypes.Global, 0, MMI.SRPVisibilities.On);
+        foreach (int minutes in MainWindow.ProbeMinutes) Add($"{minutes} 分钟", MMI.SRPTypes.Time, minutes, MMI.SRPVisibilities.On);
+        foreach (int nm in MainWindow.ProbeMiles) Add($"{nm} 海里", MMI.SRPTypes.Distance, nm, MMI.SRPVisibilities.On);
+        menu.Items.Add(root);
+    }
+
+    /// <summary>ContactMe 键 / 呼号菜单：私聊请机组联系本席主频率。</summary>
+    public static async void SendContactMe(Track t)
+    {
+        try { await Network.SendContactMeAsync(t.Callsign); }
+        catch (Exception ex) { Errors.Add(new Exception("“联系我”没有发出：" + ex.Message), t.Callsign); }
     }
 
     /// <summary>
@@ -513,7 +556,7 @@ internal static class TagMenus
     }
 
     /// <summary>就地输入框（标牌操作信息、进程单全局 / 本地操作信息）：大写，回车提交，ESC / 中键 / 失焦取消。</summary>
-    private static void EditText(Control anchor, Rect field, string initial, int maxLength, Action<string> apply)
+    internal static void EditText(Control anchor, Rect field, string initial, int maxLength, Action<string> apply)
     {
         if (TopLevel.GetTopLevel(anchor) is not Window owner) return;
         var box = new TextBox

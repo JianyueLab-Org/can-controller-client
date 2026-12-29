@@ -141,11 +141,26 @@ public static partial class DisplayMaps
 
     public static void UpdateDynamicInfill() => DynamicInfill = CreateDynamicInfill(MMI.SectorsControlled);
 
-    /// <summary>限制区动态图（vatSys 由 RestrictedAreas 生成）。限制区尚未实现，这里清空。</summary>
+    /// <summary>限制区动态图：生效中和 15 分钟内生效的限制区（vatSys UpdateDynamicRMaps）。</summary>
     public static void UpdateDynamicRMaps()
     {
-        DynamicRestrictedAreas = new Map { Category = MapCategories.ASD, Type = MapTypes.REST_NTZ_DAIW, Name = "Dynamic RMAPS" };
-        DynamicRestrictedAreaInfills = new Map { Category = MapCategories.ASD, Type = MapTypes.Filled, Name = "Dynamic RMAPS Infill" };
+        var lines = new Map { Category = MapCategories.ASD, Type = MapTypes.REST_NTZ_DAIW, Name = "Dynamic RMAPS" };
+        var infills = new Map { Category = MapCategories.ASD, Type = MapTypes.Filled, Name = "Dynamic RMAPS Infill" };
+        foreach (var area in RestrictedAreas.Instance.Areas.Where(a => a.LinePattern != Map.Patterns.None && (a.IsActive() || a.IsPreActive())))
+        {
+            var line = new Map.Line { Pattern = area.LinePattern, Name = area.Name };
+            foreach (var point in area.Area.List.Append(area.Area.List[0]))
+            {
+                if (line.Points.Count > 0) line.Points.AddRange(Conversions.CreateGreatCircleSegments(line.Points[^1], point));
+                line.Points.Add(point);
+            }
+            lines.Lines.Add(line);
+            if (area.InfillType != Map.InfillTypes.None)
+                infills.Infills.Add(new Map.Infill { Name = area.Name, Type = area.InfillType, Pattern = area.InfillPattern, Points = line.Points });
+        }
+        DynamicRestrictedAreas = lines;
+        DynamicRestrictedAreaInfills = infills;
+        MMI.RequestRedraw(redrawBackground: true);
     }
 
     internal static void LoadMaps()

@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="../../src/RadarCore/CanFsd.cs" Link="CanFsd.cs" />
     <Compile Include="../../src/RadarCore/CanFsdPackets.cs" Link="CanFsdPackets.cs" />
+    <Compile Include="../../src/RadarCore/CanFsdTools.cs" Link="CanFsdTools.cs" />
     <Compile Include="../../src/RadarCore/CanFsdTracks.cs" Link="CanFsdTracks.cs" />
     <Compile Include="../../src/RadarCore/CanFsdLabels.cs" Link="CanFsdLabels.cs" />
   </ItemGroup>

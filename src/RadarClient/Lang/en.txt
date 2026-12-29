@@ -940,3 +940,93 @@ PTT 按键设置后立即生效。内话 PTT（PTT 3 / 4）和其他按键在 �
 本机还没有配置包。请在“管理配置包…”里从服务器安装，或手动放到 {0}	There are no profiles on this computer. Install them from the server in "Manage profiles…", or put them in {0}
 配置包有新版 {0}，可在“管理配置包…”里更新。	Profile version {0} is available. Update in "Manage profiles…".
 PTT 鼠标键处理失败	PTT mouse button handling failed
+特小	Extra small
+小	Small
+大	Large
+特大	Extra large
+请先选中一架航迹，再点另一架。	Select a track first, then click the other one.
+{0} 和 {1} 都要有计划航路和雷达航迹。	{0} and {1} both need a flight plan route and a radar track.
+{0} 和 {1} 的航路之间没有 {2} 海里以内的部分。	The routes of {0} and {1} never come within {2} NM of each other.
+只有本席跟踪或无人跟踪的航班可以改航。	Only flights you track, or that nobody tracks, can be rerouted.
+前方没有可以接回的航路点。	There is no waypoint ahead to rejoin.
+航班已飞过所选的航路点，改航没有生效。	The flight has already passed the selected waypoint; the reroute was not applied.
+默认显示	Show by default
+{0} 分钟	{0} min
+{0} 海里	{0} NM
+全部航迹恢复默认	Reset all tracks to default
+呼号或航路点	Callsign or fix
+找不到 {0}。	{0} was not found.
+未能打开浏览器：{0}	Could not open the browser: {0}
+网页	Web pages
+请求休息没有发出：{0}	Break request was not sent: {0}
+查找…	Find…
+在线管制员、航班、航路点或机场；找到后以它为中心	Online controller, flight, fix or airport; the display centres on it
+航路探测	Route probe
+沿计划航路画出前方的一段；选中航迹后按 SRP 键单独开关	Draws the next part of the planned route; press the SRP key to toggle the selected track
+先选中一架，选距离，再点另一架；中键点时间文字删除	Select a track, choose a distance, then click the other track; middle-click a time label to remove
+先选中一架，再点另一架；中键点信息框删除	Select a track, then click the other one; middle-click the box to remove
+清除冲突区域和最接近点	Clear conflict areas and closest points
+添加文本	Add text
+左键修改，右键移动，中键删除	Left-click to edit, right-click to move, middle-click to delete
+添加经纬度点	Add lat/long point
+右键复制坐标，中键删除	Right-click to copy the coordinates, middle-click to delete
+清除经纬度点	Clear lat/long points
+标牌过滤…	Label filters…
+雷达上的管制员列表	Controller list on radar
+左键点席位打开私聊，右键移动位置	Left-click a position to chat, right-click to move the list
+地形高度	Terrain heights
+百英尺。第一次打开时从配置包给的地址下载数据	Hundreds of feet. Data is downloaded from the address in the profile the first time
+限制区…	Restricted areas…
+风分量计算…	Wind components…
+请求休息	Request break
+附近的席位会在雷达上的管制员列表里看到 **席位**	Nearby controllers see **position** in their radar controller list
+显示…	Display…
+AIS 请求…	METAR / ATIS request…
+在雷达上改航	Reroute on radar
+请机组联系我	Send contact me
+踢出…	Kick…
+快速标记…	Quick tag…
+去掉快速标记	Remove quick tag
+跟随全局	Follow global setting
+开	On
+“联系我”没有发出：{0}	Contact me was not sent: {0}
+短	Short
+长	Long
+标牌过滤	Label filters
+全部清除	Clear all
+高度（百英尺）	Level (100 ft)
+隐藏应答机 1	Hide squawks 1
+隐藏应答机 2	Hide squawks 2
+高度应为 1~3 位数字（百英尺）。	Levels must be 1 to 3 digits (hundreds of feet).
+高度下限应小于上限。	The lower level must be below the upper level.
+过滤	Filters
+踢出原因	Reason
+踢出失败：{0}	Kick failed: {0}
+踢出 {0}	Kick {0}
+正在请求…	Requesting…
+请求失败：{0}	Request failed: {0}
+没有收到回答。	No reply received.
+该席位没有 ATIS。	This position has no ATIS.
+应答机编码应为 4 位八进制数字，留空则自动分配。	Squawk codes must be 4 octal digits; leave blank to assign one automatically.
+只能标记没有飞行计划的雷达航迹。	Only radar tracks without a flight plan can be tagged.
+危险区	Danger areas
+上下限高度无效。	The altitude limits are not valid.
+生效时段应为 HHMM（UTC），全天写 H24。	Activation times must be HHMM (UTC), or H24 for all day.
+SELCAL 发送失败：{0}	SELCAL failed: {0}
+应答机过滤的结束编码小于开始编码。	The end code of the squawk filter is below the start code.
+应答机编码应为 2 位或 4 位八进制数字。	Squawk codes must be 2 or 4 octal digits.
+航迹为空。	The path is empty.
+呼号无效。	The callsign is not valid.
+请填写踢出原因。	Enter a reason for the kick.
+观察员不能发送“联系我”。	Observers cannot send contact me.
+一分钟内已经发过“联系我”。	Contact me was already sent within the last minute.
+SELCAL 编码无效。	The SELCAL code is not valid.
+呼号应为 2~10 位字母或数字。	Callsigns must be 2 to 10 letters or digits.
+区域至少要有三个点。	An area needs at least three points.
+限制区 {0} 无效：{1}	Restricted area {0} is not valid: {1}
+地形数据缺少 {0}	Terrain data is missing {0}
+地形数据的大小无效。	The terrain data size is not valid.
+当前配置包没有地形数据。	The current profile has no terrain data.
+地形数据 {0} 无法载入：{1}	Terrain data {0} could not be loaded: {1}
+压缩包里没有 {0} 文件。	The archive has no {0} file.
+配置包没有给出下载地址。	The profile does not give a download address.

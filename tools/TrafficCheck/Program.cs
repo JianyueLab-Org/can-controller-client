@@ -566,6 +566,8 @@ Check(clr.Route.StartsWith("EXIT2B/18 EXITP"), "换离场跑道时改选适用�
     Traffic.SetOnline(false);
 }
 
+DisplayToolChecks.Run();
+
 // VSCS 自定义频率
 Check(Audio.TryParseVhf("118.1", out var hz1) && hz1 == 118100000 && Audio.TryParseVhf("136.975", out _), "VHF 频率解析");
 Check(!Audio.TryParseVhf("117.9", out _) && !Audio.TryParseVhf("137.0", out _) && !Audio.TryParseVhf("abc", out _), "频率范围");

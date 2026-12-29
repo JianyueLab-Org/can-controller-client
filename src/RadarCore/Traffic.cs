@@ -215,6 +215,7 @@ public static partial class Traffic
         if (track.Radar != null)
         {
             track.Radar.CoupledFDR = fdr;
+            track.Radar.QuickTag = null;
             if (track.Radar.OnGround) track.Radar.ASMGCSCoupledFDR = fdr;
             track.Radar.ActualAircraft.AircraftType = fdr.AircraftType;
             fdr.CoupledTrack = track.Radar;

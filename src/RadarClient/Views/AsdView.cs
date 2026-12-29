@@ -67,9 +67,12 @@ public partial class AsdView : Control
 
     // 标注字体（vatSys MMI.ASDMapFont：Terminus (TTF) 18px 粗体）
     private readonly Typeface _mapTypeface;
-    private const double MapFontSize = 18;
-    private double _mapFontWidth = -1, _mapFontHeight = -1;
-    private readonly Dictionary<(string, Color), FormattedText> _textCache = [];
+    // 字号在显示设置里改，地图（和叠加层）与标牌分开
+    private static double MapFontSize => ClientSettings.Current.Display.EffectiveMapFontSize;
+    private static double LabelFontSize => ClientSettings.Current.Display.EffectiveLabelFontSize;
+    private double _mapFontWidth = -1, _mapFontHeight = -1, _labelFontWidth = -1, _labelFontHeight = -1;
+    private (double Map, double Label) _fontSizes;
+    private readonly Dictionary<(string, Color, double), FormattedText> _textCache = [];
 
     // 线型：与 vatSys StrokeStyle 一致，单位为线宽
     private static readonly DashStyle DashDot = new([12, 6, 2, 6], 0);   // Broken
@@ -269,6 +272,7 @@ public partial class AsdView : Control
         var pt = e.GetCurrentPoint(this);
         var p = pt.Position;
         if (HandleVisPickPress(e, p)) return;
+        if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null && !BrlInteractive && HandleToolPress(e, p)) return;
         if (!_scaleMoving && !_quickPan && !_rightPanning && HandleBrlPress(e, p)) return;
         // 设置 → 按键 里绑定的鼠标键优先于雷达原有的鼠标操作；正在拖动或移动标牌时除外
         if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null)
@@ -288,6 +292,11 @@ public partial class AsdView : Control
             {
                 _scaleMoving = false;
                 _scaleRect = _scaleMovingRect;
+                if (IsMain)
+                {
+                    (ClientSettings.Current.Display.ScaleX, ClientSettings.Current.Display.ScaleY) = (_scaleRect.X, _scaleRect.Y);
+                    ClientSettings.Current.Save();
+                }
                 EndInteractiveFunction();
                 InvalidateVisual();
             }
@@ -327,7 +336,8 @@ public partial class AsdView : Control
     {
         base.OnPointerMoved(e);
         var p = _cursor = e.GetPosition(this);
-        if (PickingVisCenter || BrlInteractive) { InvalidateVisual(); return; }
+        if (PickingVisCenter || BrlInteractive || ToolInteractive) { InvalidateVisual(); return; }
+        if (MMI.TerrainHeights && Terrain.HasData && !IsGround) InvalidateVisual(); // 鼠标旁的高度
         if (MoveTag(p)) { e.Handled = true; return; }
         if (_weatherGrab is { } grab)
         {
@@ -396,7 +406,7 @@ public partial class AsdView : Control
             if (click is { } down)
             {
                 if (HitScaleMarker(down)) BeginScaleMove();
-                else OpenTagMenu(down);
+                else if (!RunSpot(down, MouseButton.Right)) OpenTagMenu(down);
             }
         }
         else if (e.InitialPressMouseButton == MouseButton.Middle && _quickPan) EndQuickPan();
@@ -495,6 +505,7 @@ public partial class AsdView : Control
             CancelBrlInteraction();
             InvalidateVisual();
         }
+        else if (e.Key == Key.Escape && CancelTool()) { }
         else e.Handled = RunCommand(name => KeyCommands.Is(name, e));
     }
 
@@ -521,9 +532,7 @@ public partial class AsdView : Control
             if (MMI.SelectedTrack is { } inhibit)
             {
                 if (inhibit.GetFDR() is { } plan) MMI.Inhibit(plan);
-#if WINDOWS
-                else if (inhibit.GetQuickTag() is { } tag) { RDP.RemoveQuickTag(tag); }
-#endif
+                else if (inhibit.GetQuickTag() is { } tag) RDP.RemoveQuickTag(tag);
                 else Errors.Add(new Exception("选中的航迹没有关联的飞行计划或快速标记。"), "抑制");
                 InvalidateVisual();
             }
@@ -593,6 +602,15 @@ public partial class AsdView : Control
         else if (Is("PanLeft")) { if (!_quickPan) PanDisplay(270); }
         else if (Is("PanRight")) { if (!_quickPan) PanDisplay(90); }
         else if (Is("Quicktext") && QuickTextRequested is { } quickText) quickText();
+        else if (Is("Find") && FindRequested is { } find) find(this);
+        else if (Is("SRP")) { if (!IsGround && MMI.SelectedTrack is { } probe) { probe.ToggleSRP(); MMI.RequestRedraw(); } }
+        else if (Is("LATC")) BeginPair(PairTools.ConflictArea);
+        else if (Is("TOP")) BeginPair(PairTools.ClosestApproach);
+        else if (Is("Reroute")) { if (RouteKeyTarget() is { } reroute) BeginReroute(reroute); }
+        else if (Is("DeleteAllLatLong")) ClearLatLongPoints(); // 默认 Shift+F10，先于 F10 判断
+        else if (Is("AddLatLong")) AddLatLongPoint();
+        else if (Is("TextArea")) AddTextArea();
+        else if (Is("ContactMe")) { if (SelectedOf(IsGround) is { } contact) TagMenus.SendContactMe(contact); }
         else return false;
         return true;
     }
@@ -612,20 +630,34 @@ public partial class AsdView : Control
         }
 
         EnsureFontMetrics();
+        _spots.Clear();
 
         // 地图层：以画面中心为原点
         using (ctx.PushTransform(Matrix.CreateTranslation(Bounds.Width / 2, Bounds.Height / 2)))
         {
             if (!IsGround && MMI.DynamicInfill)
                 PaintMap(ctx, DisplayMaps.DynamicInfill);
+            if (!IsGround) PaintMap(ctx, DisplayMaps.DynamicRestrictedAreaInfills);
             var visible = new HashSet<uint>(_visibleMaps);
             foreach (var map in DisplayMaps.Maps)
                 if (visible.Contains(map.Id) && map.Category == (IsGround ? MapCategories.Ground : MapCategories.ASD))
                     PaintMap(ctx, map);
+            if (!IsGround)
+            {
+                PaintMap(ctx, DisplayMaps.DynamicRestrictedAreas);
+                PaintProbes(ctx);
+            }
             PaintTracks(ctx);
             PaintRoutes(ctx);
             PaintVisCenters(ctx);
             PaintBrls(ctx);
+            if (!IsGround)
+            {
+                PaintPairs(ctx);
+                PaintReroute(ctx);
+            }
+            PaintNotes(ctx);
+            PaintFound(ctx);
         }
 
         if (!IsGround)
@@ -646,16 +678,26 @@ public partial class AsdView : Control
                 _scaleRect = r;
             }
             PaintWeather(ctx);
+            if (MMI.CompassRose) PaintCompassRose(ctx);
+            if (MMI.TerrainHeights) PaintTerrain(ctx);
+            if (IsMain ? MMI.ATCList : MMI.ATCList2) PaintAtcList(ctx);
         }
         DrawOverlay?.Invoke(this, ctx);
     }
 
     private void EnsureFontMetrics()
     {
-        if (_mapFontWidth > 0) return;
-        var probe = new FormattedText("_", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _mapTypeface, MapFontSize, Brushes.White);
-        _mapFontWidth = Math.Round(probe.WidthIncludingTrailingWhitespace);
-        _mapFontHeight = Math.Round(probe.Baseline) + 1; // MMI.GetFontHeight：字号 × 上升高度 / em + 1
+        var sizes = (MapFontSize, LabelFontSize);
+        if (_mapFontWidth > 0 && _fontSizes == sizes) return;
+        _fontSizes = sizes;
+        _textCache.Clear();
+        (double, double) Measure(double size)
+        {
+            var probe = new FormattedText("_", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _mapTypeface, size, Brushes.White);
+            return (Math.Round(probe.WidthIncludingTrailingWhitespace), Math.Round(probe.Baseline) + 1); // MMI.GetFontHeight：字号 × 上升高度 / em + 1
+        }
+        (_mapFontWidth, _mapFontHeight) = Measure(sizes.MapFontSize);
+        (_labelFontWidth, _labelFontHeight) = Measure(sizes.LabelFontSize);
     }
 
     private static Color ToAvalonia(System.Drawing.Color c) => Color.FromArgb(c.A, c.R, c.G, c.B);
@@ -859,11 +901,12 @@ public partial class AsdView : Control
         if (border.HasFlag(BorderFlags.Bottom)) ctx.DrawLine(pen, new Point(xy.X, xy.Y + height), new Point(xy.X + width, xy.Y + height));
     }
 
-    private FormattedText MapText(string s, Color colour)
+    private FormattedText MapText(string s, Color colour, double size = 0)
     {
-        if (!_textCache.TryGetValue((s, colour), out var t))
-            _textCache[(s, colour)] = t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-                _mapTypeface, MapFontSize, new SolidColorBrush(colour));
+        if (size == 0) size = _fontSizes.Map;
+        if (!_textCache.TryGetValue((s, colour, size), out var t))
+            _textCache[(s, colour, size)] = t = new FormattedText(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                _mapTypeface, size, new SolidColorBrush(colour));
         return t;
     }
 
