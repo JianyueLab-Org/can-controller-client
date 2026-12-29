@@ -7,9 +7,9 @@ namespace RunwayConfig;
 
 /// <summary>
 /// 主雷达自动显示着陆跑道的进场程序和 ILS Z 进近图（配置包 Maps/&lt;机场&gt; PROC），着陆跑道变了跟着换；
-/// 连线后再显示已配置起降跑道的机场的跑道道面。
+/// 连线后再显示已配置起降跑道的机场的跑道道面和跑道延长线。
 /// 只在应该显示的图变化时动作：用户自己勾选的不会被关掉，自动打开后手动关掉的不会马上又打开。
-/// 显示范围大于 <see cref="MaxRange"/> 时暂时隐藏自动打开的程序图（道面不隐藏）。
+/// 显示范围大于 <see cref="MaxRange"/> 时暂时隐藏自动打开的程序图（道面和延长线不隐藏）。
 /// </summary>
 internal sealed class ProcedureMaps : IDisposable
 {
@@ -62,7 +62,7 @@ internal sealed class ProcedureMaps : IDisposable
         if (Network.IsConnected)
         {
             var active = airports.Where(a => a.Ends.Any(e => e.Dep || e.Arr)).Select(a => a.Icao).ToHashSet();
-            next.UnionWith(DisplayMaps.Maps.Where(m => m.Name == "塔台 · 跑道道面" && active.Contains(m.Folder)));
+            next.UnionWith(DisplayMaps.Maps.Where(m => m.Name is "塔台 · 跑道道面" or "进近 · 跑道延长线" && active.Contains(m.Folder)));
         }
         foreach (var map in wanted.Except(next))
             if (opened.Remove(map)) { zoomedOut.Remove(map); asd.SetMapVisible(map, false); }
