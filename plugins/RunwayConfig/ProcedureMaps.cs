@@ -6,9 +6,10 @@ using vatsys;
 namespace RunwayConfig;
 
 /// <summary>
-/// 主雷达自动显示着陆跑道的进场程序和 ILS Z 进近图（配置包 Maps/&lt;机场&gt; PROC），着陆跑道变了跟着换。
+/// 主雷达自动显示着陆跑道的进场程序和 ILS Z 进近图（配置包 Maps/&lt;机场&gt; PROC），着陆跑道变了跟着换；
+/// 连线后再显示已配置起降跑道的机场的跑道道面。
 /// 只在应该显示的图变化时动作：用户自己勾选的不会被关掉，自动打开后手动关掉的不会马上又打开。
-/// 显示范围大于 <see cref="MaxRange"/> 时暂时隐藏自动打开的图。
+/// 显示范围大于 <see cref="MaxRange"/> 时暂时隐藏自动打开的程序图（道面不隐藏）。
 /// </summary>
 internal sealed class ProcedureMaps : IDisposable
 {
@@ -28,7 +29,9 @@ internal sealed class ProcedureMaps : IDisposable
         Current = this;
         asd.PositionLoaded += OnPosition;
         asd.RangeChanged += OnRange;
-        MMI.SectorsControlledChanged += OnSectors;
+        MMI.SectorsControlledChanged += OnChanged;
+        Network.Connected += OnChanged;
+        Network.Disconnected += OnChanged;
         Update();
     }
 
@@ -36,7 +39,9 @@ internal sealed class ProcedureMaps : IDisposable
     {
         asd.PositionLoaded -= OnPosition;
         asd.RangeChanged -= OnRange;
-        MMI.SectorsControlledChanged -= OnSectors;
+        MMI.SectorsControlledChanged -= OnChanged;
+        Network.Connected -= OnChanged;
+        Network.Disconnected -= OnChanged;
         foreach (var map in opened) asd.SetMapVisible(map, false);
         Current = null;
     }
@@ -45,14 +50,20 @@ internal sealed class ProcedureMaps : IDisposable
     private void OnPosition(object? sender, EventArgs e) { wanted = []; opened.Clear(); zoomedOut.Clear(); Post(); }
     /// <summary>载入席位时先改范围、后触发 PositionLoaded，要等它清完再处理。</summary>
     private void OnRange(object? sender, EventArgs e) => Dispatcher.UIThread.Post(() => { if (Current == this) ApplyRange(); });
-    private void OnSectors(object? sender, EventArgs e) => Post();
+    private void OnChanged(object? sender, EventArgs e) => Post();
     private void Post() => Dispatcher.UIThread.Post(() => { if (Current == this) Update(); });
 
     public void Redraw() => asd.InvalidateVisual();
 
     public void Update()
     {
-        var next = RunwayStore.Current.ShowProcedures ? RunwayStore.Airports().SelectMany(Maps).ToHashSet() : [];
+        var airports = RunwayStore.Airports();
+        HashSet<DisplayMaps.Map> next = RunwayStore.Current.ShowProcedures ? airports.SelectMany(Maps).ToHashSet() : [];
+        if (Network.IsConnected)
+        {
+            var active = airports.Where(a => a.Ends.Any(e => e.Dep || e.Arr)).Select(a => a.Icao).ToHashSet();
+            next.UnionWith(DisplayMaps.Maps.Where(m => m.Name == "塔台 · 跑道道面" && active.Contains(m.Folder)));
+        }
         foreach (var map in wanted.Except(next))
             if (opened.Remove(map)) { zoomedOut.Remove(map); asd.SetMapVisible(map, false); }
         foreach (var map in next.Except(wanted))
@@ -66,7 +77,7 @@ internal sealed class ProcedureMaps : IDisposable
     {
         if (asd.Range > MaxRange)
         {
-            foreach (var map in opened.Where(asd.IsMapVisible))
+            foreach (var map in opened.Where(m => m.Folder.EndsWith(" PROC") && asd.IsMapVisible(m)))
             {
                 zoomedOut.Add(map);
                 asd.SetMapVisible(map, false);
