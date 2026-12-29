@@ -27,7 +27,7 @@ public partial class ProfileSelectWindow : Window, IHostWindow
         button1.Click += (_, _) => LoadSelected();
         browseButton.Click += async (_, _) =>
         {
-            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "选择配置包目录（含 Profile.xml）" });
+            var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = Lang.T("选择配置包目录（含 Profile.xml）") });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             if (!File.Exists(Path.Combine(path, "Profile.xml"))) { Errors.Add(new Exception("所选目录里没有 Profile.xml：" + path), "配置包"); return; }
             await Select(path);

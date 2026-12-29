@@ -72,6 +72,9 @@ public static class Sounds
 /// <summary>客户端自己的设置（设置 → 常规、进程单等），存 client-settings.json。</summary>
 public sealed class ClientSettings
 {
+    /// <summary>界面语言：zh 中文，en English（见 <see cref="Lang"/>）。</summary>
+    public string Language { get; set; } = "zh";
+
     public bool SoundsEnabled { get; set; } = true;
     public bool HandoffSounds { get; set; } = true;
     public bool AtcChatSound { get; set; } = true;

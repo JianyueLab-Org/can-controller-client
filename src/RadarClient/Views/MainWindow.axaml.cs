@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -27,7 +28,7 @@ public partial class MainWindow : Window
         AsdView.AttachWindowKeys(this, Asd);
         NiriFloating.Apply(this);
 
-        Asd.RangeChanged += (_, _) => Vm.RangeText = Asd.Range.ToString();
+        Asd.RangeChanged += (_, _) => Vm.RangeText = Asd.RangeText;
         Asd.StatusChanged += (_, s) => Vm.StatusText = s;
 
         // 错误同时写入日志文件（每次启动重写），便于排查配置包与插件问题
@@ -197,7 +198,7 @@ public partial class MainWindow : Window
         MMI.MainASDCentre = Asd.DisplayCentre;
         Traffic.SetPosition(position);
         Vm.PositionName = PositionText();
-        Vm.RangeText = Asd.Range.ToString();
+        Vm.RangeText = Asd.RangeText;
     }
 
     /// <summary>地图 → 可见范围圈：在雷达上画中心和可见范围圈（勾选保持显示）。</summary>
@@ -583,13 +584,13 @@ public partial class MainWindow : Window
     private void OnRangeKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
-        if (int.TryParse(RangeBox.Text, out var range)) Asd.SetZoom(range, setExact: true);
-        Vm.RangeText = Asd.Range.ToString();
+        if (double.TryParse(RangeBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var range) && range > 0) Asd.SetZoom(range, setExact: true);
+        Vm.RangeText = Asd.RangeText;
         Asd.Focus();
         e.Handled = true;
     }
 
-    private void OnRangeLostFocus(object? sender, RoutedEventArgs e) => Vm.RangeText = Asd.Range.ToString();
+    private void OnRangeLostFocus(object? sender, RoutedEventArgs e) => Vm.RangeText = Asd.RangeText;
 
     // ---------- 窗口 ----------
 

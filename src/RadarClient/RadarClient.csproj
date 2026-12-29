@@ -32,6 +32,7 @@
 
   <ItemGroup>
     <AvaloniaResource Include="Assets/**" />
+    <AvaloniaResource Include="Lang/en.txt" />
   </ItemGroup>
 
   <ItemGroup>

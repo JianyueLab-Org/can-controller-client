@@ -24,7 +24,7 @@ public partial class StripWindow : Window
         InitializeComponent();
         Opened += (_, _) =>
         {
-            Traffic.Changed += Queue; StripBoard.SettingsChanged += Queue; StripBoard.SizeChanged += ApplySize;
+            Traffic.Changed += Queue; Lang.Changed += Queue; StripBoard.SettingsChanged += Queue; StripBoard.SizeChanged += ApplySize;
             MMI.SelectedTrackChanged += OnSelectedTrackChanged;
             RestorePlacement();
             Refresh();
@@ -32,7 +32,7 @@ public partial class StripWindow : Window
         Closing += (_, _) => SavePlacement();
         Closed += (_, _) =>
         {
-            Traffic.Changed -= Queue; StripBoard.SettingsChanged -= Queue; StripBoard.SizeChanged -= ApplySize;
+            Traffic.Changed -= Queue; Lang.Changed -= Queue; StripBoard.SettingsChanged -= Queue; StripBoard.SizeChanged -= ApplySize;
             MMI.SelectedTrackChanged -= OnSelectedTrackChanged;
             Extended.IsOpen = false;
         };

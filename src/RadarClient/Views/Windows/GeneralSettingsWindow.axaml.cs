@@ -32,6 +32,8 @@ public partial class GeneralSettingsWindow : Window
         var prefs = ConnectPreferences.Load();
         var voice = VoiceEngine.Instance.Settings;
 
+        LanguageBox.ItemsSource = new[] { "中文", "English" };
+        LanguageBox.SelectedIndex = Lang.English ? 1 : 0;
         RealNameBox.Text = prefs.RealName;
         SetFsdServers(ServerDirectory.Fallback, prefs.Host, prefs.Port);
         SetVoiceServers([VoiceDirectory.Fallback], voice.ServerHost, voice.ServerPort);
@@ -215,6 +217,7 @@ public partial class GeneralSettingsWindow : Window
         _resetWeather = false;
         WeatherResetButton.IsEnabled = true;
         s.Save();
+        Lang.Set(LanguageBox.SelectedIndex == 1);
         ClientSettings.NotifyApplied();
 
         var prefs = ConnectPreferences.Load();

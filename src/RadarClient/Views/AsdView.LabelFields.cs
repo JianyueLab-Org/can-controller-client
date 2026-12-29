@@ -49,8 +49,8 @@ public partial class AsdView
                 return Field(acid, acid.Length);
             case Kind.LABEL_ITEM_LEVEL: return Field(FL(altitude), 3);
             case Kind.LABEL_ITEM_VERTICALINDICATOR:
-                return Field(radar.Coasting ? "" : radar.VerticalSpeed switch
-                { > 300 => "↑", < -300 => "↓", _ => ">" }, 1);
+                return Field(radar.Coasting ? "" : radar.VerticalTrend switch
+                { > 0 => "↑", < 0 => "↓", _ => ">" }, 1);
             case Kind.LABEL_ITEM_GROUNDSPEED:
                 return Field(radar.GroundSpeed is < 0 or > 995 ? "++" :
                 Math.Round(radar.GroundSpeed / 10).ToString("00", CultureInfo.InvariantCulture), 2);
