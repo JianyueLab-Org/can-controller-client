@@ -7,7 +7,7 @@ namespace RunwayConfig;
 
 /// <summary>
 /// 主雷达自动显示着陆跑道的进场程序和 ILS Z 进近图（配置包 Maps/&lt;机场&gt; PROC），着陆跑道变了跟着换；
-/// 连线后再显示已配置起降跑道的机场的跑道道面和跑道延长线。
+/// 连线后再显示已配置起降跑道的机场的跑道道面，和着陆跑道的延长线。
 /// 只在应该显示的图变化时动作：用户自己勾选的不会被关掉，自动打开后手动关掉的不会马上又打开。
 /// 显示范围大于 <see cref="MaxRange"/> 时暂时隐藏自动打开的程序图（道面和延长线不隐藏）。
 /// </summary>
@@ -21,6 +21,7 @@ internal sealed class ProcedureMaps : IDisposable
     private readonly Dictionary<string, HashSet<string>> conventional = new(); // 机场 → 传统进场的图名（一次运行只载入一个配置包）
     private HashSet<DisplayMaps.Map> wanted = [];
     private readonly HashSet<DisplayMaps.Map> opened = []; // 由这里打开的，不再需要时只关这些
+    private readonly Dictionary<DisplayMaps.Map, List<DisplayMaps.Map.Line>> centrelines = new(); // 只留了着陆跑道的延长线图 → 原来的全部线段
     private readonly HashSet<DisplayMaps.Map> zoomedOut = []; // opened 里因范围过大暂时隐藏的
 
     public ProcedureMaps(AsdView asd)
@@ -43,6 +44,7 @@ internal sealed class ProcedureMaps : IDisposable
         Network.Connected -= OnChanged;
         Network.Disconnected -= OnChanged;
         foreach (var map in opened) asd.SetMapVisible(map, false);
+        FilterCentrelines([]);
         Current = null;
     }
 
@@ -62,8 +64,10 @@ internal sealed class ProcedureMaps : IDisposable
         if (Network.IsConnected)
         {
             var active = airports.Where(a => a.Ends.Any(e => e.Dep || e.Arr)).Select(a => a.Icao).ToHashSet();
-            next.UnionWith(DisplayMaps.Maps.Where(m => m.Name is "塔台 · 跑道道面" or "进近 · 跑道延长线" && active.Contains(m.Folder)));
+            next.UnionWith(DisplayMaps.Maps.Where(m => m.Name == "塔台 · 跑道道面" && active.Contains(m.Folder)));
         }
+        var landing = Network.IsConnected ? airports.Where(a => a.Ends.Any(e => e.Arr)).ToDictionary(a => a.Icao) : [];
+        next.UnionWith(FilterCentrelines(landing));
         foreach (var map in wanted.Except(next))
             if (opened.Remove(map)) { zoomedOut.Remove(map); asd.SetMapVisible(map, false); }
         foreach (var map in next.Except(wanted))
@@ -88,6 +92,26 @@ internal sealed class ProcedureMaps : IDisposable
             foreach (var map in zoomedOut) asd.SetMapVisible(map, true);
             zoomedOut.Clear();
         }
+    }
+
+    /// <summary>这些机场的延长线图只留着陆跑道的线段（手动或席位打开的也一样），其他机场恢复全部。返回这些机场的图。</summary>
+    private List<DisplayMaps.Map> FilterCentrelines(Dictionary<string, Airport> landing)
+    {
+        foreach (var (map, lines) in centrelines) map.Lines = lines;
+        centrelines.Clear();
+        var maps = DisplayMaps.Maps.Where(m => m.Name == "进近 · 跑道延长线" && landing.ContainsKey(m.Folder)).ToList();
+        foreach (var map in maps)
+        {
+            var ends = landing[map.Folder].Ends;
+            var thresholds = (Airspace2.GetAirport(map.Folder)?.Runways ?? []).Join(ends, r => r.Name, e => e.Name, (r, e) => (r.Name, (double)r.LatLong.Latitude, (double)r.LatLong.Longitude, e.Bearing)).ToList();
+            var keep = Core.FinalLines(map.Lines.Select(l => (Point(l.Points[0]), Point(l.Points[^1]))).ToList(), thresholds, ends.Where(e => e.Arr).Select(e => e.Name).ToList());
+            centrelines[map] = map.Lines;
+            map.Lines = map.Lines.Where((_, i) => keep.Contains(i)).ToList();
+        }
+        Redraw();
+        return maps;
+
+        static (double, double) Point(Coordinate c) => (c.Latitude, c.Longitude);
     }
 
     private IEnumerable<DisplayMaps.Map> Maps(Airport airport)

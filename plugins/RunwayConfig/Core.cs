@@ -144,6 +144,38 @@ public static class Core
         return name.StartsWith("STAR CONV", StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// 延长线图里属于着陆跑道 runways 的线段序号。图里每个跑道端是一条长线和跟在后面的几条短刻度，没写跑道：
+    /// 用长线靠近入口的一端认跑道（横向偏差最小），远端偏得多，平行跑道会认错。
+    /// </summary>
+    public static HashSet<int> FinalLines(IReadOnlyList<((double Lat, double Lon) A, (double Lat, double Lon) B)> lines,
+        IReadOnlyCollection<(string Name, double Lat, double Lon, double Bearing)> ends, IReadOnlyCollection<string> runways)
+    {
+        static (double X, double Y) Offset((double Lat, double Lon) from, (double Lat, double Lon) to) =>
+            ((to.Lon - from.Lon) * 60 * Cos(from.Lat), (to.Lat - from.Lat) * 60); // 海里
+        static double Length((double X, double Y) v) => Math.Sqrt(v.X * v.X + v.Y * v.Y);
+
+        var result = new HashSet<int>();
+        bool wanted = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var (a, b) = lines[i];
+            if (Length(Offset(a, b)) > 3)
+            {
+                var nearest = ends.Select(e =>
+                {
+                    var (toA, toB) = (Offset((e.Lat, e.Lon), a), Offset((e.Lat, e.Lon), b));
+                    var p = Length(toA) < Length(toB) ? toA : toB;
+                    double final = -(p.X * Cos(90 - e.Bearing) + p.Y * Cos(e.Bearing)); // 入口往进近方向
+                    return (e.Name, Out: final, Side: Math.Abs(p.X * Cos(e.Bearing) - p.Y * Cos(90 - e.Bearing)));
+                }).Where(e => e.Out is > -0.2 and < 3 && e.Side < 0.2).OrderBy(e => e.Side).FirstOrDefault();
+                wanted = nearest.Name != null && runways.Contains(nearest.Name);
+            }
+            if (wanted) result.Add(i);
+        }
+        return result;
+    }
+
     // ---------------------------------------------------------------- 跑道与规则
 
     /// <summary>中国大陆各飞行情报区的机场。</summary>

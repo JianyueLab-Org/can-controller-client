@@ -106,4 +106,11 @@ Check(!IsConventional(convName, ["SASAN/SS202", "SS202/JTN", "JTN/PD408", "PD408
 Check(IsConventional(rnavName, ["AND/D202X"]) && IsConventional(rnavName, ["LANDA/TAN32", "TAN32/GUBLO"]) && !IsConventional(convName, ["MATNU/PD228", "PD215/MP1"]));
 Check(IsConventional(convName, ["MATNU/PD228", "BEKOK/HSH"]) && !IsConventional(rnavName, ["SASAN/SS420", "SS420/EKIMU"]) && IsConventional(convName, ["SASAN/SS420", "SS420/EKIMU"])); // 两可的看图名
 
+// 延长线：两条相距 0.2 海里的南北向平行跑道，每端一条长线加两条刻度；远端向邻近跑道偏也不会认错
+(string, double, double, double)[] ends = [("36L", 30, 120, 0), ("36R", 30, 120.004, 0), ("18R", 30.05, 120, 180), ("18L", 30.05, 120.004, 180)];
+((double, double), (double, double))[] finals = [((29.99, 120), (29.83, 120.004)), ((29.9, 119.99), (29.9, 120.01)), ((29.83, 119.99), (29.83, 120.01)),
+    ((29.83, 120.004), (29.99, 120.004)), ((29.9, 119.99), (29.9, 120.01)), ((30.06, 120), (30.22, 120)), ((30.1, 119.99), (30.1, 120.01)), ((30.06, 120.1), (30.22, 120.1))];
+string Final(params string[] runways) => string.Join(",", FinalLines(finals, ends, runways).Order());
+Check(Final("36L") == "0,1,2" && Final("36R") == "3,4" && Final("18R") == "5,6" && Final("18L") == "" && Final("36L", "18R") == "0,1,2,5,6" && Final() == "");
+
 Console.WriteLine("跑道推荐规则检查通过。");
