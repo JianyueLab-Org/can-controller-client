@@ -73,7 +73,7 @@ public static partial class Airspace2
     private static readonly Dictionary<string, List<Intersection>> navigraphIntersections = new();
     internal static readonly Dictionary<string, Airport> Airports = new();
     /// <summary>配置包 Airspace.xml 的 SystemRunways 列出的机场。</summary>
-    internal static readonly SortedSet<string> SystemAirports = new(StringComparer.Ordinal);
+    public static readonly SortedSet<string> SystemAirports = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, Airway> Airways = new();
     private static readonly Dictionary<string, List<Intersection>> Intersections = new();
 
