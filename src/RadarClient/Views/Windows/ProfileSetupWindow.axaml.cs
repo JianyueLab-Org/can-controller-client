@@ -23,7 +23,8 @@ public partial class ProfileSetupWindow : Window
         InitializeComponent();
 
         if (CanAccount.CurrentCid is { } cid)
-            WelcomeLabel.Text = CanAccount.Verified || CanAccount.Password is null ? $"已登录 {cid}，请选择本次使用的配置包："
+            WelcomeLabel.Text = CanAccount.Password is null ? "请选择本次使用的配置包："
+                : CanAccount.Verified ? $"已登录 {cid}，请选择本次使用的配置包："
                 : $"账号服务器暂时连不上，{cid} 的密码会在连线时验证。请选择本次使用的配置包：";
         LoadProfiles(AppSettings.LastProfile);
 

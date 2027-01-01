@@ -31,7 +31,7 @@ public static partial class CanFsd
     {
         lock (Sync)
         {
-            if (state != CanFsdState.Connected || active.Stopping) throw new InvalidOperationException("尚未连接 FSD。");
+            if (state != CanFsdState.Connected || active is not { Stopping: false }) throw new InvalidOperationException("尚未连接 FSD。");
             return active;
         }
     }
@@ -54,13 +54,22 @@ public static partial class CanFsd
     /// 向附近管制席广播标牌数据（vatSys SendCFL / SendScratchpad / SendGlobalOps / SendASSR 的 $CQ…:@94835），
     /// 等服务器确认；被拒绝时抛出 InvalidOperationException。
     /// </summary>
-    public static Task SendLabelAsync(string aircraft, IReadOnlyList<(string Kind, string Value)> items)
+    public static Task SendLabelAsync(string aircraft, IReadOnlyList<(string Kind, string Value)> items) => SendLabelAsync(aircraft, items, null);
+
+    private static async Task SendLabelAsync(string aircraft, IReadOnlyList<(string Kind, string Value)> items, object origin)
     {
         CheckLabel(aircraft, items);
-        if (items.Count == 0) return Task.CompletedTask;
+        if (items.Count == 0) return;
+        if (Forward("label", items.SelectMany(i => new[] { i.Kind, i.Value }).Prepend(aircraft).ToArray()) is { } forwarded)
+        {
+            await forwarded.ConfigureAwait(false);
+            return;
+        }
         var session = ConnectedController();
         string me = session.Login.Callsign;
-        return session.ConfirmedCommandAsync(string.Join("\r\n", items.Select(i => $"$CQ{me}:@94835:{i.Kind}:{aircraft}:{i.Value}")), items.Count);
+        await session.ConfirmedCommandAsync(string.Join("\r\n", items.Select(i => $"$CQ{me}:@94835:{i.Kind}:{aircraft}:{i.Value}")), items.Count)
+            .ConfigureAwait(false);
+        foreach (var (kind, value) in items) ownLabel?.Invoke(origin, new CanLabelUpdate(me, aircraft, kind, value));
     }
 
     /// <summary>
@@ -81,7 +90,7 @@ public static partial class CanFsd
         catch (Exception ex) when (Session.IsTransportError(ex)) { }
     }
 
-    /// <summary>vatSys SendWhoHas：收到新航班的飞行计划后询问谁持有它，持有者回答 IH 与共享状态。</summary>
+    /// <summary>vatSys SendWhoHas：收到新航班的飞行计划后询问谁持有它，持有者回答 IH 与共享状态。子进程不问，主进程会问并转来回答。</summary>
     public static async Task SendWhoHasAsync(string aircraft)
     {
         if (!ValidCallsign(aircraft)) return;
@@ -95,16 +104,19 @@ public static partial class CanFsd
     /// vatSys SendFlightPlanChange：以 $AM 发给 SERVER 修改航路（跑道写在航路首尾的 机场/跑道）。
     /// 计划其余字段保持服务器发来的原样。can-fsd 只允许跟踪该航班的席位或无人跟踪时修改。
     /// </summary>
-    public static Task AmendRouteAsync(string aircraft, string route)
+    public static Task AmendRouteAsync(string aircraft, string route) => AmendRouteAsync(aircraft, route, null);
+
+    private static Task AmendRouteAsync(string aircraft, string route, object origin)
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
         if (route == null || route.IndexOf(':') >= 0 || HasControl(route)) throw new ArgumentException("航路含无效字符。");
+        if (Forward("route", aircraft, route) is { } forwarded) return forwarded;
         var session = ConnectedController();
         if (!session.PlanBodies.TryGetValue(aircraft, out var body)) throw new InvalidOperationException("尚未收到该航班的飞行计划。");
         var amended = body.ToArray();
         amended[^1] = route;
         return session.ConfirmedCommandAsync($"$AM{session.Login.Callsign}:SERVER:{aircraft}:{string.Join(":", amended)}", 1,
-            () => session.PlanBodies[aircraft] = amended);
+            () => { session.PlanBodies[aircraft] = amended; ownPlan?.Invoke(origin, session.PlanOf(aircraft)); });
     }
 
     /// <summary>
@@ -112,17 +124,20 @@ public static partial class CanFsd
     /// 字段顺序同 FSD：飞行规则、机型设备、真空速、起飞机场、预计起飞、实际起飞、巡航高度、目的地、航程时、航程分、
     /// 油量时、油量分、备降、备注、航路。油量没有给出（null）时沿用服务器发来的原值。
     /// </summary>
-    public static Task AmendPlanAsync(string aircraft, string[] fields)
+    public static Task AmendPlanAsync(string aircraft, string[] fields) => AmendPlanAsync(aircraft, fields, null);
+
+    private static Task AmendPlanAsync(string aircraft, string[] fields, object origin)
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
         if (fields == null || fields.Length != 15) throw new ArgumentException("飞行计划字段数目不对。");
+        if (Forward("plan", fields.Prepend(aircraft).ToArray()) is { } forwarded) return forwarded;
         var session = ConnectedController();
         session.PlanBodies.TryGetValue(aircraft, out var old);
         var body = fields.Select((v, i) => v ?? (old != null ? old[i] : "")).ToArray();
         foreach (var v in body)
             if (v.IndexOf(':') >= 0 || HasControl(v)) throw new ArgumentException("飞行计划字段不能含半角冒号或控制字符。");
         return session.ConfirmedCommandAsync($"$AM{session.Login.Callsign}:SERVER:{aircraft}:{string.Join(":", body)}", 1,
-            () => session.PlanBodies[aircraft] = body);
+            () => { session.PlanBodies[aircraft] = body; ownPlan?.Invoke(origin, session.PlanOf(aircraft)); });
     }
 
     /// <summary>vatSys SendFPRequest：向服务器查询某航班的飞行计划；没有计划时服务器回 $ER 8。</summary>
@@ -137,6 +152,7 @@ public static partial class CanFsd
     {
         icao = (icao ?? "").Trim().ToUpperInvariant();
         if (icao.Length != 4 || !icao.All(char.IsAsciiLetterOrDigit)) throw new ArgumentException("机场代码无效。");
+        if (Forward("metar", icao) is { } forwarded) { await forwarded.ConfigureAwait(false); return; }
         var session = Connected();
         await session.SendAsync($"$AX{session.Login.Callsign}:SERVER:METAR:{icao}", session.End.Token).ConfigureAwait(false);
     }
@@ -152,6 +168,7 @@ public static partial class CanFsd
     public static async Task RequestFlightPlanAsync(string aircraft)
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
+        if (Forward("fp", aircraft) is { } forwarded) { await forwarded.ConfigureAwait(false); return; }
         var session = Connected();
         await session.SendAsync($"$CQ{session.Login.Callsign}:SERVER:FP:{aircraft}", session.End.Token).ConfigureAwait(false);
     }

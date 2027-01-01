@@ -662,12 +662,7 @@ public static class CanClearance
     {
         airport = (airport ?? "").ToUpperInvariant();
         if (airport.Length != 4 || !Network.IsConnected) return;
-        if (!listening)
-        {
-            listening = true;
-            CanFsd.IgnoreError = IsSilentMetarError;
-            CanFsd.MetarReceived += (icao, report) => MMI.HostInvoke(() => StoreMetar(icao, report));
-        }
+        ListenForMetars();
         lock (metarRequested)
         {
             if (!force && metarRequested.TryGetValue(airport, out var at) && DateTime.UtcNow - at < TimeSpan.FromMinutes(5)) return;
@@ -681,6 +676,20 @@ public static class CanClearance
             catch (Exception) when (!force) { }
             catch (Exception ex) { MMI.HostInvoke(() => Errors.Add(new Exception("METAR 请求失败：" + ex.Message), airport)); }
         }
+    }
+
+    internal static void ListenForMetars()
+    {
+        if (listening) return;
+        listening = true;
+        CanFsd.IgnoreError = IsSilentMetarError;
+        CanFsd.MetarReceived += (icao, report) => MMI.HostInvoke(() => StoreMetar(icao, report));
+    }
+
+    /// <summary>收到不久的 METAR（新加入的本机进程用）。</summary>
+    internal static List<(string Airport, string Report)> RecentMetars()
+    {
+        lock (metars) return metars.Where(m => DateTime.UtcNow - m.Value.At < TimeSpan.FromMinutes(30)).Select(m => (m.Key, m.Value.Report)).ToList();
     }
 
     internal static void MarkMetarRequest(string airport, bool manual)

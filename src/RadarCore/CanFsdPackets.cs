@@ -86,6 +86,8 @@ public static partial class CanFsd
                     TextReceived?.Invoke(from, fields[1], fields[2]);
                     break;
                 case "$ER":
+                    // 没有飞行计划（$ER 8）不提示（用户要求）：多半是自动查询；手动查询由飞行计划窗口自己报
+                    if (line.Split(':', 4) is { Length: > 2 } e && e[2].TrimStart('0') == "8") break;
                     if (IgnoreError?.Invoke(line) == true) break;
                     TextReceived?.Invoke("SERVER", Login.Callsign, ErrorMessage(line));
                     break;
@@ -105,6 +107,35 @@ public static partial class CanFsd
         private static bool ValidSource(string from) =>
             from.Equals("SERVER", StringComparison.OrdinalIgnoreCase) || ValidCallsign(from);
 
+        // 主动上报和回答查询不能交错，否则服务器会把两次的行拼在一起。
+        private readonly SemaphoreSlim infoGate = new(1);
+
+        private async Task SendInfoAsync(string to, CancellationToken token)
+        {
+            await infoGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                var p = Login;
+                string prefix = $"$CR{p.Callsign}:{to}:ATIS:";
+                var lines = InfoLines(p.ControllerInfo);
+                foreach (var line in lines)
+                    await SendAsync(prefix + "T:" + line, token).ConfigureAwait(false);
+                await SendAsync(prefix + "E:" + (lines.Length + 1), token).ConfigureAwait(false);
+            }
+            finally { infoGate.Release(); }
+        }
+
+        /// <summary>1 秒内又改过就由后一次发送；can-fsd 接受未经查询的 ATIS 回答，收到 E 后整体替换。</summary>
+        public async Task PublishInfoAsync(CanFsdLogin edited)
+        {
+            try
+            {
+                await Task.Delay(1000, End.Token).ConfigureAwait(false);
+                if (Login.ControllerInfo == edited.ControllerInfo) await SendInfoAsync("SERVER", End.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsTransportError(ex)) { }
+        }
+
         private async Task AnswerQueryAsync(string from, string query, CancellationToken token)
         {
             var p = Login;
@@ -112,10 +143,7 @@ public static partial class CanFsd
             switch (query)
             {
                 case "ATIS":
-                    var lines = InfoLines(p.ControllerInfo);
-                    foreach (var line in lines)
-                        await SendAsync(prefix + "ATIS:T:" + line, token).ConfigureAwait(false);
-                    await SendAsync(prefix + "ATIS:E:" + (lines.Length + 1), token).ConfigureAwait(false);
+                    await SendInfoAsync(from, token).ConfigureAwait(false);
                     break;
                 case "RN":
                     await SendAsync(prefix + $"RN:{p.RealName}::{p.Rating}", token).ConfigureAwait(false);
@@ -125,6 +153,10 @@ public static partial class CanFsd
                     break;
             }
         }
+
+        /// <summary>最近一次的计划（修改被确认后转给本机其他进程）。</summary>
+        public CanFsdPlan PlanOf(string callsign) => PlanBodies.TryGetValue(callsign, out var body)
+            ? ParsePlan($"$FP{callsign}:*A:{string.Join(":", body)}", false) : null;
 
         private static CanFsdPlan ParsePlan(string line, bool amended)
         {

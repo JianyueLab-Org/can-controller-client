@@ -13,7 +13,7 @@ internal static class VoiceLog
     private static readonly object Sync = new();
     private static bool _started;
 
-    public static string FilePath => Path.Combine(Helpers.GetClientDataFolder(), "voice.log");
+    public static string FilePath => Path.Combine(Helpers.GetClientDataFolder(), $"voice{PrivateFiles.LogSuffix}.log");
 
     public static void Info(string text) => Write("INFO ", "client", text);
 

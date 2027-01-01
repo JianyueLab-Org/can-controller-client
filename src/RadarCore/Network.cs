@@ -92,6 +92,7 @@ public static partial class Network
             OnlineATCChanged?.Invoke(null, new ATCUpdateEventArgs());
         });
         CanFsd.TextReceived += (from, to, body) => MMI.HostInvoke(() => ReceiveText(from, to, body));
+        CanFsd.TextSent += (to, body) => MMI.HostInvoke(() => StoreSent(to, body));
     }
 
     private static void ApplyState(CanFsdState state, CanFsdLogin login)

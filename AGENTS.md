@@ -7,6 +7,9 @@
 
 以下为本轮更新，后文的历史待办如有出入以此处为准。
 
+- **多开共用一条 FSD（2027-01-01，用户要求；只共享 FSD）**：`src/RadarCore/CanFsdLocal.cs`。连上服务器的进程是主进程，在 127.0.0.1 随机端口共享，端口和一次性令牌在数据目录 `local-fsd`（主进程一直占用，退出即删；不含密码）。其他进程载入配置包后每秒检查并自动加入（`CanFsd.IsLinked`），先收当前状态再收事件，操作交给主进程执行；主动断开的那次不再自动加入，连接窗口的“加入本机连接”可再加入，登录窗口也有这个按钮（不用密码）。主进程断开则全部离线，不接替。可见中心、范围、频率、管制员信息以主进程为准；语音、内话只在主进程；PRL、绕飞、SAR、抑制等本来不上网的数据各进程独立。新加 FSD 操作时：公开方法开头加 `Forward(…)`，在 `ExecuteAsync` 里登记；服务器不回显的修改还要触发 `own…` 转给其他进程。设置文件共用，后保存的覆盖先保存的；日志第二个进程起为 error_log-2.txt。检查：FsdCheck 的 `LocalCheck`（真的另起进程）。
+- **没有飞行计划（$ER 8）不再提示（2027-01-01，用户要求）**：手动查询由飞行计划窗口自己报。
+- **机场天气增删（2027-01-01，用户要求）**：鼠标移到一行上，左键点行尾 × 删除该机场；列表下面的 + 输入 ICAO 添加（不限范围，没有天气显示 --），删掉的也这样加回；存 `WeatherAdded` / `WeatherHidden`。移动：右键单击拿起、再按右键放下、中键取消，按住右键拖动仍可用。检查：`CAN_WEATHER_CHECK=<配置包目录>` 运行 PluginUiCheck。
 - **去 vatSys 命名（2026-12-21，用户要求）**：文件夹、项目文件、脚本、环境变量和界面文字不再用 vatSys 的名字，代码可以保留。`src/vatSys` → `src/RadarCore`（RadarCore.csproj），`src/VATSYSControls` → `src/LegacyControls`（LegacyControls.csproj），`tools/import-vatsys-files.ps1` → `tools/import-legacy-files.ps1`，环境变量 `CAN_VATSYS_FILES` → `CAN_DATA_FILES`、`CAN_VATSYS_INSTALL` → `CAN_LEGACY_INSTALL`（旧名不再认）。**程序集名 `vatSys.dll` / `VATSYSControls.dll`、命名空间 `vatsys`、样式类 `Window.vatsys`、Navigraph 格式 `vatsys_v1` 不能改**（插件按程序集名绑定，格式是 Navigraph 的接口值）。新加的界面文字用“原版”等说法，不写 vatSys。VCH 里两个颜色标签改成了 Profile / Profile Colour（只改了本仓库）。下文旧路径按此对应。
 - **未实现功能以 `docs/TODO.md` 为准**（用户要求逐项实现，做完一项更新状态）。第 9 节是旧记录。
 - **仓库已从 SHA-256 转成 SHA-1**（2026-12-03，GitHub 仓库重建）。CI 改回 `actions/checkout`。本地编译若报 SourceLink 错误，加 `-p:EnableSourceLink=false`。

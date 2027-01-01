@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 [assembly: InternalsVisibleTo("TrafficCheck")]
 [assembly: InternalsVisibleTo("VoiceCheck")]
+[assembly: InternalsVisibleTo("FsdCheck")]
 
 namespace vatsys;
 
@@ -369,7 +370,7 @@ public static partial class Traffic
             case "BC": FDP2.ReceiveBeaconCode(fdr, u.Value); break;
             default: return;
         }
-        fdr.EditedHere = false;
+        fdr.EditedHere = IsLocal(u.Controller); // 本席在另一个进程里改的，仍由本席回答 WhoHas
         FDP2.Notify(fdr);
         NotifyChanged();
     }
@@ -383,10 +384,20 @@ public static partial class Traffic
         if (!online || !flights.TryGetValue(aircraft, out var t) || t.FlightPlan is not { } fdr) return;
         bool mine = IsLocal(t.TrackingController);
         if (!mine && !(t.TrackingController == "" && fdr.EditedHere)) return;
+        _ = CanFsd.ReplyWhoHasAsync(from, aircraft, mine, LabelItems(fdr));
+    }
+
+    private static List<(string Kind, string Value)> LabelItems(FDP2.FDR fdr)
+    {
         var items = new List<(string, string)> { ("SC", fdr.LabelOpData) };
         if (fdr.AssignedSSRCode != -1) items.Add(("BC", Convert.ToString(fdr.AssignedSSRCode, 8)));
         items.Add(("TA", FDP2.TempAltitude(fdr)));
         if (fdr.GlobalOpData != "") items.Add(("GD", fdr.GlobalOpData));
-        _ = CanFsd.ReplyWhoHasAsync(from, aircraft, mine, items);
+        return items;
     }
+
+    /// <summary>所有航班当前的共享标牌数据（新加入的本机进程用）。</summary>
+    internal static List<CanLabelUpdate> SharedLabels() => flights.Values.Where(t => t.FlightPlan != null)
+        .SelectMany(t => LabelItems(t.FlightPlan).Select(i =>
+            new CanLabelUpdate(t.TrackingController == "" ? LocalController : t.TrackingController, t.Callsign, i.Kind, i.Value))).ToList();
 }

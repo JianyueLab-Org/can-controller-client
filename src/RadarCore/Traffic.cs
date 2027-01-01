@@ -48,18 +48,24 @@ public static partial class Traffic
         CanFsd.PilotRemoved += callsign => MMI.HostInvoke(() => { if (online) Remove(callsign); });
         CanFsd.FlightPlanReceived += p => MMI.HostInvoke(() =>
         {
-            if (!online) return;
             // vatSys ProcessFlightPlan：本席跟踪的航班以本席的计划为准，不被网络上的计划覆盖。
             if (flights.TryGetValue(p.Callsign, out var tracked) && tracked.FlightPlan is { IsTrackedByMe: true }) return;
-            string alt = new((p.RequestedAltitude ?? "").Where(char.IsAsciiDigit).ToArray());
-            int rfl = int.TryParse(alt, out var level) && alt.Length <= 5 ? level * (alt.Length <= 3 ? 100 : 1) : -1;
-            var etd = FDP2.ParseTime(p.DepartureTime);
-            TimeSpan? eet = int.TryParse(p.EnrouteHours, out var h) && int.TryParse(p.EnrouteMinutes, out var m) && h is >= 0 and < 100 && m is >= 0 and < 60
-                ? new TimeSpan(h, m, 0) : null;
-            UpdatePlan(p.Callsign, p.Aircraft, p.Departure, p.Arrival, p.Route, rfl, p.Rules, p.TAS, p.Remarks, p.Alternate,
-                etd == DateTime.MinValue ? null : etd, eet);
+            ReceivePlan(p);
         });
         online = CanFsd.State == CanFsdState.Connected;
+    }
+
+    /// <summary>采用一份计划，不管是否由本席跟踪（本席在另一个进程里改的计划也从这里进来）。界面线程。</summary>
+    internal static void ReceivePlan(CanFsdPlan p)
+    {
+        if (!online) return;
+        string alt = new((p.RequestedAltitude ?? "").Where(char.IsAsciiDigit).ToArray());
+        int rfl = int.TryParse(alt, out var level) && alt.Length <= 5 ? level * (alt.Length <= 3 ? 100 : 1) : -1;
+        var etd = FDP2.ParseTime(p.DepartureTime);
+        TimeSpan? eet = int.TryParse(p.EnrouteHours, out var h) && int.TryParse(p.EnrouteMinutes, out var m) && h is >= 0 and < 100 && m is >= 0 and < 60
+            ? new TimeSpan(h, m, 0) : null;
+        UpdatePlan(p.Callsign, p.Aircraft, p.Departure, p.Arrival, p.Route, rfl, p.Rules, p.TAS, p.Remarks, p.Alternate,
+            etd == DateTime.MinValue ? null : etd, eet);
     }
 
     public static void SetPosition(LogicalPositions.Position value)

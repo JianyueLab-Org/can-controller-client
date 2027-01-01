@@ -29,6 +29,13 @@ internal static class Program
             LiveApiScenarios.Run(live);
             return;
         }
+        // CAN_WEATHER_CHECK=<配置包目录>：只测机场天气（要载入真实配置包）
+        if (Environment.GetEnvironmentVariable("CAN_WEATHER_CHECK") is { Length: > 0 } weather)
+        {
+            AppBuilder.Configure<RadarClient.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            WeatherScenarios.Run(weather);
+            return;
+        }
         AppBuilder.Configure<RadarClient.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
         var main = new MainWindow { DataContext = new MainWindowViewModel() };
         main.Show();

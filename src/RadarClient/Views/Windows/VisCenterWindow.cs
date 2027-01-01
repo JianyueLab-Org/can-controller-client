@@ -87,7 +87,7 @@ public sealed class VisCenterWindow : Window, IHostWindow
             row.Children.Add(coord);
             _rows.Children.Add(row);
         }
-        _note.Text = (CanFsd.State == CanFsdState.Connected && !CanFsd.SupportsSecondaryCenters && centers.Count > 1
+        _note.Text = CanFsd.IsLinked ? "当前经本机另一个客户端联机，可见中心以那个客户端的为准，这里的修改不会发送。" : (CanFsd.State == CanFsdState.Connected && !CanFsd.SupportsSecondaryCenters && centers.Count > 1
                 ? "服务器不支持次要可见中心，只发送主中心。" : "");
     }
 

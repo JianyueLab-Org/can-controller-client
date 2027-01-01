@@ -70,6 +70,21 @@ public static partial class Network
         return true;
     }
 
+    /// <summary>本席在本机另一个进程里发出的文字，照本进程发出的一样记下。</summary>
+    private static void StoreSent(string to, string body)
+    {
+        if (to == ATCChannel) Store(atcMessages, Message(to, true, body), ATCMessagesChanged);
+        else if (to == "*") Store(systemMessages, Message(Callsign, true, body, broadcast: true), SystemMessagesChanged);
+        else if (to == "*S") Store(systemMessages, Message("WALLOP", true, body), SystemMessagesChanged);
+        else if (to.StartsWith('@'))
+            StoreRadio(new RadioMessage
+            {
+                Address = Callsign, Sent = true, Message = body, TimeStamp = DateTime.UtcNow,
+                FSDFrequencies = to.Split('&').Select(s => int.TryParse(s.TrimStart('@'), out var code) ? code : 0).ToList()
+            });
+        else Store(privateMessages, Message(to, true, body), PrivateMessagesChanged);
+    }
+
     private static string Clean(string message)
     {
         var text = new string((message ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();

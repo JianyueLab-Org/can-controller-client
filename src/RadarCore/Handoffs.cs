@@ -57,6 +57,18 @@ public static partial class Traffic
             }
         });
     }
+    /// <summary>当前的跟踪与移交，写成依次发生的变化（新加入的本机进程用）。</summary>
+    internal static List<CanTrackChange> CoordinationChanges()
+    {
+        var list = new List<CanTrackChange>();
+        foreach (var (aircraft, c) in coordination)
+        {
+            if (c.Owner != "") list.Add(new(CanTrackAction.Assume, aircraft, c.Owner, ""));
+            if (c.Peer != "") list.Add(new(CanTrackAction.Offer, aircraft, c.Offerer, c.Peer));
+        }
+        return list;
+    }
+
     private static void RecordCoordination(string callsign, string owner, string peer, string offerer = "")
     {
         if (coordination.TryGetValue(callsign, out var previous) && previous == (owner, peer, offerer)) return;

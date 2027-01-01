@@ -96,6 +96,12 @@ public partial class ConnectWindow : Window
         };
         RealNameField.TextChanged += (_, _) => Edited();
         SignInButton.Click += async (_, _) => await SignInAgainAsync();
+        JoinButton.Click += async (_, _) =>
+        {
+            if (await CanFsd.JoinLocalAsync(manual: true) || _closed || CanFsd.State != CanFsdState.Disconnected) return;
+            RefreshState();
+            ErrorLabel.Text = "没能加入本机的连接，那个客户端可能已经断开。";
+        };
         serverDropDown.SelectionChanged += (_, _) => Edited();
         ratingDropDown.SelectionChanged += (_, _) => Edited();
         ConnectButton.Click += async (_, _) => await ConnectOrDisconnectAsync();
@@ -207,7 +213,8 @@ public partial class ConnectWindow : Window
         var offline = state == CanFsdState.Disconnected;
         CallsignComboField.IsEnabled = RealNameField.IsEnabled = SignInButton.IsEnabled =
             serverDropDown.IsEnabled = positionDropDown.IsEnabled = ratingDropDown.IsEnabled = offline;
-        rangeDropDown.IsEnabled = CNTInfo.IsEnabled = state != CanFsdState.Connecting;
+        rangeDropDown.IsEnabled = CNTInfo.IsEnabled = state != CanFsdState.Connecting && !CanFsd.IsLinked;
+        JoinButton.IsVisible = offline && CanFsd.LocalAvailable;
         var problem = !offline ? null : CanAccount.Password is not { } password ? "尚未登录，请先按“重新登录…”。"
             : CanFsd.ValidateLogin(ReadLogin(), password);
         ConnectButton.Content = state switch
@@ -221,7 +228,7 @@ public partial class ConnectWindow : Window
 
     private async Task ConnectOrDisconnectAsync()
     {
-        if (CanFsd.State == CanFsdState.Connected && ClientSettings.Current.ConfirmDisconnect
+        if (CanFsd.State == CanFsdState.Connected && !CanFsd.IsLinked && ClientSettings.Current.ConfirmDisconnect
             && !await GenericConfirmationWindow.Show(this, "断开连接", "确定要断开与网络的连接吗？")) return;
         _showSessionStatus = true;
         if (CanFsd.State != CanFsdState.Disconnected)
@@ -260,7 +267,7 @@ public partial class ConnectWindow : Window
     /// <summary>在线时只有范围和管制员信息能改；服务器、姓名可能刚在常规设置里改过，不覆盖。</summary>
     private void SaveOnline()
     {
-        if (CanFsd.State != CanFsdState.Connected || CanFsd.Current is not { } current) return;
+        if (CanFsd.State != CanFsdState.Connected || CanFsd.IsLinked || CanFsd.Current is not { } current) return;
         _saved = ConnectPreferences.Load() with { Range = current.Range, ControllerInfo = current.ControllerInfo };
         _saveFailed = !_saved.TrySave();
     }
