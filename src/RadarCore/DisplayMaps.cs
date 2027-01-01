@@ -111,21 +111,15 @@ public static partial class DisplayMaps
 
     /// <summary>
     /// 动态填充：把管辖扇区的所有空域体画成填充（vatSys UpdateDynamicInfill）。
-    /// 空域体按上限从高到低、下限从低到高排序；没有覆盖全部高度范围的空域体用 Broken 图案。
+    /// 与 vatSys 不同：不把只管部分高度的空域体画成棋盘格。top-down 时下面没人的空域也归本席，格子会误导。
     /// </summary>
     internal static Map CreateDynamicInfill(IEnumerable<SectorsVolumes.Sector> controlled)
     {
         var map = new Map { Type = MapTypes.Filled, Category = MapCategories.ASD, Name = "Dynamic Infill" };
-        var volumes = controlled.SelectMany(s => s.Volumes).ToList();
-        if (volumes.Count == 0) return map;
-        var lowest = volumes.Min(v => v.LowerLevel);
-        var highest = volumes.Max(v => v.UpperLevel);
-        foreach (var v in volumes.OrderByDescending(v => v.UpperLevel).ThenBy(v => v.LowerLevel))
+        var volumes = controlled.SelectMany(s => s.Volumes);
+        foreach (var v in volumes)
         {
-            var infill = new Map.Infill
-            {
-                Pattern = v.LowerLevel > lowest || v.UpperLevel < highest ? Map.Patterns.Broken : Map.Patterns.Solid,
-            };
+            var infill = new Map.Infill();
             foreach (var c in v.Boundary)
             {
                 if (infill.Points.Count > 0) infill.Points.AddRange(Conversions.CreateGreatCircleSegments(infill.Points[^1], c));
