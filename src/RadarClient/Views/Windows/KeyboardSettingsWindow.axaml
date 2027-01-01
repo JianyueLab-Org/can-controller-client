@@ -63,7 +63,7 @@
         <TextBlock Classes="wlabel" Name="textLabel21" Canvas.Left="0" Canvas.Top="305" Width="48" Height="17" Text="工具" TextAlignment="Center" />
         <ToggleButton Classes="wbutton" Name="acceptToggleButton" Canvas.Left="115" Canvas.Top="26" Width="166" Height="28" Content="" />
         <TextBlock Classes="wlabel" Name="textLabel1" Canvas.Left="0" Canvas.Top="65" Width="64" Height="17" Text="移交" TextAlignment="Center" />
-        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="0" Canvas.Top="31" Width="56" Height="17" Text="接收" TextAlignment="Center" />
+        <TextBlock Classes="wlabel" Name="textLabel4" Canvas.Left="0" Canvas.Top="31" Width="56" Height="17" Text="接受" TextAlignment="Center" />
         <TextBlock Classes="wlabel" Name="textLabel27" Canvas.Left="0" Canvas.Top="435" Width="96" Height="17" Text="隐藏航路" TextAlignment="Center" />
         <TextBlock Classes="wlabel" Name="textLabel2" Canvas.Left="0" Canvas.Top="3" Width="56" Height="17" Text="航迹" TextAlignment="Center" />
         <ToggleButton Classes="wbutton" Name="handoffToggleButton" Canvas.Left="115" Canvas.Top="60" Width="166" Height="28" Content="" />

@@ -10,7 +10,8 @@ namespace RadarClient.Views;
 /// <summary>
 /// 航路显示与可见中心（vatSys ASDControlDX.PaintRoutes / PaintVisRange / GraphicallySetVisibilityCenter）。
 /// 航路：Route 键（默认小键盘 -）切换鼠标下或选中航迹的航路，HideRoutes（Shift+小键盘 -）全部隐藏，呼号菜单里也有“显示航路”。
-/// 从飞机当前位置连到还没飞过的航路点（含航路首尾的离场、进场程序，见 RouteParser），每个点画小方块并标名称和预计时间（按地速）；地面显示不画（同 vatSys）。
+/// 从飞机当前位置连到还没飞过的航路点（含航路首尾的离场、进场程序，见 RouteParser），每个点画小方块并标名称和预计时间（按地速）；
+/// 有落地跑道时末段画该跑道的 ILS 进近（ApproachPath）；地面显示不画（同 vatSys）。
 /// 可见中心：MMI.VisCenters 打开时画每个中心的点和可见范围圈；设置中心时圈跟随鼠标，左键放下，右键 / 中键 / Esc 取消。
 /// </summary>
 public partial class AsdView
@@ -276,30 +277,26 @@ public partial class AsdView
             double distance = 0;
             var last = here;
             var path = new List<Coordinate> { here };
-            for (int i = start; i < points.Count; i++)
+            string PassingTime(double nm) => radar.GroundSpeed > 30
+                ? DateTime.UtcNow.AddHours(nm / radar.GroundSpeed).ToString("HH:mm", CultureInfo.InvariantCulture)
+                : "--:--";
+            foreach (var (name, location) in ApproachPath.Extend(fdr, radar, points, start))
             {
-                var (name, location) = points[i];
                 var at = ConvertLLToScreen(location);
                 ctx.DrawLine(pen, prev, at);
                 ctx.FillRectangle(brush, new Rect(at.X - 3, at.Y - 3, 6, 6));
                 distance += Conversions.CalculateDistance(last, location);
                 last = location;
                 path.Add(location);
-                if (track.GraphicRTELabelsVisible)
-                {
-                    string eto = radar.GroundSpeed > 30
-                        ? DateTime.UtcNow.AddHours(distance / radar.GroundSpeed).ToString("HH:mm", CultureInfo.InvariantCulture)
-                        : "--:--";
-                    DrawText(ctx, $"{name} {eto}", at + new Point(6, -_mapFontHeight / 2), brush);
-                }
+                if (track.GraphicRTELabelsVisible) DrawText(ctx, $"{name} {PassingTime(distance)}", at + new Point(6, -_mapFontHeight / 2), brush);
                 prev = at;
             }
-            // 爬升顶点 TC、下降到位 BOD、下降顶点 TD
+            // 爬升顶点 TC、下降到位 BOD、下降顶点 TD，带预计过点时间
             foreach (var marker in RouteProfile.Markers(fdr, radar, path))
             {
                 var at = ConvertLLToScreen(marker.Position);
                 ctx.DrawEllipse(null, new Pen(brush, 1.5), at, 5, 5);
-                if (track.GraphicRTELabelsVisible) DrawText(ctx, RouteProfile.Text(marker), at + new Point(8, -_mapFontHeight - 2), brush);
+                if (track.GraphicRTELabelsVisible) DrawText(ctx, $"{RouteProfile.Text(marker)} {PassingTime(marker.DistanceNm)}", at + new Point(8, -_mapFontHeight - 2), brush);
             }
         }
     }

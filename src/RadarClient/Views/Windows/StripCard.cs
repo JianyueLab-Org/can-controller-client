@@ -252,7 +252,7 @@ internal sealed class StripCard : Control
         ctx.DrawRectangle(null, new Pen(selected ? StripTheme.SelectedLine : StripTheme.CardLine), card);
         if (warning != null)
         {
-            var text = new FormattedText(warning, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 11, StripTheme.OnWarning);
+            var text = new FormattedText(Lang.T(warning), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default), 11, StripTheme.OnWarning);
             double x = _layout.Cells.FirstOrDefault(c => (string?)c.Item.Attribute("Type") == "Callsign")?.Bounds.X ?? 0;
             ctx.DrawRectangle(StripTheme.Warning, null, new Rect(x, -_banner - 1, text.Width + 8, _banner), 3, 3);
             ctx.DrawText(text, new Point(x + 4, -_banner - 1 + (_banner - text.Height) / 2));

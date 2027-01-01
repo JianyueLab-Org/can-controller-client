@@ -98,6 +98,12 @@ public static partial class CanFsd
                 case "$AR" when fields.Length == 3 && fields[1] == Login.Callsign && fields[2].StartsWith("METAR:", StringComparison.Ordinal):
                     ReceiveMetar(fields[2][6..]);
                     break;
+                case "$CQ" when fields.Length == 3 && fields[1] == "@94835" && fields[2] is "BY" or "HI" && ValidCallsign(from):
+                    BreakRequestChanged?.Invoke(from, fields[2] == "BY");
+                    break;
+                case "$CR" when fields.Length == 3 && fields[1] == Login.Callsign && ValidCallsign(from):
+                    ReceiveAtis(from, fields[2]);
+                    break;
                 case "$CQ" when fields.Length == 3 && fields[1] == Login.Callsign && ValidSource(from):
                     await AnswerQueryAsync(from, fields[2], token).ConfigureAwait(false);
                     break;

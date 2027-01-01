@@ -30,6 +30,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
     private readonly TextBox _nextZh = new() { Width = 90, PlaceholderText = "中文名称" };
     private readonly TextBox _nextEn = new() { Width = 130, PlaceholderText = "英文名称" };
     private readonly TextBox _nextFreq = new() { Width = 64, PlaceholderText = "频率" };
+    private readonly TextBox _search = new() { PlaceholderText = "搜索呼号（回车选中，Esc 清除）", Margin = new Thickness(6, 6, 6, 2) };
     private readonly ListBox _list = new();
     private readonly StackPanel _detail = new() { Spacing = 6, Margin = new Thickness(10) };
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -45,6 +46,7 @@ public sealed class ClearanceWindow : Window, IHostWindow
 
     public ClearanceWindow()
     {
+        Lang.Keep(_phrase);
         Classes.Add("vatsys");
         Title = "放行";
         Width = 980; Height = 560; MinWidth = 720; MinHeight = 380;
@@ -78,7 +80,9 @@ public sealed class ClearanceWindow : Window, IHostWindow
         DockPanel.SetDock(bar2, Dock.Top);
 
         var header = Row("呼号", "机型", "目的地", "巡航", "首点", "状态", true);
-        var left = new DockPanel { Children = { header, _list } };
+        _search.Classes.Add("wfield");
+        var left = new DockPanel { Children = { _search, header, _list } };
+        DockPanel.SetDock(_search, Dock.Top);
         DockPanel.SetDock(header, Dock.Top);
         var right = new ScrollViewer { Content = _detail };
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,4,420"), Margin = new Thickness(10, 0, 10, 10) };
@@ -120,7 +124,17 @@ public sealed class ClearanceWindow : Window, IHostWindow
         {
             if (_loading || _list.SelectedItem is not ListBoxItem { Tag: string cs }) return;
             _selected = cs;
-            BuildDetail();
+            // 搜到的是别的机场的航班：切过去（等本次选择事件结束再换列表）
+            if (SelectedFlight is { } f && !IsShownAirport(f)) Dispatcher.UIThread.Post(() => Select(f));
+            else BuildDetail();
+        };
+        _search.TextChanged += (_, _) => RefreshList();
+        _search.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && !string.IsNullOrEmpty(_search.Text)) _search.Text = "";
+            else if (e.Key == Key.Enter && _list.Items.OfType<ListBoxItem>().FirstOrDefault() is { } first) _list.SelectedItem = first;
+            else return;
+            e.Handled = true;
         };
         Traffic.Changed += OnTraffic;
         MMI.SectorsControlledChanged += OnSectors;
@@ -161,6 +175,20 @@ public sealed class ClearanceWindow : Window, IHostWindow
         FDP2.GetFDRs.Where(f => string.Equals(f.DepAirport, airport, StringComparison.OrdinalIgnoreCase) &&
                                 f.State != FDP2.FDR.FDRStates.STATE_FINISHED &&
                                 (f.CoupledTrack == null || f.CoupledTrack.OnGround));
+
+    private bool IsShownAirport(FDP2.FDR f) => string.Equals(f.DepAirport, _airport.SelectedItem as string, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>列表里的航班：平时是所选机场的离场；搜索时按呼号片段找本席管制范围内所有机场的，本机场的在前，已放行的也列出。</summary>
+    private IEnumerable<FDP2.FDR> Listed(string airport)
+    {
+        var text = (_search.Text ?? "").Trim();
+        if (text.Length == 0)
+            return Departures(airport).Where(f => _showCleared.IsChecked == true || !CanClearance.IsCleared(f) || f.Callsign == _selected)
+                .OrderBy(CanClearance.IsCleared).ThenBy(f => f.Callsign, StringComparer.Ordinal);
+        return AvailableAirports().SelectMany(Departures).Where(f => f.Callsign.Contains(text, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(IsShownAirport).ThenByDescending(f => f.Callsign.Equals(text, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(f => f.Callsign, StringComparer.Ordinal);
+    }
 
     /// <summary>有离场航班、且在本席管制范围内的机场（用户要求），航班多的在前。</summary>
     private static List<string> AvailableAirports() =>
@@ -289,14 +317,13 @@ public sealed class ClearanceWindow : Window, IHostWindow
     {
         _dirty = false;
         if (_airport.SelectedItem is not string apt) { _list.ItemsSource = null; return; }
-        bool showCleared = _showCleared.IsChecked == true;
         var rows = new List<ListBoxItem>();
-        foreach (var f in Departures(apt).OrderBy(f => CanClearance.IsCleared(f)).ThenBy(f => f.Callsign, StringComparer.Ordinal))
+        foreach (var f in Listed(apt))
         {
             bool cleared = CanClearance.IsCleared(f);
-            if (cleared && !showCleared && f.Callsign != _selected) continue;
             var p = CanClearance.Propose(f);
             string status = cleared ? "已放行" : p.HasErrors ? "需处理" : p.Checks.Count > 0 ? "提醒" : "可放行";
+            if (!IsShownAirport(f)) status = f.DepAirport + " " + status;
             string brush = cleared ? "Brush.Text.Muted" : p.HasErrors ? "Brush.Danger" : p.Checks.Count > 0 ? "Brush.Warning" : "Brush.Success";
             var row = Row(f.Callsign, f.AircraftType, f.DesAirport, p.Rfl > 0 && !CanClearance.UseFeet ? p.Rfl + "米" : f.RFL > 0 ? "FL" + f.RFL / 100 : "",
                 p.FirstFix, status, false, brush);

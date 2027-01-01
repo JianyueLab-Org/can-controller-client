@@ -56,10 +56,6 @@ namespace vatsys
             public string Name = "";
         }
     }
-    public static partial class Colours
-    {
-        public static float ToolBrightness { get; set; }
-    }
     public static partial class Conversions
     {
         public static global::System.Collections.Generic.List<global::vatsys.Coordinate> CalculateAllGCIntersectionLL(global::vatsys.Coordinate p0, global::vatsys.Coordinate p1, global::vatsys.Coordinate p2, global::vatsys.Coordinate p3) => default;
@@ -252,29 +248,14 @@ namespace vatsys
         public static void OpenFPWindow(global::vatsys.FDP2.FDR p0) { }
         public static void OpenRWYMenu(global::vatsys.FDP2.FDR p0, global::System.Drawing.Point p1) { }
         public static void OpenSIDSTARMenu(global::vatsys.FDP2.FDR p0, global::System.Drawing.Point p1) { }
-        public static void SetGlobalShortRouteProbe(global::vatsys.MMI.SRPTypes p0, int p1, bool p2) { }
         public static void SetTrackState(global::vatsys.Track p0, bool p1) { }
         public static void ShowGraphicRoute(global::vatsys.Track p0, bool p1) { }
         public static void ShowGraphicRoute(global::vatsys.Track p0, bool p1, global::System.TimeSpan p2) { }
-        public static bool ATCList { get; set; }
-        public static bool ATCList2 { get; set; }
-        public static bool ATCListFilterNonATC { get; set; }
-        public static bool CompassRose { get; set; }
         public static bool FPASD { get; set; }
         public static global::System.Collections.ObjectModel.ReadOnlyCollection<global::vatsys.Airspace2.Airport> GroundFilter { get; set; }
-        public static int LowerLevelFilter { get; set; }
-        public static bool SRPDefaultOn { get; set; }
-        public static global::vatsys.MMI.SRPTypes SRPType { get; set; }
-        public static int SRPValue { get; set; }
-        public static global::vatsys.SSRCodeFilter SSRCodeFilter1 { get; set; }
-        public static global::vatsys.SSRCodeFilter SSRCodeFilter2 { get; set; }
         public static global::vatsys.MMI.StripModes StripMode { get; set; }
         public static global::vatsys.MMI.StripSortModes StripSortMode { get; set; }
         public static bool SupervisorMode { get; set; }
-        public static bool TerrainHeights { get; set; }
-        public static int UpperLevelFilter { get; set; }
-        public enum SRPTypes { Time, Distance, Global }
-        public enum SRPVisibilities { Global, Off, On }
         public enum StripModes { State, Beacon }
         public enum StripSortModes { Alpha, Time, Level }
     }
@@ -305,7 +286,6 @@ namespace vatsys
     public partial class NetworkATC
     {
         public string RealName = "";
-        public bool RequestingBreak { get; set; }
     }
     public partial class NetworkPilot
     {
@@ -328,18 +308,9 @@ namespace vatsys
             public int MaxAltitude;
         }
     }
-    public partial class QuickTag
-    {
-        public string Callsign = "";
-        public global::vatsys.RDP.RadarTrack CoupledTrack;
-        public int CFL { get; set; }
-        public string LabelData { get; set; } = "";
-    }
     public static partial class RDP
     {
-        public static void RemoveQuickTag(global::vatsys.QuickTag p0) { }
         public static int TRANSITION_ALTITUDE;
-        public static global::System.Collections.Generic.IList<global::vatsys.QuickTag> QuickTags { get; set; } = new global::System.Collections.Generic.List<global::vatsys.QuickTag>();
         public partial class Radar
         {
             public Radar() { }
@@ -352,10 +323,6 @@ namespace vatsys
             public float SignalVariation;
             public global::vatsys.RDP.RadarTypes Type;
         }
-        public partial class RadarTrack
-        {
-            public global::vatsys.QuickTag QuickTag { get; set; }
-        }
     }
     public partial class RadioMessage
     {
@@ -365,42 +332,6 @@ namespace vatsys
     public partial class RadioMessageEventArgs
     {
         public global::vatsys.RadioMessage Changed;
-    }
-    public partial class RestrictedAreas
-    {
-        public global::System.Collections.Generic.List<global::vatsys.RestrictedAreas.RestrictedArea> Areas = new();
-        public static global::vatsys.RestrictedAreas Instance;
-        public enum AreaTypes { Danger, Restricted }
-        public partial class RestrictedArea
-        {
-            public RestrictedArea(string p0, global::vatsys.RestrictedAreas.AreaTypes p1, int p2, int p3) { }
-            public global::System.Collections.Generic.List<global::vatsys.RestrictedAreas.RestrictedArea.Activation> Activations = new();
-            public global::vatsys.RestrictedAreas.RestrictedArea.Boundary Area;
-            public bool DAIWEnabled;
-            public global::vatsys.DisplayMaps.Map.Patterns InfillPattern;
-            public global::vatsys.DisplayMaps.Map.InfillTypes InfillType;
-            public global::vatsys.DisplayMaps.Map.Patterns LinePattern;
-            public string Name = "";
-            public partial class Activation
-            {
-                public Activation(string p0, string p1) { }
-                public Activation() { }
-                public bool H24;
-                public string RawEnd { get; set; } = "";
-                public string RawStart { get; set; } = "";
-            }
-            public partial class Boundary
-            {
-                public Boundary() { }
-                public global::System.Collections.Generic.List<global::vatsys.Coordinate> List = new();
-            }
-        }
-    }
-    public partial class SSRCodeFilter
-    {
-        public SSRCodeFilter(string p0, string p1) { }
-        public int EndCode { get; set; }
-        public int StartCode { get; set; }
     }
     public partial class StripItem
     {
@@ -431,11 +362,7 @@ namespace vatsys
     }
     public partial class Track
     {
-        public global::vatsys.QuickTag GetQuickTag() => default;
         public global::System.Collections.Generic.List<global::vatsys.Track.RouteLabel> GraphicRTELabels = new();
-        public global::vatsys.MMI.SRPTypes SRPType;
-        public int SRPValue;
-        public global::vatsys.MMI.SRPVisibilities SRPVisible;
         public global::vatsys.Track.TrackTypes Type { get; set; }
         public partial class RouteLabel
         {

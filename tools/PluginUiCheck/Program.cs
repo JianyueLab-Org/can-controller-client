@@ -36,6 +36,24 @@ internal static class Program
             WeatherScenarios.Run(weather);
             return;
         }
+        // CAN_SHOT_PROFILE=<配置包目录>：用真实配置包画雷达显示工具并截图到 CAN_SHOT_DIR
+        if (Environment.GetEnvironmentVariable("CAN_SHOT_PROFILE") is { Length: > 0 } profile)
+        {
+            var copy = Path.Combine(profiles, "Profiles", Path.GetFileName(profile.TrimEnd('/', '\\')));
+            foreach (var file in Directory.EnumerateFiles(profile, "*", SearchOption.AllDirectories))
+            {
+                // 不带配置包自己的插件，只看客户端本身
+                if (Path.GetRelativePath(profile, file).Split(Path.DirectorySeparatorChar)[0] is "Plugins" or "CanPlugins") continue;
+                var target = Path.Combine(copy, Path.GetRelativePath(profile, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+            // 航迹符号等默认文件与 Profiles 在同一目录
+            foreach (var file in Directory.EnumerateFiles(Path.GetFullPath(Path.Combine(profile, "..", "..")), "Default*.xml")) File.Copy(file, Path.Combine(profiles, Path.GetFileName(file)));
+            AppBuilder.Configure<RadarClient.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            DisplayToolScenarios.RunWithProfile(Environment.GetEnvironmentVariable("CAN_SHOT_DIR") ?? Path.Combine(Path.GetTempPath(), "can-shots"));
+            return;
+        }
         AppBuilder.Configure<RadarClient.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
         var main = new MainWindow { DataContext = new MainWindowViewModel() };
         main.Show();
@@ -43,6 +61,7 @@ internal static class Program
         {
             SectorPackageScenarios.Run();
             KeyBindingScenarios.Run(main);
+            DisplayToolScenarios.Run(main);
 #if WINDOWS
             LegacyMenuScenarios.Run(main);
 #endif

@@ -84,6 +84,8 @@ public static partial class CanFsd
         LabelReceived += u => Relay(h => h.Send("label", u));
         IHaveReceived += (from, aircraft) => Relay(h => h.Send("have", new[] { from, aircraft }));
         MetarReceived += (icao, report) => Relay(h => h.Send("metar", new[] { icao, report }));
+        BreakRequestChanged += (from, on) => Relay(h => h.Send("break", new[] { from, on ? "BY" : "HI" }));
+        AtisReceived += (from, lines) => Relay(h => h.Send("atis", lines.Prepend(from).ToArray()));
         loginChanged += () => Relay(h => { if (Current is { } login) h.Send("login", login); });
         ownLabel += (origin, u) => Relay(h =>
         {
@@ -168,6 +170,9 @@ public static partial class CanFsd
                 return SendLabelAsync(a[0], a.Skip(1).Chunk(2).Select(p => (p[0], p[1])).ToList(), origin);
             case "route" when a.Length == 2: return AmendRouteAsync(a[0], a[1], origin);
             case "plan" when a.Length == 16: return AmendPlanAsync(a[0], a[1..], origin);
+            case "break" when a.Length == 1: return SendBreakRequestAsync(a[0] == "BY");
+            case "atis" when a.Length == 1: return RequestAtisAsync(a[0]);
+            case "kill" when a.Length == 2: return SendKillAsync(a[0], a[1]);
             case "fp" when a.Length == 1: return RequestFlightPlanAsync(a[0]);
             case "info" when a.Length == 1: UpdateControllerInfo(a[0]); return Task.CompletedTask;
             default: throw new ArgumentException("主进程不支持此操作，请确认几个客户端的版本相同。");
@@ -407,6 +412,8 @@ public static partial class CanFsd
                 case "tracks": TracksSnapshot?.Invoke(d.Deserialize<CanTrackSnapshot[]>()); break;
                 case "label": LabelReceived?.Invoke(d.Deserialize<CanLabelUpdate>()); break;
                 case "have": IHaveReceived?.Invoke(s[0], s[1]); break;
+                case "break": BreakRequestChanged?.Invoke(s[0], s[1] == "BY"); break;
+                case "atis": AtisReceived?.Invoke(s[0], s[1..]); break;
                 case "metar": MetarReceived?.Invoke(s[0], s[1]); break;
                 case "done" when calls.TryRemove((long)packet["id"], out var call):
                     if ((string)packet["e"] is { } error) call.TrySetException(new InvalidOperationException(error));

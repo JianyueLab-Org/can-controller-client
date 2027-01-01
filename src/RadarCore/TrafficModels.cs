@@ -68,7 +68,11 @@ public static partial class RDP
         public double Heading { get; internal set; }
         public int CorrectedAltitude { get; internal set; }
         public double GroundSpeed { get; internal set; }
+        /// <summary>最近约 10 秒的升降率（英尺 / 分）。</summary>
         public double VerticalSpeed { get; internal set; }
+        /// <summary>1 上升、-1 下降、0 平飞；有迟滞，高度小幅起伏时不变（VerticalFilter）。</summary>
+        public int VerticalTrend { get; internal set; }
+        internal VerticalFilter Vertical { get; } = new();
         public bool OnGround { get; internal set; }
         public DateTime Timestamp { get; internal set; }
         public bool Cancelled { get; internal set; }

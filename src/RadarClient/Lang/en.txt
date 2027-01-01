@@ -1,0 +1,1045 @@
+# 界面文字的英文：中文<Tab>英文。变化的部分用 {0}、{1}…，换行写 \n；英文为 = 表示有意不翻译。
+# 用 dotnet run --project tools/LangCheck 检查是否齐全。
+CAN ID 应为 1~7 位数字。	The CAN ID must be 1 to 7 digits.
+请输入密码。	Enter your password.
+本版本未配置 Navigraph 客户端，不能关联账号。	This build has no Navigraph client configured, so accounts cannot be linked.
+Navigraph 拒绝了登录请求：{0}	Navigraph rejected the sign-in request: {0}
+Navigraph 返回的登录信息不完整。	Navigraph returned incomplete sign-in information.
+登录码已过期，请重新关联。	The sign-in code has expired. Link the account again.
+已在 Navigraph 页面拒绝授权。	Access was denied on the Navigraph page.
+Navigraph 登录失败：{0}	Navigraph sign-in failed: {0}
+无法清除保存的 Navigraph 令牌：{0}	Could not clear the saved Navigraph token: {0}
+Navigraph 登录已失效，请重新关联账号（{0}）。	The Navigraph sign-in is no longer valid. Link the account again ({0}).
+Navigraph 没有返回访问令牌。	Navigraph did not return an access token.
+系统凭据库不可用，Navigraph 关联只在本次运行有效：{0}	The system credential store is unavailable. The Navigraph link lasts only for this session: {0}
+此 Navigraph 账号没有导航数据权限（需要 Navigraph 数据订阅）。	This Navigraph account has no navigation data access (a data subscription is required).
+Navigraph 没有可用的 {0} 导航数据。	Navigraph has no {0} navigation data available.
+下载的数据里没有 cycle_info.txt，不是本程序可用的导航数据格式。	The downloaded data has no cycle_info.txt and is not in a format this program can use.
+下载地址不是 HTTPS。	The download address is not HTTPS.
+{0} 校验失败（SHA-256 不一致）。	{0} failed verification (SHA-256 mismatch).
+导航数据文件名不合法：{0}	Invalid navigation data file name: {0}
+读取快捷短语失败：{0}	Could not read aliases: {0}
+快捷短语	Aliases
+快捷短语无限递归（可能引用了自己）。	Infinite alias recursion (an alias may refer to itself).
+CAN 雷达管制客户端	CAN Radar Controller Client
+无效数值：{0}	Invalid number: {0}
+控件不支持所请求的属性：{0}	The control does not support the requested property: {0}
+找不到该航班。	Flight not found.
+该航迹没有飞行计划。	This track has no flight plan.
+只有本席已接管或无人接管的航班才能修改标牌。	Labels can be changed only for flights tracked by you or by nobody.
+未知的航班操作。	Unknown flight operation.
+雷达图元需要成对的经纬度。	Radar shapes need latitude and longitude pairs.
+单个图层最多支持 4096 个图元。	A layer can hold at most 4096 shapes.
+未知的雷达图元。	Unknown radar shape.
+请输入窗口类名。	Enter a window class name.
+需要 Brush.* 主题颜色键。	A Brush.* theme colour key is required.
+需要雷达控件。	A radar control is required.
+未知的 CAN 插件方法：{0}	Unknown CAN plugin method: {0}
+找不到控件：{0}	Control not found: {0}
+请选择菜单父项。	Select a parent menu item.
+需要 Panel、Grid、Canvas、StackPanel 或插件创建的空 Border 父控件。	The parent must be a Panel, Grid, Canvas, StackPanel or an empty Border created by the plugin.
+不支持的控件类型。	Unsupported control type.
+只能删除本插件创建的控件。	A plugin can remove only the controls it created.
+控件不支持所请求的事件。	The control does not support the requested event.
+缺少字符串参数：{0}	Missing string argument: {0}
+数值超出范围：{0}	Number out of range: {0}
+插件清单过大。	The plugin manifest is too large.
+插件 ID 无效。	Invalid plugin ID.
+不支持此插件 API 版本。	Unsupported plugin API version.
+入口须为插件目录中的 Python 文件。	The entry must be a Python file in the plugin folder.
+找不到插件目录内的入口文件。	The entry file was not found in the plugin folder.
+插件入口须位于实际安装目录中。	The plugin entry must be inside the actual installation folder.
+未找到 Python 3，请安装解释器或设置 CAN_PLUGIN_PYTHON。	Python 3 was not found. Install it or set CAN_PLUGIN_PYTHON.
+缺少 Python 插件 SDK。	The Python plugin SDK is missing.
+插件 ID 重复。	Duplicate plugin ID.
+加载 Python 插件失败：{0}	Could not load the Python plugin: {0}
+读取插件目录失败：{0}	Could not read the plugin folder: {0}
+无法启动 Python。	Could not start Python.
+消息队列已满，插件未能及时处理事件。	The message queue is full because the plugin did not handle events in time.
+订阅的事件无效。	Invalid event subscription.
+未知的 Python 插件消息。	Unknown Python plugin message.
+Python 插件进程已退出。	The Python plugin process has exited.
+Python 插件启动超时。	The Python plugin timed out while starting.
+Python 插件已停止：{0}	The Python plugin has stopped: {0}
+插件进程未能在期限内退出。	The plugin process did not exit in time.
+无法结束插件：{0}	Could not stop the plugin: {0}
+插件调用格式无效。	Invalid plugin call format.
+宿主调用超时或已取消。	The host call timed out or was cancelled.
+发送给插件的消息过大。	The message to the plugin is too large.
+发送插件消息失败：{0}	Could not send a plugin message: {0}
+读取插件日志失败：{0}	Could not read the plugin log: {0}
+插件消息超过长度限制。	The plugin message exceeds the length limit.
+插件标识为空或重复。	The plugin ID is empty or duplicated.
+入口须为插件目录内的 DLL。	The entry must be a DLL in the plugin folder.
+CAN 插件	CAN Plugins
+CAN备用	CAN Backup
+上次使用的服务器	Last used server
+服务器目录格式无效	Invalid server directory format
+下载的文件比服务器声明的大。	The downloaded file is larger than the server stated.
+下载的文件大小与服务器声明的不一致。	The downloaded file size does not match the size the server stated.
+下载的文件校验失败（SHA-256 不一致）。	The downloaded file failed verification (SHA-256 mismatch).
+无法读取按键设置：{0}	Could not read key settings: {0}
+无法保存按键设置：{0}	Could not save key settings: {0}
+未能保存客户端设置：{0}	Could not save client settings: {0}
+设置	Settings
+正在加载配置包 {0}…	Loading profile {0}…
+加载失败：{0}	Loading failed: {0}
+未找到 ccc 配置包：{0}	No profile found: {0}
+未知航迹符号几何类型 {0}	Unknown track symbol geometry {0}
+选中的航迹没有关联的飞行计划或快速标记。	The selected track has no coupled flight plan or quick tag.
+抑制	Inhibit
+输入机场四字码，回车跳到该机场的地面席位	Enter an ICAO code and press Enter to go to that airport's ground position
+最近的机场	Recent airports
+请输入机场四字码	Enter a four-letter airport code
+当前配置包没有 {0} 的地面席位	This profile has no ground position for {0}
+没有最近的机场	No recent airports
+清除历史	Clear history
+添加频率	Add freq
+添加次要频率（配置包席位、在线管制员或自定义）	Add a secondary frequency (profile position, online controller or custom)
+上翻频率	Scroll frequencies up
+下翻频率	Scroll frequencies down
+拨号显示	Dialled
+来电显示	Caller
+退格	Back
+拨出	Dial
+删去最后一位	Delete the last digit
+拨号	Dial
+拨号呼叫：输入对方主频率（121.750 拨 121750）或 CAN ID，再按一次 IA 或 # 拨出	Dial a call: enter the other position's primary frequency (121750 for 121.750) or CAN ID, then press IA again or #
+应答	Answer
+接听最先响的来电	Answer the call that rang first
+强插	Override
+强插：对方自动接通，只对下一次呼叫有效；再按取消	Override: the next call connects automatically. Press again to cancel
+扬声器	Speaker
+声音改走扬声器（关 = 耳机），设备在音频设置里选	Send audio to the speaker (off = headset). Choose devices in Audio Settings
+静音	Mute
+麦克风静音：任何 PTT 都不发	Microphone mute: no PTT will transmit
+语音	Voice
+连接	Connect
+连接 / 断开语音服务器（与 FSD 同一个 CAN 账号）	Connect to or disconnect from the voice server (same CAN account as FSD)
+音频	Audio
+设备、音量、降噪、麦克风校准	Devices, volume, noise reduction and microphone calibration
+释放	Release
+挂断所有内话线路，清除拨号	Hang up all intercom lines and clear the dialled number
+语音已连接	Voice connected
+正在连接语音	Connecting voice
+语音未连接	Voice not connected
+  延迟 {0} 毫秒	  Latency {0} ms
+按“语音 连接”连接语音服务器	Press "Voice Connect" to connect to the voice server
+连线 FSD 后自动连接语音（可在 设置 → 常规 里关闭）	Voice connects automatically once FSD is connected (can be turned off in Settings → General)
+断开	Disconnect
+{0}\n绿条：正在收到话音；红条：正在发射	{0}\nGreen bar: receiving. Red bar: transmitting
+选择	Select
+发射（同时接收）	Transmit (also receives)
+接收	Receive
+耦合	Couple
+Cross-couple 交叉耦合：把这个频率和其他打开 XC 的频率连在一起，一个频率上收到的话音会转发到其他频率（须先打开 TX）	Cross-couple: links this frequency with the others that have XC on, so voice received on one is relayed to the rest (turn on TX first)
+删除	Delete
+删除这个次要频率	Delete this secondary frequency
+{0} 占线	{0} is busy
+{0} 无此席位	{0}: no such position
+{0} 有 {1} 个席位	{0} matches {1} positions
+观察员不能拨号	Observers cannot dial
+没有在线的管制席位	No controller positions online
+未连线	Not connected
+来电	Incoming
+强插中	Overriding
+振铃中	Ringing
+通话中	In call
+来电：按下接听	Incoming call: press to answer
+呼叫中：按下取消	Calling: press to cancel
+通话中：按下挂断（PTT3 / PTT4 讲话，通话中 PTT1 / PTT2 也发内话）	In call: press to hang up (talk with PTT3 / PTT4; PTT1 / PTT2 also talk on the line during a call)
+强插：对方自动接通	Override: connects automatically
+按下呼叫，等对方接听	Press to call and wait for an answer
+消息	Messages
+消息窗口	Message window
+呼号	Callsign
+私聊	Private chat
+UTC 时间	UTC time
+连线时为登录呼号（反色），未连线时为席位。点击打开席位菜单	Shows your login callsign when connected (inverted), otherwise the position. Click for the position menu
+本席主频率。点击打开语音面板（Ctrl+I）	Your primary frequency. Click to open the voice panel (Ctrl+I)
+显示范围（海里），回车生效	Display range (NM). Press Enter to apply
+席位	Position
+连接…	Connect…
+扇区…	Sectors…
+可见中心…	Visibility centres…
+地图	Maps
+动态填充	Dynamic infill
+可见范围圈	Visibility rings
+窗口	Windows
+飞行计划	Flight plan
+放行	Clearance
+进程单	Strips
+第二雷达	Second radar
+地面	Ground
+管制员列表	ATC list
+语音开关（简易：仅频率）	Voice switch (simple: frequencies only)
+Landline（高级：频率与内话）	Landline (advanced: frequencies and intercom)
+工具	Tools
+速度矢量	Velocity vectors
+历史轨迹	History trails
+拉线	Range/bearing line
+清除拉线	Clear range/bearing lines
+扩展标牌	Extended labels
+共享标牌	Shared labels
+SSR 呼号	SSR callsigns
+快速查看全部	Quick look all
+移交后闪烁	Flash after handoff
+移交被接受后标牌闪烁 20 秒；单击该航迹或标牌可单独停止	The label flashes for 20 seconds after a handoff is accepted. Click the track or label to stop it
+抑制列表	Inhibited list
+机场天气	Airport weather
+连线时在雷达上显示可见范围内机场的风和修正海压。按住右键可拖动位置，字号在 设置 → 常规与音频	When connected, shows wind and QNH for airports in visibility range. Drag with the right button to move it. Font size is in Settings → General and audio
+呼号…	Callsign…
+广播…	Broadcast…
+请求监督员…	Request supervisor…
+常规与音频…	General and audio…
+进程单…	Strips…
+切换配置…	Change profile…
+检查更新	Check for updates
+信息	Info
+插件…	Plugins…
+错误…	Errors…
+关于	About
+最小化	Minimise
+最大化 / 还原	Maximise / restore
+关闭	Close
+未处理的异常：{0}	Unhandled exception: {0}
+程序	Program
+{0} [崩溃] {1}{2}	=
+点	dots
+分钟	min
+当前周期 {0}\n新周期 {1}\n\n下载并重启？	Current cycle {0}\nNew cycle {1}\n\nDownload and restart?
+无	None
+Navigraph 数据有更新	Navigraph data update available
+导航数据已更新，重启后生效。当前仍在线，现在重启会断开连接。确定吗？	Navigation data has been updated and takes effect after a restart. You are online, and restarting now will disconnect you. Continue?
+连接设置 / 断开…	Connection settings / disconnect…
+正在连接…	Connecting…
+退出	Exit
+当前仍在线，关闭程序会断开连接。确定吗？	You are online. Closing the program will disconnect you. Continue?
+确定要退出 CAN 雷达管制客户端吗？	Exit CAN Radar Controller Client?
+恢复隐藏的进程单	Restore hidden strips
+关	Off
+切换配置	Change profile
+当前仍在线，切换配置会断开连接。确定吗？	You are online. Changing profile will disconnect you. Continue?
+放行…	Clearance…
+隐藏航路	Hide route
+显示航路	Show route
+移交	Handoff
+接受	Accept
+取消	Cancel
+时间无效，请输入四位 HHmm。	Invalid time. Enter four digits, HHmm.
+SSR 编码	SSR code
+编码 {0}	Code {0}
+自动分配	Auto assign
+ASD：自由	ASD: Free
+通播编辑器	ATIS Editor
+机场	Airport
+频率	Freq
+创建	Create
+语速	Rate
+中	Medium
+载入 METAR	Load METAR
+试听	Preview
+广播	Broadcast
+风计算	Wind calculator
+无 METAR	No METAR
+字段	Field
+通播	ATIS
+下一个	Next
+是	Yes
+保存	Save
+编辑	Edit
+刷新	Refresh
+确定	OK
+版本：	Version:
+（无）	(none)
+构建：	Build:
+配置包：	Profile:
+插件：	Plugins:
+周期 {0}，有效期 {1} - {2}	Cycle {0}, valid {1} - {2}
+输入设备	Input device
+正在读取设备…	Reading devices…
+耳机	Headset
+扬声器（Landline 的“扬声器”打开时使用）	Speaker (used when "Speaker" is on in Landline)
+麦克风	Microphone
+地空音量	Radio volume
+内话音量	Intercom volume
+降噪（RNNoise）	Noise reduction (RNNoise)
+校准麦克风	Calibrate microphone
+系统默认	System default
+找不到语音引擎（程序目录 Voice/can-voice），只能保存设置。	The voice engine (Voice/can-voice in the program folder) was not found. Settings can only be saved.
+无法列出音频设备：{0}	Could not list audio devices: {0}
+请保持安静…	Please stay quiet…
+校准失败：{0}	Calibration failed: {0}
+请用平时的音量朗读：“CAN 雷达管制，雷达识别，下降到 3000 米”	Read this aloud at your normal volume: "CAN radar, identified, descend to 3000 metres"
+校准完成：基准 {0} dB，保存后生效。	Calibration finished: reference {0} dB. Save to apply.
+声音太大（削波），请把麦克风拿远一点再试。	Too loud (clipping). Move the microphone further away and try again.
+朗读时间太短，请再试一次。	The reading was too short. Try again.
+环境噪音太大，请换个安静的地方或打开降噪。	Too much background noise. Move somewhere quieter or turn on noise reduction.
+校准没有成功。	Calibration did not succeed.
+已取消校准。	Calibration cancelled.
+音频设置	Audio Settings
+语音服务器和自动连接在 设置 → 常规 里。	The voice server and automatic connection are in Settings → General.
+广播消息	Broadcast Message
+发送	Send
+广播发送失败：{0}	Broadcast failed: {0}
+需要以监督员等级连线	You must be connected with a supervisor rating
+浏览器	Browser
+英尺	ft
+米	m
+显示已放行	Show cleared
+选席位	Select position
+中文名称	Name (zh)
+英文名称	Name (en)
+搜索呼号（回车选中，Esc 清除）	Search callsign (Enter selects, Esc clears)
+设为该跑道起始高度	Set as initial climb for runway
+离场跑道	Departure runway
+起始高度（{0}）	Initial climb ({0})
+取 METAR	Get METAR
+修正海压	QNH
+离地后联系	Contact after departure
+机型	Type
+目的地	Dest
+巡航	Cruise
+首点	First fix
+状态	Status
+已放行	Cleared
+需处理	Action needed
+提醒	Notice
+可放行	Ready
+{0}米	{0} m
+选择左侧的航班。	Select a flight on the left.
+（已放行）	(cleared)
+自动	Auto
+跑道	Runway
+离场程序	SID
+起始高度	Initial climb
+应答机	Squawk
+检查	Checks
+中文	=
+复制	Copy
+私聊发给机组	Send to pilot
+已发给 {0}。	Sent to {0}.
+发送失败：{0}	Sending failed: {0}
+模板…	Template…
+放行指令	Clearance text
+重新放行	Clear again
+放行（回车）	Clear (Enter)
+撤销放行	Undo clearance
+飞行计划…	Flight plan…
+他席跟踪中，本席不能放行。	Tracked by another position. You cannot clear this flight.
+✓ 没有发现问题	✓ No problems found
+改巡航高度为	Change cruise level to
+巡航高度已改为 {0}。	Cruise level changed to {0}.
+修改失败：{0}	Change failed: {0}
+起始高度无效。	Invalid initial climb.
+应答机编码无效。	Invalid squawk code.
+巡航高度	Cruise level
+注意：仍有未处理的问题，已按当前选择放行。	Note: some problems remain. Cleared with the current selections.
+已放行。	Cleared.
+放行失败：{0}	Clearance failed: {0}
+放行指令模板（English）	Clearance template (English)
+放行指令模板（中文）	Clearance template (Chinese)
+恢复默认	Restore defaults
+连接到网络	Connect to Network
+席位类型	Facility type
+姓名	Name
+等级	Rating
+服务器	Server
+范围（海里）	Range (NM)
+重新登录…	Sign in again…
+管制员信息	ATC info
+观察员（OBS）	Observer (OBS)
+飞行服务（FSS）	Flight service (FSS)
+放行（DEL）	Delivery (DEL)
+地面（GND）	Ground (GND)
+塔台（TWR）	Tower (TWR)
+进近（APP）	Approach (APP)
+区域（CTR）	Centre (CTR)
+尚未登录，请先按“重新登录…”。	Not signed in. Press "Sign in again…" first.
+取消连接	Cancel connection
+断开连接	Disconnect
+（未能保存连接选项）	(connection options could not be saved)
+确定要断开与网络的连接吗？	Disconnect from the network?
+未登录	Not signed in
+{0}（使用启动时登录的密码）	{0} (uses the password entered at startup)
+管制员	Controllers
+观察员	Observers
+其他	Other
+没有其他在线管制员。	No other controllers online.
+未连线。	Not connected.
+CAN Controller FSD 密码	=
+CAN Controller Navigraph 令牌	=
+无法加密密码。	Could not encrypt the password.
+当前平台尚未启用系统凭据保存。	Saving to the system credential store is not enabled on this platform.
+无法确定本机标识，不能保存密码。	Could not identify this computer, so the password cannot be saved.
+无法读取 Windows 凭据管理器。	Could not read Windows Credential Manager.
+无法保存 Windows 凭据。	Could not save the Windows credential.
+无法删除 Windows 凭据。	Could not delete the Windows credential.
+无法读取系统钥匙串。	Could not read the system keychain.
+无法清除系统钥匙串。	Could not clear the system keychain.
+无法访问系统钥匙串。	Could not access the system keychain.
+系统钥匙串拒绝保存密码。	The system keychain refused to save the password.
+系统钥匙串中的同名条目未能全部清除。	Not all matching keychain entries could be cleared.
+无法启动系统凭据库。	Could not start the system credential store.
+未找到 secret-tool，无法使用系统凭据库。	secret-tool was not found, so the system credential store cannot be used.
+系统凭据库访问超时。	The system credential store timed out.
+系统凭据库不可用。	The system credential store is unavailable.
+风分量计算	Wind Component Calculator
+跑道方向	Runway direction
+风向	Wind direction
+风速	Wind speed
+侧风	X-wind
+顶风/顺风	Head/tail
+当前消息	Current message
+调试	Debug
+记录	Log
+清除	Clear
+过滤席位	Filter position
+显示设置	Display Settings
+正常	Normal
+地图字号	Map font size
+次要地图	Sec. maps
+亮度	Brightness
+非管辖标牌	Non-juris. labels
+填充	Infill
+非管辖航迹	Non-juris. tracks
+管辖 / 通报	Juris. / ann.
+重置	Reset
+引线长度	Leader length
+标牌字号	Label font size
+图形	Graphics
+罗盘	Compass rose
+比例尺	Scale marker
+第二 ASD 管制员列表	Second ASD ATC list
+过滤非管制员	Filter non-controllers
+设置初始预计	Set Initial Estimate
+确认	Confirm
+错误	Errors
+（无错误）	(no errors)
+标牌数据	Label data
+应答机编码	SSR code
+管辖扇区	Controlling sector
+关联	Couple
+激活	Activate
+起飞	Depart
+修改	Modify
+设备	Equipment
+起飞机场	Departure
+目的机场	Destination
+备降	Alternate
+飞行规则	Flight rules
+本席不持有该计划	You do not hold this flight plan
+呼号无效	Invalid callsign
+该呼号不在线	That callsign is not online
+正在发送…	Sending…
+应答机编码无效	Invalid squawk code
+没有该飞行计划	No such flight plan
+正在向服务器查询…	Querying the server…
+GRIB 高空风	GRIB Winds Aloft
+温度	Temperature
+风	Wind
+高度	Level
+常规设置	General Settings
+FSD 服务器	FSD server
+语音服务器	Voice server
+连接语音服务器用的 IP 版本	IP version used to connect to the voice server
+刷新列表	Refresh list
+FSD 上线时自动连接语音	Connect voice automatically with FSD
+断开连接前确认	Confirm before disconnecting
+退出程序前确认	Confirm before exiting
+在线时退出程序前确认	Confirm before exiting while online
+播放提示音	Play sounds
+移交提示音	Handoff sounds
+管制员频道提示音	ATC channel sound
+Tab 键关闭消息窗口	Tab key closes the message window
+航空器选择键（消息窗口）	Aircraft select key
+管制员列表字号	ATC list font size
+消息窗口字号	Message window font size
+机场天气字号	Airport weather font size
+位置在雷达上按住右键拖动天气文字调整	To move it, drag the weather text on the radar with the right button
+位置复位	Reset position
+保存后天气回到左上角	Weather returns to the top left after saving
+自动（目录里的第一台）	Automatic (first in the directory)
+正在获取服务器列表……	Getting the server list…
+获取失败，保留当前可选服务器。	Could not get the list. Keeping the current servers.
+未设置	Not set
+请按下要使用的键，Esc 取消。	Press the key to use, or Esc to cancel.
+不能用 {0}，请换一个键。	{0} cannot be used. Choose another key.
+回车用来发送消息，请换一个键。	Enter sends messages. Choose another key.
+{0} 已用于 {1}，请换一个键。	{0} is already used for {1}. Choose another key.
+姓名不能含半角冒号或控制字符。	The name cannot contain a colon or control characters.
+姓名和 FSD 服务器未能保存（无法写入 connection.json）。	The name and FSD server could not be saved (cannot write connection.json).
+已保存。{0}{1}{2}服务器在下次连接时生效。	Saved. The server change takes effect on the next connection.
+和	and
+否	No
+扇区	Sector
+上一页	Previous
+下一页	Next
+接管和移交	Assume and handoff
+AIS 显示	AIS Display
+按键静音	Push to mute
+麦克风静音	Mic mute
+按键通话 4	Push to talk 4
+按键通话 3	Push to talk 3
+回到中心	Recentre
+按键通话 1	Push to talk 1
+范围减小	Range down
+默认	Default
+右移	Pan right
+通信	Comms
+按键通话 2	Push to talk 2
+显示	Display
+存储	Store
+恢复	Restore
+上移	Pan up
+下移	Pan down
+范围增大	Range up
+左移	Pan left
+偏心	Off-centre
+快速文本	Quick text
+联系我	Contact me
+查找	Find
+最接近点	Time of passing
+冲突区域	Conflict area
+航迹	Tracks
+文本区	Text area
+航路	Route
+快速查看	Quick look
+改航	Reroute
+添加经纬度	Add lat/long
+清除经纬度	Clear lat/long
+恢复默认按键	Restore Default Keys
+此操作无法撤销，确定吗？	This cannot be undone. Continue?
+不能用 {0} 作为命令按键。	{0} cannot be used as a command key.
+按键 {0} 已用于命令 {1}。	Key {0} is already used for command {1}.
+踢出	Kick
+<踢出原因>	<reason>
+Landline · 频率与内话	Landline · Frequencies and Intercom
+登录 CAN 雷达管制客户端	Sign in to CAN Radar Controller Client
+请使用 CAN 账号登录：	Sign in with your CAN account:
+密码：	Password:
+密码只在本次运行期间使用，不会保存；关闭或重启程序后需要重新输入。	The password is used only while the program is running and is never saved. You must enter it again after closing or restarting.
+登录	Sign in
+正在登录…	Signing in…
+登录失败：{0}	Sign-in failed: {0}
+AIS 请求	AIS Request
+类型	Type
+请求	Request
+主	Main
+直接输入：在发射频率上发频率文字（私聊页里发给对方）    /内容：管制员频道	Type text: send on your transmit frequencies (or to the other person in a private chat)    /text: ATC channel
+.msg 呼号 内容：私聊    .chat 呼号：打开私聊页    .wallop 内容：请求监督员    .broadcast 内容：全网广播（监督员）	.msg callsign text: private message    .chat callsign: open a private chat    .wallop text: request a supervisor    .broadcast text: network broadcast (supervisors)
+.clear：清空本页    Tab：选择航空器（先输入呼号的一部分）    Esc：清命令行 / 取消选择    Ctrl+Tab / Ctrl+W：切换 / 关闭标签页	.clear: clear this tab    Tab: select aircraft (type part of the callsign first)    Esc: clear the command line / deselect    Ctrl+Tab / Ctrl+W: switch / close tabs
+快捷短语：{0} 条，文件 {1}（格式同 CRC，.reloadaliases 重读）	Aliases: {0}, file {1} (CRC format; .reloadaliases reloads them)
+已重新读取快捷短语：{0} 条（{1}）	Aliases reloaded: {0} ({1})
+CPDLC 编辑器	CPDLC Editor
+自由文本	Free text
+输入消息或命令（.开头）	Type a message or a command (starts with .)
+已选航空器（{0} 选择，Esc 清除）	Selected aircraft ({0} selects, Esc clears)
+消息 - 已连线：{0}	Messages - Connected: {0}
+消息 - 未连线	Messages - Not connected
+账号	Account
+已装数据	Installed data
+打开浏览器	Open browser
+复制代码	Copy code
+下载并重启	Download and restart
+关联账号	Link account
+本版本未配置 Navigraph 客户端	This build has no Navigraph client configured
+已关联：{0}	Linked: {0}
+已关联	Linked
+未关联	Not linked
+取消关联	Unlink
+本版本没有配置 Navigraph 客户端 ID，不能关联账号。	This build has no Navigraph client ID, so accounts cannot be linked.
+正在向 Navigraph 申请登录码…	Requesting a sign-in code from Navigraph…
+浏览器将打开 {0}{1}。登录 Navigraph 后输入下面的代码并允许访问：	Your browser will open {0}{1}. Sign in to Navigraph, enter the code below and allow access:
+等待在浏览器中完成登录…	Waiting for you to finish signing in in the browser…
+Navigraph 账号已关联。	Navigraph account linked.
+已取消关联。	Account unlinked.
+关联失败：{0}	Linking failed: {0}
+取消关联 Navigraph 账号？已下载的导航数据会保留。	Unlink the Navigraph account? Downloaded navigation data will be kept.
+正在检查导航数据…	Checking navigation data…
+未关联 Navigraph 账号。	No Navigraph account is linked.
+检查失败：{0}	Check failed: {0}
+有新的导航数据：{0}。下载后程序会重启以载入新数据。	New navigation data is available: {0}. The program restarts after the download to load it.
+已装的周期 {0} 已是最新。	The installed cycle {0} is up to date.
+正在下载 {0}…	Downloading {0}…
+下载已取消，导航数据未改变。	Download cancelled. Navigation data was not changed.
+下载失败，导航数据未改变：{0}	Download failed. Navigation data was not changed: {0}
+已安装 {0}，重启后生效。	{0} installed. It takes effect after a restart.
+无法打开浏览器，请手动打开 {0}	Could not open the browser. Open {0} yourself
+插件	Plugins
+尚无已加载的插件	No plugins loaded
+管理配置包	Manage Profiles
+本机没有配置包。	There are no profiles on this computer.
+卸载	Uninstall
+选择配置包	Select Profile
+浏览	Browse
+载入	Load
+选择配置包目录（含 Profile.xml）	Select a profile folder (containing Profile.xml)
+所选目录里没有 Profile.xml：{0}	The selected folder has no Profile.xml: {0}
+配置包	Profile
+请选择本次使用的配置包：	Select the profile to use:
+管理配置包…	Manage profiles…
+打开	Open
+已登录 {0}，请选择本次使用的配置包：	Signed in as {0}. Select the profile to use:
+快速标记	Quick Tag
+请求监督员	Request Supervisor
+选中的飞行员：	Selected pilot:
+最后发话：	Last transmission:
+你的席位：	Your position:
+给监督员：	To the supervisor:
+请求监督员失败：{0}	Supervisor request failed: {0}
+未选中飞行员	No pilot selected
+限制区设置	Restricted Areas
+区域	Area
+限制区	Restr. area
+地图线型	Line style
+上限高度	Upper level
+下限高度	Lower level
+开始	Start
+结束	End
+应用	Apply
+未知	Unknown
+扇区配置	Sector Configuration
+可用扇区	Available sectors
+进场列表	Arrival List
+进场序列	Arrival sequence
+预激活	Preactive
+已通报	Announced
+移交入	Handoff in
+管辖	Jurisdiction
+移交出	Handoff out
+后管辖	Post-jurisdiction
+其他席位	Other positions
+全部进程单	All strips
+应答机应为 {0}（现 {1}）	Squawk should be {0} (now {1})
+进程单插件	Strip plugin
+隐藏 {0} 的进程单？	Hide the strip for {0}?
+缺少默认进程单分栏。	The default strip bays are missing.
+无法读取默认进程单布局。	Could not read the default strip layout.
+进程单设置	Strip Settings
+排序	Sort
+分区	Bays
+大小	Size
+100% 为原版大小；在进程单窗口里按住 Ctrl 滚动滚轮也可以调	100% is the original size. You can also hold Ctrl and scroll in a strip window
+间距	Spacing
+文字大小随窗口宽度缩放	Scale text with window width
+不勾选时文字大小固定，窗口变宽只会多显示航路点和文字	When off, the text size is fixed and a wider window shows more fixes and text
+进程单左下角的航空公司无线电呼号，数据在程序目录 Callsigns	Airline radio callsigns shown at the lower left of strips. Data is in the Callsigns program folder
+自定义呼号…	Custom callsigns…
+打开 Custom.txt：每行 CCA=AIR CHINA/国航，存盘后自动生效，更新软件不会覆盖	Opens Custom.txt: one CCA=AIR CHINA/国航 per line. Applied when saved, and not overwritten by updates
+打开文件夹	Open folder
+ICAO_Airlines.txt 是完整的呼号表，也可以直接改	ICAO_Airlines.txt is the full callsign table and can also be edited
+时间	Time
+许可高度	Cleared level
+信标 / 机场	Beacon / airport
+分区 {0}	Bay {0}
+航路点	Fix
+识别码	Identifier
+无线电呼号：{0} 家	Radio callsigns: {0} airlines
+无线电呼号	Radio callsigns
+请在进程单设置中选择分区。	Select bays in Strip Settings.
+正在检查更新…	Checking for updates…
+当前版本	Current version
+新版本	New version
+下载	Download
+当前版本 {0} 已是最新，或暂时无法连接更新服务器。	Version {0} is up to date, or the update server cannot be reached.
+有新版本可以下载。	A new version is available.
+正在下载…	Downloading…
+已下载并校验：{0}。请退出程序后用它更新。	Downloaded and verified: {0}. Exit the program, then use it to update.
+下载已取消。	Download cancelled.
+下载失败：{0}	Download failed: {0}
+自动（席位默认中心）	Automatic (position default centre)
+可见中心	Visibility Centres
+主中心	Primary
+中心 {0}	Centre {0}
+添加	Add
+服务器不支持次要可见中心，只发送主中心。	The server does not support secondary visibility centres. Only the primary centre is sent.
+添加次要频率	Add Secondary Frequency
+语音开关	Voice Switch
+没有找到本席的台站频率，请添加次要频率。	No station frequency was found for your position. Add a secondary frequency.
+连线后按登录呼号载入主频率。	The primary frequency is loaded from your login callsign once connected.
+按频率走扬声器（暂只保存选择；全部改扬声器用内话面板的 SPKR）	Speaker per frequency (the choice is only saved for now; use Speaker on the Landline panel to move all audio)
+Cross-couple 交叉耦合	Cross-couple
+跨频率交叉耦合	Cross-couple frequencies
+在线管制员	Online controllers
+自定义	Custom
+如 ZSSS_APP 或 内话	e.g. ZSSS_APP or Intercom
+如 121.500	e.g. 121.500
+名称	Name
+设施	Facility
+全局 PTT 钩子安装失败，PTT 只在程序窗口有焦点时可用	The global PTT hook could not be installed. PTT works only while the program has focus
+PTT 按键处理失败	PTT key handling failed
+语音引擎已退出。	The voice engine has exited.
+找不到语音引擎：程序目录缺少 Voice/{0}；从源码运行请先执行 tools/sync-voice.ps1，或设置 CAN_AUDIO_DIR。	Voice engine not found: Voice/{0} is missing from the program folder. When running from source, run tools/sync-voice.ps1 first or set CAN_AUDIO_DIR.
+无法启动语音引擎	Could not start the voice engine
+语音引擎启动（{0}），PID {1}	Voice engine started ({0}), PID {1}
+发行包	release package
+源码 {0}	source {0}
+引擎输出不是 JSON：{0}	Engine output is not JSON: {0}
+读取语音引擎输出失败	Could not read the voice engine output
+语音引擎输出已关闭	The voice engine output was closed
+语音引擎已退出，请查看 voice.log。	The voice engine has exited. See voice.log.
+语音命令超时：{0}	Voice command timed out: {0}
+服务器列表读取失败：{0}	Could not read the server list: {0}
+本人不在数据源里	You are not in the data feed
+本人位置未知或已过期	Your position is unknown or out of date
+找不到语音引擎（Voice/can-voice），语音不可用	The voice engine (Voice/can-voice) was not found. Voice is unavailable
+请先连线 FSD，语音用同一个 CAN 账号	Connect to FSD first. Voice uses the same CAN account
+没有本次登录的账号，请重新连线	No account from this session. Connect again
+连接语音服务器 {0}:{1}（{2}）	Connecting to voice server {0}:{1} ({2})
+正在连接语音服务器 {0} …	Connecting to voice server {0} …
+语音连接失败	Voice connection failed
+语音连接失败：{0}	Voice connection failed: {0}
+语音已断开	Voice disconnected
+应用音频设置失败	Could not apply the audio settings
+频率同步失败	Frequency sync failed
+PTT 指令失败	PTT command failed
+找不到 {0} 的 CAN ID，无法拨打内话	No CAN ID found for {0}. The intercom call cannot be made
+{0} 不在语音服务器上	{0} is not on the voice server
+内话 {0} 失败	Intercom {0} failed
+语音状态 {0}：{1}	Voice state {0}: {1}
+{0} 打来内话；语音开关（简易面板）不接内话，切换到 Landline 后可用	Intercom call from {0}. The voice switch (simple panel) does not take intercom calls; change to Landline to use them
+数据源读取失败：{0}	Could not read the data feed: {0}
+距离静音策略发送失败：{0}	Could not send the distance mute policy: {0}
+无法读取语音设置：{0}	Could not read voice settings: {0}
+无法保存语音设置：{0}	Could not save voice settings: {0}
+找不到 NavData（Navigraph 数据）：{0}	NavData (Navigraph data) not found: {0}
+AIRAC 周期 {0} 已于 {1} 过期	AIRAC cycle {0} expired on {1}
+航路点 {0}：{1}	Fix {0}: {1}
+机场 {0}：{1}	Airport {0}: {1}
+{0} 进近数据读取失败：{1}	Could not read approach data for {0}: {1}
+观察员（OBS）不能进行管制操作。	Observers (OBS) cannot perform controller actions.
+未连接	Not connected
+请选择 FSD 服务器。	Select an FSD server.
+呼号须为 2 至 12 位大写字母、数字、下划线或连字符，并避开保留呼号。	The callsign must be 2 to 12 uppercase letters, digits, underscores or hyphens, and not a reserved callsign.
+请输入姓名，姓名不能含半角冒号或控制字符。	Enter your name. It cannot contain a colon or control characters.
+请输入有效的 CAN 账号。	Enter a valid CAN account.
+请输入密码，FSD 登录字段不能含半角冒号或控制字符。	Enter your password. FSD login fields cannot contain a colon or control characters.
+登录资料过长。	The login details are too long.
+请选择管制等级和席位类型。	Select a rating and facility type.
+可见范围或席位坐标无效。	Invalid visibility range or position coordinates.
+主频率无效。	Invalid primary frequency.
+管制员信息过长或含控制字符。	The controller info is too long or contains control characters.
+已有连接正在使用中。	A connection is already in use.
+正在连接	Connecting
+无效的席位位置、范围或频率。	Invalid position, range or frequency.
+可见中心坐标无效。	Invalid visibility centre coordinates.
+FSD 发射频率无效。	Invalid FSD transmit frequency.
+文字消息的收件人或内容无效。	Invalid text message recipient or content.
+尚未连接 FSD。	Not connected to FSD.
+FSD 消息过长。	The FSD message is too long.
+服务器已关闭连接	The server closed the connection
+服务器已终止连接	The server terminated the connection
+已连接	Connected
+FSD 登录超时	FSD login timed out
+FSD 网络连接中断，请检查服务器地址和网络。	The FSD connection was lost. Check the server address and your network.
+服务器发来了无效的 FSD 数据。	The server sent invalid FSD data.
+已断开	Disconnected
+航班呼号无效。	Invalid flight callsign.
+标牌数据无效。	Invalid label data.
+航路含无效字符。	The route contains invalid characters.
+尚未收到该航班的飞行计划。	No flight plan has been received for this flight.
+飞行计划字段数目不对。	Wrong number of flight plan fields.
+飞行计划字段不能含半角冒号或控制字符。	Flight plan fields cannot contain a colon or control characters.
+机场代码无效。	Invalid airport code.
+正在断开 FSD。	Disconnecting from FSD.
+网络已中断，修改未同步。	The network connection was lost. The change was not synchronised.
+服务器未确认修改。	The server did not confirm the change.
+该航班已由其他席位跟踪。	This flight is already tracked by another position.
+本席没有跟踪该航班。	You are not tracking this flight.
+该航班当前没有涉及本席的移交。	This flight has no handoff involving you.
+呼号已被占用	Callsign already in use
+服务器拒绝了此呼号	The server rejected this callsign
+已经登录	Already logged in
+FSD 报文格式错误	FSD packet syntax error
+发送呼号与登录呼号不符	The sending callsign does not match the login callsign
+账号或密码错误	Wrong account or password
+找不到指定呼号	Callsign not found
+该航班没有飞行计划	This flight has no flight plan
+找不到天气资料	No weather data found
+服务器不支持本协议版本	The server does not support this protocol version
+所选等级超过账号权限	The selected rating is higher than your account allows
+服务器暂时无法接受新连接	The server cannot accept new connections right now
+账号暂时无法登录	This account cannot log in right now
+当前席位无权执行此操作	This position is not allowed to do that
+账号无权登录所选席位	Your account is not allowed to use the selected position
+服务器拒绝此客户端	The server rejected this client
+服务器认证超时	Server authentication timed out
+FSD 服务器报错	FSD server error
+对方席位呼号无效。	Invalid callsign for the other position.
+不支持此移交操作。	Unsupported handoff operation.
+网络已中断，无法确认航迹操作。	The network connection was lost. The track operation could not be confirmed.
+服务器未确认航迹操作。	The server did not confirm the track operation.
+单位设置读取失败：{0}	Could not read the unit settings: {0}
+{0} 米	{0} m
+放行设置读取失败：{0}	Could not read the clearance settings: {0}
+放行设置保存失败：{0}	Could not save the clearance settings: {0}
+起飞机场 {0} 不在导航数据里	Departure airport {0} is not in the navigation data
+未选离场跑道	No departure runway selected
+{0} 没有跑道 {1}	{0} has no runway {1}
+目的地 {0} 不在导航数据里	Destination {0} is not in the navigation data
+飞行规则为 {0}，不是仪表飞行	Flight rules are {0}, not IFR
+导航数据里没有 {0} 的离场程序	The navigation data has no SIDs for {0}
+航路为空，无法选离场程序	The route is empty, so no SID can be selected
+航路首点 {0} 的离场程序只适用跑道 {1}	SIDs for first fix {0} are only for runway {1}
+航路首点 {0} 不是 {1} 任何离场程序的出口点	First fix {0} is not the exit of any SID at {1}
+程序 {0} 不适用跑道 {1}	SID {0} is not for runway {1}
+没有巡航高度	No cruise level
+巡航高度 {0} 英尺不是{1}高度层	Cruise level {0} ft is not a valid {1} level
+公制	metric
+巡航高度 {0}{1}与航向不符（{2}向应使用{3}数高度层）	Cruise level {0}{1} does not suit the direction of flight ({2} needs {3} levels)
+东	eastbound
+西	westbound
+单	odd
+双	even
+尚未分配应答机编码	No squawk code assigned
+没有修正海压（未连线取不到 METAR 时可手动填写）	No QNH (enter it by hand if no METAR is available offline)
+未设置离地后联系的席位	No position set for contact after departure
+本席没有修改该航班的权限（他席跟踪中）。	You cannot change this flight (tracked by another position).
+{CALLSIGN}，可以按计划航路放行去{DEST}，使用跑道{RWY}，[{SID}离场，]起始上修正海压{CLIMB}m，[修正海压{QNH}，][离地{NEXTFREQ}，]应答机{SQUAWK}。	=
+{CLIMB}英尺	=
+{CALLSIGN} 呼号  {DEP} 起飞机场  {DEST} 目的地  {DESTNAME} 目的地名称  {SID} 离场程序（读法，如 AVBOX-9X）  {SIDCODE} 程序代码（AVBO9X）  {FIX} 首点  {RWY} 跑道  {0}  {QNH} 修正海压  {NEXT} / {NEXTEN} 离地后联系（中 / 英）  {NEXTFREQ} 其频率  {SQUAWK} 应答机。[ ] 里的内容在其中占位符为空时整段省略。	{CALLSIGN} callsign  {DEP} departure  {DEST} destination  {DESTNAME} destination name  {SID} SID (spoken form, e.g. AVBOX-9X)  {SIDCODE} SID code (AVBO9X)  {FIX} first fix  {RWY} runway  {0}  {QNH} QNH  {NEXT} / {NEXTEN} contact after departure (Chinese / English)  {NEXTFREQ} its frequency  {SQUAWK} squawk. Text in [ ] is left out when a placeholder in it is empty.
+{CLIMB} 起始高度（英尺）  {RFL} 巡航高度（英尺）	{CLIMB} initial climb (ft)  {RFL} cruise level (ft)
+{CLIMB} 起始高度（米）  {RFL} 巡航高度（米）	{CLIMB} initial climb (m)  {RFL} cruise level (m)
+METAR 请求失败：{0}	METAR request failed: {0}
+找不到 DefaultColours.xml：{0}	DefaultColours.xml not found: {0}
+无效频率	Invalid frequency
+无效坐标：{0}	Invalid coordinates: {0}
+找不到地图目录：{0}	Map folder not found: {0}
+地图 {0}：{1}	Map {0}: {1}
+地图名不能包含 \ 或 /	Map names cannot contain \ or /
+无法解析点 {0}	Cannot resolve point {0}
+线段过长 {0}	Line segment too long {0}
+无效航路段 {0}	Invalid airway segment {0}
+飞行规则只能是 I、V、D 或 S	Flight rules must be I, V, D or S
+起飞机场无效	Invalid departure airport
+目的地机场无效	Invalid destination airport
+备降机场无效	Invalid alternate airport
+机型无效	Invalid aircraft type
+尾流等级只能是 L、M、H 或 J	Wake category must be L, M, H or J
+设备代码无效	Invalid equipment code
+监视设备代码无效	Invalid surveillance equipment code
+航空器数量无效	Invalid number of aircraft
+真空速无效	Invalid true airspeed
+巡航高度须为三位高度层，如 350	The cruise level must be a three-digit flight level, e.g. 350
+预计起飞时间须为 HHmm	The estimated departure time must be HHmm
+预计航程时间须为 HHmm	The estimated enroute time must be HHmm
+备注	Remarks
+{0}不能含半角冒号	{0} cannot contain a colon
+本席没有修改该计划的权限（他席跟踪中）	You cannot change this plan (tracked by another position)
+PRL 须为三位高度层	PRL must be a three-digit flight level
+该航班状态已变化，请重新选择操作。	The flight's state has changed. Choose the operation again.
+请输入其他席位的有效呼号。	Enter a valid callsign of another position.
+{0} 不在线，只能移交给在线的管制席位。	{0} is not online. Handoffs can go only to online controller positions.
+配置包已加载，切换配置包需要重启程序。	A profile is already loaded. Changing profile requires a restart.
+不能抑制 {0}：航班尚未通报。	Cannot inhibit {0}: the flight has not been announced.
+修改未同步到 FSD，已恢复原值：{0}	The change was not synchronised to FSD and has been reverted: {0}
+CFL 格式无效：{0}	Invalid CFL format: {0}
+不是离散编码。	Not a discrete code.
+该编码已分配给其他航班。	That code is already assigned to another flight.
+无效的 文件夹/地图 名称	Invalid folder/map name
+席位 {0}：{1}	Position {0}: {1}
+请先连接网络并选择发射频率。	Connect to the network and select a transmit frequency first.
+频率文字发送失败。	Could not send text on the frequency.
+消息为空。	The message is empty.
+尚未连接网络。	Not connected to the network.
+尚未以管制员身份连线。	Not connected as a controller.
+需要监督员等级。	A supervisor rating is required.
+消息发送失败：{0}	Could not send the message: {0}
+已读取 {0}	Read {0}
+无法导入 {0}：{1}	Could not import {0}: {1}
+无法导入旧插件目录 {0}：{1}	Could not import the legacy plugin folder {0}: {1}
+旧插件源目录不能包含 CAN 私有目录。	The legacy plugin source folder cannot contain the CAN private folder.
+已重新索引 {0}，保留已有的私有配置。	Re-indexed {0} and kept the existing private configuration.
+来源配置已更新，保留 CAN 的修改：{0}	The source configuration was updated. CAN's changes were kept: {0}
+私有插件目录中有重解析点：{0}	The private plugin folder contains a reparse point: {0}
+插件缓存路径超出私有目录。	The plugin cache path is outside the private folder.
+原版固定监听 7673 和 7674，插件没有独立端口设置	the original always listens on 7673 and 7674, and the plugin has no port setting
+原版 Stream Deck 固定监听 18084	the original Stream Deck plugin always listens on 18084
+原版外部窗口服务固定监听 5300	the original external window service always listens on 5300
+启动时会移动原版布局文件并删除旧布局目录	it moves the original layout files and deletes the old layout folder at startup
+固定写入原版 Documents 下的 rotations.json	it always writes to rotations.json in the original Documents folder
+固定写入原版 RadarSwitcherPresets，并依赖原版内部窗口方法	it always writes to the original RadarSwitcherPresets and depends on internal window methods of the original
+固定写入原版 VCH 的状态、设置与日志	it always writes to the original VCH state, settings and logs
+固定写入原版地面窗口的设置与历史记录	it always writes to the original ground window settings and history
+固定向原版 ccc Files 目录写入日志	it always writes logs to the original files folder
+会更新同一 Discord 在线状态并写入原版日志	it updates the same Discord status and writes to the original log
+已跳过 {0}：{1}。	Skipped {0}: {1}.
+已跳过重复项 {0}，优先使用先发现的版本。	Skipped duplicate {0}. The first version found is used.
+；依赖原版内部方法的功能可能不可用	; features that depend on internal methods of the original may not work
+已加载 {0}（{1}）{2}	Loaded {0} ({1}){2}
+无法加载 {0}：{1}	Could not load {0}: {1}
+无法加载插件依赖 {0}：{1}	Could not load plugin dependency {0}: {1}
+插件 {0} {1} 出错：{2}	Plugin {0} {1} error: {2}
+边界 {0}：{1}	Boundary {0}: {1}
+空域体 {0}：{1}	Volume {0}: {1}
+扇区 {0}：{1}	Sector {0}: {1}
+无效的应答机编码：{0}	Invalid squawk code: {0}
+请输入席位呼号或频率。	Enter a position callsign or frequency.
+频率无效，应为 118.000~136.990。	Invalid frequency. It must be 118.000 to 136.990.
+找不到席位 {0}，请填写频率。	Position {0} was not found. Enter the frequency.
+{0} 已在频率列表里。	{0} is already in the frequency list.
+最多只能有 {0} 个频率	At most {0} frequencies are allowed
+S  公制	S  Metric
+FT 英制	FT Feet
+公制高度层	Metric levels
+语言 / Language	=
+起飞 {0}	Departure {0}
+到达 {0}	Arrival {0}
+信标 {0}	Beacon {0}
+; 自定义无线电呼号：每行 代码=英文/中文，优先于 ICAO_Airlines.txt，存盘后几秒内生效。\n; 只写英文或只写中文也可以；等号后面留空则不显示。分号开头的行是说明，不起作用。\n; 例：\n;CCA=AIR CHINA/国航\n;ABC=MY AIRLINE/我的航空\n	=
+CAN ID 或密码不正确。	Incorrect CAN ID or password.
+尝试次数过多，请 {0} 分钟后再试。	Too many attempts. Try again in {0} min.
+尝试次数过多，请稍后再试。	Too many attempts. Try again later.
+这个账号不能连接网络（已关闭或被停用）。	This account cannot connect to the network (closed or disabled).
+扇区包里没有配置包。	The sector package contains no profiles.
+新版扇区包里没有 {0}。	The new sector package does not contain {0}.
+只能卸载从服务器安装的配置包。	Only profiles installed from the server can be uninstalled.
+扇区包里有不正常的路径。	The sector package contains an invalid path.
+扇区包解压后过大。	The sector package is too large when extracted.
+鼠标左键	Left mouse button
+鼠标右键	Right mouse button
+鼠标中键	Middle mouse button
+鼠标侧键 1	Mouse side button 1
+鼠标侧键 2	Mouse side button 2
+按键设置	Key Settings
+雷达左上角的比例尺；右键或中键点它可移动位置	Scale marker at the top left of the radar. Right- or middle-click it to move it
+按键…	Keys…
+自由文本…	Free text…
+直飞	Direct to
+已飞过 {0}，不能直飞。	Already past {0}. Direct is not possible.
+由 {0} 跟踪，不能修改	Tracked by {0}. Cannot be changed
+当前不能修改标牌	The label cannot be changed now
+管制范围内没有离场航班。	No departures in your control area.
+PTT 按键设置后立即生效。内话 PTT（PTT 3 / 4）和其他按键在 设置 → 按键 里。	PTT keys take effect immediately. Intercom PTT (PTT 3 / 4) and other keys are in Settings → Keys.
+请按下要使用的键或鼠标键，Esc 取消。	Press the key or mouse button to use, or Esc to cancel.
+请按键或鼠标键…	Press a key or button…
+鼠标右键用于雷达平移和标牌菜单，要和 Shift / Ctrl / Alt 一起按才能作为命令按键。	The right mouse button pans the radar and opens label menus. Hold Shift / Ctrl / Alt with it to use it as a command key.
+正在查询服务器…	Querying the server…
+全部安装	Install all
+暂时无法连接服务器，只能管理本机的配置包。	The server cannot be reached. Only profiles on this computer can be managed.
+服务器版本 {0}{1}	Server version {0}{1}
+全部更新	Update all
+已是最新	Up to date
+未安装	Not installed
+手动安装	Installed manually
+已安装 {0}，有新版	Installed {0}, update available
+已安装 {0}	Installed {0}
+安装	Install
+覆盖配置包	Overwrite Profiles
+{0} 是手动安装的，会换成服务器版本。改过的原有文件会被覆盖，CanPlugins 整个替换，另外添加的文件保留。继续吗？	{0}: installed manually and will be replaced with the server version. Changes to original files are overwritten, CanPlugins is replaced entirely, and files you added are kept. Continue?
+正在安装…	Installing…
+已安装 {0}。	Installed {0}.
+下载已中断，请重试。	The download was interrupted. Try again.
+安装失败：{0}	Installation failed: {0}
+卸载配置包	Uninstall Profile
+删除 {0} 和你放在它文件夹里的文件，以后更新也不再安装它。确定吗？	Delete {0} and any files you put in its folder? Future updates will not install it again.
+已卸载 {0}。	Uninstalled {0}.
+卸载失败：{0}	Uninstall failed: {0}
+账号服务器暂时连不上，{0} 的密码会在连线时验证。请选择本次使用的配置包：	The account server cannot be reached. The password for {0} will be checked when you connect. Select the profile to use:
+本机还没有配置包。请在“管理配置包…”里从服务器安装，或手动放到 {0}	There are no profiles on this computer. Install them from the server in "Manage profiles…", or put them in {0}
+配置包有新版 {0}，可在“管理配置包…”里更新。	Profile version {0} is available. Update in "Manage profiles…".
+PTT 鼠标键处理失败	PTT mouse button handling failed
+特小	Extra small
+小	Small
+大	Large
+特大	Extra large
+请先选中一架航迹，再点另一架。	Select a track first, then click the other one.
+{0} 和 {1} 都要有计划航路和雷达航迹。	{0} and {1} both need a flight plan route and a radar track.
+{0} 和 {1} 的航路之间没有 {2} 海里以内的部分。	The routes of {0} and {1} never come within {2} NM of each other.
+只有本席跟踪或无人跟踪的航班可以改航。	Only flights you track, or that nobody tracks, can be rerouted.
+前方没有可以接回的航路点。	There is no waypoint ahead to rejoin.
+航班已飞过所选的航路点，改航没有生效。	The flight has already passed the selected waypoint; the reroute was not applied.
+默认显示	Show by default
+{0} 分钟	{0} min
+{0} 海里	{0} NM
+全部航迹恢复默认	Reset all tracks to default
+呼号或航路点	Callsign or fix
+找不到 {0}。	{0} was not found.
+未能打开浏览器：{0}	Could not open the browser: {0}
+网页	Web pages
+请求休息没有发出：{0}	Break request was not sent: {0}
+查找…	Find…
+在线管制员、航班、航路点或机场；找到后以它为中心	Online controller, flight, fix or airport; the display centres on it
+航路探测	Route probe
+沿计划航路画出前方的一段；选中航迹后按 SRP 键单独开关	Draws the next part of the planned route; press the SRP key to toggle the selected track
+先选中一架，选距离，再点另一架；中键点时间文字删除	Select a track, choose a distance, then click the other track; middle-click a time label to remove
+先选中一架，再点另一架；中键点信息框删除	Select a track, then click the other one; middle-click the box to remove
+清除冲突区域和最接近点	Clear conflict areas and closest points
+添加文本	Add text
+左键修改，右键移动，中键删除	Left-click to edit, right-click to move, middle-click to delete
+添加经纬度点	Add lat/long point
+右键复制坐标，中键删除	Right-click to copy the coordinates, middle-click to delete
+清除经纬度点	Clear lat/long points
+标牌过滤…	Label filters…
+雷达上的管制员列表	Controller list on radar
+左键点席位打开私聊，右键移动位置	Left-click a position to chat, right-click to move the list
+地形高度	Terrain heights
+百英尺。第一次打开时从配置包给的地址下载数据	Hundreds of feet. Data is downloaded from the address in the profile the first time
+限制区…	Restricted areas…
+风分量计算…	Wind components…
+请求休息	Request break
+附近的席位会在雷达上的管制员列表里看到 **席位**	Nearby controllers see **position** in their radar controller list
+显示…	Display…
+AIS 请求…	METAR / ATIS request…
+在雷达上改航	Reroute on radar
+请机组联系我	Send contact me
+踢出…	Kick…
+快速标记…	Quick tag…
+去掉快速标记	Remove quick tag
+跟随全局	Follow global setting
+开	On
+“联系我”没有发出：{0}	Contact me was not sent: {0}
+短	Short
+长	Long
+标牌过滤	Label filters
+全部清除	Clear all
+高度（百英尺）	Level (100 ft)
+隐藏应答机 1	Hide squawks 1
+隐藏应答机 2	Hide squawks 2
+高度应为 1~3 位数字（百英尺）。	Levels must be 1 to 3 digits (hundreds of feet).
+高度下限应小于上限。	The lower level must be below the upper level.
+过滤	Filters
+踢出原因	Reason
+踢出失败：{0}	Kick failed: {0}
+踢出 {0}	Kick {0}
+正在请求…	Requesting…
+请求失败：{0}	Request failed: {0}
+没有收到回答。	No reply received.
+该席位没有 ATIS。	This position has no ATIS.
+应答机编码应为 4 位八进制数字，留空则自动分配。	Squawk codes must be 4 octal digits; leave blank to assign one automatically.
+只能标记没有飞行计划的雷达航迹。	Only radar tracks without a flight plan can be tagged.
+危险区	Danger areas
+上下限高度无效。	The altitude limits are not valid.
+生效时段应为 HHMM（UTC），全天写 H24。	Activation times must be HHMM (UTC), or H24 for all day.
+SELCAL 发送失败：{0}	SELCAL failed: {0}
+应答机过滤的结束编码小于开始编码。	The end code of the squawk filter is below the start code.
+应答机编码应为 2 位或 4 位八进制数字。	Squawk codes must be 2 or 4 octal digits.
+航迹为空。	The path is empty.
+呼号无效。	The callsign is not valid.
+请填写踢出原因。	Enter a reason for the kick.
+观察员不能发送“联系我”。	Observers cannot send contact me.
+一分钟内已经发过“联系我”。	Contact me was already sent within the last minute.
+SELCAL 编码无效。	The SELCAL code is not valid.
+呼号应为 2~10 位字母或数字。	Callsigns must be 2 to 10 letters or digits.
+区域至少要有三个点。	An area needs at least three points.
+限制区 {0} 无效：{1}	Restricted area {0} is not valid: {1}
+地形数据缺少 {0}	Terrain data is missing {0}
+地形数据的大小无效。	The terrain data size is not valid.
+当前配置包没有地形数据。	The current profile has no terrain data.
+地形数据 {0} 无法载入：{1}	Terrain data {0} could not be loaded: {1}
+压缩包里没有 {0} 文件。	The archive has no {0} file.
+配置包没有给出下载地址。	The profile does not give a download address.
+加入本机连接	Join local session
+本机另一个客户端已连线：共用它的 FSD 连接，不用密码	Another client on this computer is online: share its FSD connection, no password needed
+没能加入本机的连接，那个客户端可能已经断开。	Could not join the local session. The other client may have disconnected.
+本机另一个客户端已连线：共用它的 FSD 连接，不用再输入密码	Another client on this computer is online: share its FSD connection without entering the password again
+当前经本机另一个客户端联机，可见中心以那个客户端的为准，这里的修改不会发送。	Connected through another client on this computer. Its visibility centers are used; changes made here are not sent.
+语音由直接连线的那个客户端负责，请在那边收发	Voice runs in the client that is connected to the server. Use that one to talk and listen
+已通过本机另一个客户端连接	Connected through another client on this computer
+主进程不支持此操作，请确认几个客户端的版本相同。	The main client does not support this operation. Make sure all clients are the same version.
+无效的操作。	Invalid operation.
+网络已中断。	The network connection was lost.
+本机主进程已断开	The main client on this computer has disconnected
+本机主进程已断开。	The main client on this computer has disconnected.
+本机主进程没有响应。	The main client on this computer is not responding.

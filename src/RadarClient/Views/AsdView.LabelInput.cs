@@ -81,6 +81,7 @@ public partial class AsdView
             var t = hit.Track;
             switch (action)
             {
+                case Spot.Track_Select when PickPair(t): break;
                 case Spot.Track_Select:
                     if (IsGround) MMI.SelectOrDeselectGroundTrack(t); else MMI.SelectOrDeselectTrack(t);
                     break;

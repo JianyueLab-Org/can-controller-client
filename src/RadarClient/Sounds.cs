@@ -72,6 +72,9 @@ public static class Sounds
 /// <summary>客户端自己的设置（设置 → 常规、进程单等），存 client-settings.json。</summary>
 public sealed class ClientSettings
 {
+    /// <summary>界面语言：zh 中文，en English（见 <see cref="Lang"/>）。</summary>
+    public string Language { get; set; } = "zh";
+
     public bool SoundsEnabled { get; set; } = true;
     public bool HandoffSounds { get; set; } = true;
     public bool AtcChatSound { get; set; } = true;
@@ -119,6 +122,9 @@ public sealed class ClientSettings
     /// <summary>各进程单窗口上次的位置（屏幕像素）和大小，键同 OpenWindow 的窗口名。</summary>
     public Dictionary<string, WindowPlacement> StripWindows { get; set; } = new();
     public sealed record WindowPlacement(int X, int Y, double Width, double Height);
+
+    /// <summary>雷达显示和窗口位置。</summary>
+    public DisplayState Display { get; set; } = new();
 
     /// <summary>地面窗口机场输入框的历史，最新在前（GroundAirportBox，最多 15 个）。</summary>
     public List<string> GroundAirports { get; set; } = new();

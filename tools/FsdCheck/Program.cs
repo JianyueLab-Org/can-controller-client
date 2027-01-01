@@ -82,6 +82,35 @@ using (var peer = await listener.AcceptTcpClientAsync(token))
     }
     await writer.WriteLineAsync("$PISERVER:TEST_TWR:12345");
     await Expect("$POTEST_TWR:SERVER:12345");
+    // 请求休息、查询别的席位的 ATIS、踢出（等级不够不发）
+    var resting = new TaskCompletionSource<(string, bool)>();
+    var info = new TaskCompletionSource<(string, string[])>();
+    void OnBreak(string from, bool on) => resting.TrySetResult((from, on));
+    void OnAtis(string from, string[] body) => info.TrySetResult((from, body));
+    CanFsd.BreakRequestChanged += OnBreak;
+    CanFsd.AtisReceived += OnAtis;
+    await writer.WriteLineAsync("$CQOTHER_TWR:@94835:BY");
+    Check(await resting.Task.WaitAsync(token) == ("OTHER_TWR", true), "break request received");
+    await CanFsd.SendBreakRequestAsync(true);
+    await Expect("$CQTEST_TWR:@94835:BY");
+    await CanFsd.SendBreakRequestAsync(false);
+    await Expect("$CQTEST_TWR:@94835:HI");
+    await writer.WriteLineAsync("$CROTHER_TWR:TEST_TWR:ATIS:E:1"); // 没有问过的不收
+    await writer.WriteLineAsync("$PISERVER:TEST_TWR:67890"); // 等上一行处理完再问
+    await Expect("$POTEST_TWR:SERVER:67890");
+    await CanFsd.RequestAtisAsync("other_twr");
+    await Expect("$CQTEST_TWR:OTHER_TWR:ATIS");
+    await writer.WriteLineAsync("$CROTHER_TWR:TEST_TWR:ATIS:T:信息 A: 18L");
+    await writer.WriteLineAsync("$CROTHER_TWR:TEST_TWR:ATIS:Z:0900z");
+    await writer.WriteLineAsync("$CROTHER_TWR:TEST_TWR:ATIS:T:QNH 1013");
+    await writer.WriteLineAsync("$CROTHER_TWR:TEST_TWR:ATIS:E:3");
+    var (atisFrom, atisLines) = await info.Task.WaitAsync(token);
+    Check(atisFrom == "OTHER_TWR" && atisLines.SequenceEqual(["信息 A: 18L", "QNH 1013"]), "ATIS lines");
+    CanFsd.BreakRequestChanged -= OnBreak;
+    CanFsd.AtisReceived -= OnAtis;
+    bool refusedKill = false;
+    try { await CanFsd.SendKillAsync("TEST0123", "原因"); } catch (InvalidOperationException) { refusedKill = true; }
+    Check(refusedKill, "kill needs supervisor");
     CanFsd.UpdatePosition(40, 32, 120, 124.450m);
     await Expect("%TEST_TWR:24450:4:40:4:32.00000:120.00000:0");
     // 广播计划可能先于首个 @ 到达。后面只有缺少计划的航班应产生查询。
@@ -165,6 +194,18 @@ using (var peer = await listener.AcceptTcpClientAsync(token))
     Check(await reader.ReadLineAsync(token) == "#TMTEST_OBS:OTHER_TWR:hi", "observer private message, nothing sent before");
     await CanFsd.SendTextAsync("@49999", "hi");
     Check(await reader.ReadLineAsync(token) == "#TMTEST_OBS:@49999:hi", "observer ATC channel");
+    await CanFsd.DisconnectAsync().WaitAsync(token);
+}
+// 监督员踢出：原因合成一行
+connecting = CanFsd.ConnectAsync(login with { Rating = 11 }, password, port);
+using (var peer = await listener.AcceptTcpClientAsync(token))
+{
+    using var reader = new StreamReader(peer.GetStream(), utf8, leaveOpen: true);
+    for (int n = 0; n < 3; n++) await reader.ReadLineAsync(token);
+    await peer.GetStream().WriteAsync(utf8.GetBytes("$CRSERVER:TEST_TWR:CAPS:ATCINFO=1\r\n"), token);
+    await connecting.WaitAsync(token);
+    await CanFsd.SendKillAsync("TEST0123", "不听指挥\r\n$!!TEST_TWR:OTHER");
+    Check(await reader.ReadLineAsync(token) == "$!!TEST_TWR:TEST0123:不听指挥 $!!TEST_TWR:OTHER", "kill request");
     await CanFsd.DisconnectAsync().WaitAsync(token);
 }
 await LocalCheck.RunAsync(login, password);

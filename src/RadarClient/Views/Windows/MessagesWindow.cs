@@ -14,7 +14,7 @@ namespace RadarClient.Views.Windows;
 /// <summary>
 /// 消息窗口，照 CRC Messages Area（MessagesAreaContent / MainTabView / ChatTabView）：
 /// 上方一排标签（选中高亮、有新消息用 Info 色、私聊页带关闭 ×），下方消息（“[HH:mm:ss] 内容”，按类型着色），
-/// 最下面命令行（等宽字体）；外观用主题令牌，与其他子窗口一致；主页命令行左边是已选航空器框。Ctrl+Tab / Ctrl+Shift+Tab 切换，Ctrl+W 关闭私聊页。
+/// 最下面命令行（等宽字体）；外观用主题令牌，与其他子窗口一致；主页命令行左边是已选航空器框（跟随雷达 / 进程单上选中的航班，没选中为空）。Ctrl+Tab / Ctrl+Shift+Tab 切换，Ctrl+W 关闭私聊页。
 /// 标题同 CRC：“消息 - 已连线：呼号” / “消息 - 未连线”。数据在 <see cref="MessageCenter"/>，关掉窗口不丢。
 /// </summary>
 public sealed class MessagesWindow : CrcToolWindow, IHostWindow
@@ -59,6 +59,7 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         MessageCenter.SelectedAircraftChanged += OnAircraftChanged;
         CanFsd.StateChanged += OnConnection;
         ClientSettings.Applied += ApplySettings;
+        Lang.Changed += OnLanguage;
         Opened += (_, _) => { MessageCenter.WindowShown(); FocusCommandLine(); };
         Activated += (_, _) => FocusCommandLine();
         Closed += (_, _) =>
@@ -70,6 +71,7 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
             MessageCenter.SelectedAircraftChanged -= OnAircraftChanged;
             CanFsd.StateChanged -= OnConnection;
             ClientSettings.Applied -= ApplySettings;
+            Lang.Changed -= OnLanguage;
         };
         ApplySettings();
         UpdateTitle();
@@ -88,6 +90,8 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
         _selectKey = Enum.TryParse<Key>(ClientSettings.Current.AircraftSelectKey, out var key) && key != Key.None ? key : Key.Tab;
         ToolTip.SetTip(_aircraftBox, $"已选航空器（{new KeyBinding(_selectKey, KeyModifiers.None)} 选择，Esc 清除）");
     }
+
+    private void OnLanguage() { if (_shown != null) Render(_shown); }
 
     private void OnConnection() => Dispatcher.UIThread.Post(UpdateTitle);
 
@@ -182,7 +186,9 @@ public sealed class MessagesWindow : CrcToolWindow, IHostWindow
     {
         var inlines = _text.Inlines!;
         if (inlines.Count > 0) inlines.Add(new LineBreak());
-        inlines.Add(new Run($"[{e.Time:HH:mm:ss}] {e.Text}") { Foreground = e.Brush });
+        // 只翻译程序自己的提示，收发的消息原样显示
+        bool own = e.Type is CrcMessageType.Error || e.Type is CrcMessageType.Info && !e.Text.StartsWith("Private message", StringComparison.Ordinal);
+        inlines.Add(new Run($"[{e.Time:HH:mm:ss}] {(own ? Lang.T(e.Text) : e.Text)}") { Foreground = e.Brush });
     }
 
     private void ScrollToEnd() => Dispatcher.UIThread.Post(() => _scroll.ScrollToEnd(), DispatcherPriority.Background);

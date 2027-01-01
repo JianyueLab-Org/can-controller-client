@@ -133,15 +133,7 @@ public static class RouteParser
         int next = NextOnRoute(fixes.Select(f => (f.Name, f.Location)).ToList(), here, heading, onGround: false);
 
         var flown = fixes[next - 1];
-        var before = new List<string>();
-        if (flown.Part == Part.Route)
-        {
-            before.AddRange(tokens.Take(flown.Token + 1));
-            if (flown.MidAirway) before.Add(flown.Name);
-        }
-        else if (flown.Part is Part.Star or Part.Destination) before.AddRange(tokens);
-        // 上一次直飞留下的位置点不累积
-        while (before.Count > 0 && (before[^1] == "DCT" || TryCoordinate(before[^1], out _))) before.RemoveAt(before.Count - 1);
+        var before = Before(flown, tokens);
         if (flown.Part is Part.Departure or Part.Sid) head = fdr.DepartureRunway is { } runway ? fdr.DepAirport + "/" + runway.Name : "";
         string destination = fdr.ArrivalRunway is { } landing ? fdr.DesAirport + "/" + landing.Name : "";
 
@@ -150,20 +142,94 @@ public static class RouteParser
         {
             var to = fixes[i];
             if (to.Part == Part.Departure || to.Part == Part.Sid && i != lastSid || Conversions.CalculateDistance(here, to.Location) < 0.5) continue;
-            var after = to.Part switch
-            {
-                Part.Route when to.MidAirway => tokens.Skip(to.Token).Prepend(to.Name),
-                Part.Route => tokens.Skip(to.Token),
-                Part.Sid => tokens.Prepend(to.Name),
-                Part.Star => new[] { to.Name },
-                _ => Enumerable.Empty<string>()
-            };
-            var route = before.Prepend(head).Append(PlanPosition(here)).Append("DCT").Concat(after)
+            var route = before.Prepend(head).Append(PlanPosition(here)).Append("DCT").Concat(After(to, tokens))
                 .Append(to.Part == Part.Destination ? destination : tail);
             options.Add((to.Name, string.Join(" ", route.Where(t => t.Length > 0))));
         }
         return options;
     }
+
+    /// <summary>航路文字里飞到 <paramref name="flown"/> 为止的部分；上一次直飞留下的位置点不累积。</summary>
+    private static List<string> Before(Fix flown, List<string> tokens, bool dropPositions = true)
+    {
+        var before = new List<string>();
+        if (flown.Part == Part.Route)
+        {
+            before.AddRange(tokens.Take(flown.Token + 1));
+            if (flown.MidAirway) before.Add(flown.Name);
+        }
+        else if (flown.Part is Part.Star or Part.Destination) before.AddRange(tokens);
+        while (dropPositions && before.Count > 0 && (before[^1] == "DCT" || TryCoordinate(before[^1], out _))) before.RemoveAt(before.Count - 1);
+        return before;
+    }
+
+    /// <summary>航路文字里从 <paramref name="to"/> 开始的部分。</summary>
+    private static IEnumerable<string> After(Fix to, List<string> tokens) => to.Part switch
+    {
+        Part.Route when to.MidAirway => tokens.Skip(to.Token).Prepend(to.Name),
+        Part.Route => tokens.Skip(to.Token),
+        Part.Sid => tokens.Prepend(to.Name),
+        Part.Star => new[] { to.Name },
+        _ => Enumerable.Empty<string>()
+    };
+
+    /// <summary>
+    /// 在雷达上改航（vatSys StartGraphicReroute）时可以接回的点：前方的航路点，可直飞的规则同 <see cref="DirectOptions"/>。
+    /// CanStart = 也可以从这个点开始改（航路上的点和离场程序最后一点；进场程序中间的点航路文字写不出）。
+    /// </summary>
+    public static List<(string Name, Coordinate Location, bool CanStart)> RerouteFixes(FDP2.FDR fdr, Coordinate here, double heading)
+    {
+        var fixes = ParseRoute(fdr, procedures: true).Fixes;
+        if (fixes.Count < 2) return new();
+        int next = NextOnRoute(fixes.Select(f => (f.Name, f.Location)).ToList(), here, heading, onGround: false);
+        int lastSid = fixes.FindLastIndex(f => f.Part == Part.Sid);
+        return fixes.Select((f, i) => (Fix: f, Index: i))
+            .Where(x => x.Index >= next && x.Fix.Part != Part.Departure && (x.Fix.Part != Part.Sid || x.Index == lastSid))
+            .Select(x => (x.Fix.Name, x.Fix.Location, x.Fix.Part is Part.Route or Part.Sid)).ToList();
+    }
+
+    /// <summary>
+    /// 改航后的航路文字：从当前位置（from = null）或航路点 from 起，依次直飞 via，在 to 接回原航路。接不上（航班已飞过这些点）时为 null。
+    /// </summary>
+    public static string Reroute(FDP2.FDR fdr, Coordinate here, double heading, string from, IReadOnlyList<(string Name, Coordinate Location)> via, string to)
+    {
+        var ahead = RerouteFixes(fdr, here, heading);
+        if (!ahead.Any(f => f.Name == to) || from != null && !ahead.Any(f => f.Name == from && f.CanStart)) return null;
+        var (fixes, tokens, head, tail) = ParseRoute(fdr, procedures: true);
+        int next = NextOnRoute(fixes.Select(f => (f.Name, f.Location)).ToList(), here, heading, onGround: false);
+        int start = from == null ? next - 1 : fixes.FindIndex(next, f => f.Name == from);
+        int end = fixes.FindIndex(start + 1, f => f.Name == to);
+        if (end < 0) return null;
+        List<string> before;
+        Coordinate last;
+        if (from == null)
+        {
+            before = Before(fixes[start], tokens);
+            if (fixes[start].Part is Part.Departure or Part.Sid) head = fdr.DepartureRunway is { } runway ? fdr.DepAirport + "/" + runway.Name : "";
+            before.Add(PlanPosition(here));
+            last = here;
+        }
+        else
+        {
+            before = Before(fixes[start], tokens, dropPositions: false); // 起点本身可能就是经纬度点
+            if (fixes[start].Part == Part.Sid) before.Add(from);
+            last = fixes[start].Location;
+        }
+        foreach (var (name, location) in via)
+        {
+            before.Add("DCT");
+            before.Add(PlanName(name, location, last));
+            last = location;
+        }
+        before.Add("DCT");
+        if (fixes[end].Part == Part.Destination) tail = fdr.ArrivalRunway is { } landing ? fdr.DesAirport + "/" + landing.Name : "";
+        return string.Join(" ", before.Prepend(head).Concat(After(fixes[end], tokens)).Append(tail).Where(t => t.Length > 0));
+    }
+
+    /// <summary>点名在 near 附近能唯一解析回这个位置时用点名，否则写经纬度。</summary>
+    private static string PlanName(string name, Coordinate location, Coordinate near) =>
+        !string.IsNullOrEmpty(name) && Airspace2.GetAirway(name) == null && Airspace2.GetIntersection(name, near) is { } fix
+            && Conversions.CalculateDistance(fix.LatLong, location) < 1 ? name : PlanPosition(location);
 
     /// <summary>计划航路里的经纬度点，精确到分，如 3959N11630E（先取整到分再拆，不会出现 60 分）。</summary>
     private static string PlanPosition(Coordinate c)

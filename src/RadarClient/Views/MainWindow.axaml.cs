@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -27,7 +28,11 @@ public partial class MainWindow : Window
         AsdView.AttachWindowKeys(this, Asd);
         NiriFloating.Apply(this);
 
-        Asd.RangeChanged += (_, _) => Vm.RangeText = Asd.Range.ToString();
+        InitializeTools();
+        DisplayState.TrackPlacement(this, "MainWindow");
+        if (ClientSettings.Current.Display.MainMaximized) WindowState = WindowState.Maximized;
+
+        Asd.RangeChanged += (_, _) => Vm.RangeText = Asd.RangeText;
         Asd.StatusChanged += (_, s) => Vm.StatusText = s;
 
         // 错误同时写入日志文件（每次启动重写），便于排查配置包与插件问题
@@ -63,8 +68,9 @@ public partial class MainWindow : Window
         _trafficTimer.Tick += (_, _) => UpdateTraffic();
         Windows.StripBoard.SettingsChanged += BuildStripMenu;
         BuildStripMenu();
-        AddTrackOptions(HistoryMenu, 9, MMI.HistoryDots, "点", n => MMI.HistoryDots = n);
-        AddTrackOptions(VectorMenu, 15, MMI.VelocityVectors, "分钟", n => MMI.VelocityVectors = n);
+        AddTrackOptions(HistoryMenu, 9, MMI.HistoryDots, "点", n => { MMI.HistoryDots = n; DisplayState.Remember(); });
+        AddTrackOptions(VectorMenu, 15, MMI.VelocityVectors, "分钟", n => { MMI.VelocityVectors = n; DisplayState.Remember(); });
+        (ExtendedMenu.IsChecked, SharedMenu.IsChecked) = (MMI.ExtendedLabels, MMI.SharedLabels);
     }
 
     protected override async void OnOpened(EventArgs e)
@@ -153,8 +159,10 @@ public partial class MainWindow : Window
         Asd.OnProfileLoaded();
         BuildPositionsMenu();
         BuildMapsMenu();
-        // vatSys 启动后载入上次的席位；这里先取第一个 ASD 席位
-        LoadPosition(LogicalPositions.Positions.Where(p => p.Type == LogicalPositions.PositionTypes.ASD).OrderBy(p => p.Name).FirstOrDefault());
+        // 同 vatSys，载入上次的席位；换了配置包或没有这个席位时取第一个 ASD 席位
+        var positions = LogicalPositions.Positions.Where(p => p.Type == LogicalPositions.PositionTypes.ASD).OrderBy(p => p.Name).ToList();
+        LoadPosition(positions.Find(p => p.Name == ClientSettings.Current.Display.Position) ?? positions.FirstOrDefault());
+        OnToolsProfileLoaded();
         LoadPlugins();
         foreach (var t in Traffic.Tracks)
         {
@@ -199,7 +207,7 @@ public partial class MainWindow : Window
         MMI.MainASDCentre = Asd.DisplayCentre;
         Traffic.SetPosition(position);
         Vm.PositionName = PositionText();
-        Vm.RangeText = Asd.Range.ToString();
+        Vm.RangeText = Asd.RangeText;
     }
 
     /// <summary>地图 → 可见范围圈：在雷达上画中心和可见范围圈（勾选保持显示）。</summary>
@@ -262,6 +270,7 @@ public partial class MainWindow : Window
             CanFsd.UpdateSecondaryCenters(centres.Skip(1).Select(c => (c.Latitude, c.Longitude)).ToList());
         }
         Asd.ShowWeather = ClientSettings.Current.ShowRangeWeather;
+        if (RestrictedAreas.Tick(DateTime.UtcNow)) RedrawAsd();
         Asd.UpdateWeather();
         Vm.Frequency = FrequencyText();
         if (Telephony.Refresh()) Windows.StripBoard.Notify(); // 呼号表改过：进程单重画
@@ -311,6 +320,8 @@ public partial class MainWindow : Window
             _closeConfirmed = true;
         }
         _shuttingDown = true;
+        ClientSettings.Current.Display.MainMaximized = WindowState == WindowState.Maximized;
+        ClientSettings.Current.Save();
         try
         {
             _trafficTimer.Stop();
@@ -357,6 +368,7 @@ public partial class MainWindow : Window
         if (sender == SharedMenu) SharedMenu.IsChecked = MMI.SharedLabels = !MMI.SharedLabels;
         if (sender == SsrMenu) SsrMenu.IsChecked = MMI.SSRAll = !MMI.SSRAll;
         if (sender == QuicklookAllMenu) QuicklookAllMenu.IsChecked = MMI.QuicklookAll = !MMI.QuicklookAll;
+        DisplayState.Remember();
         RedrawAsd();
     }
 
@@ -368,6 +380,7 @@ public partial class MainWindow : Window
         QuicklookAllMenu.InputGesture = Gesture("QuickLook");
         BrlMenu.InputGesture = Gesture("BRL");
         FillInhibitedMenu();
+        SyncToolChecks();
     }
 
     /// <summary>按键设置里该命令当前的按键，没有设置或设成鼠标键时不显示。</summary>
@@ -436,7 +449,12 @@ public partial class MainWindow : Window
     private MenuItem PositionItem(VPosition p)
     {
         var item = new MenuItem { Header = MenuText(p.Name), Tag = p, ToggleType = MenuItemToggleType.Radio };
-        item.Click += (_, _) => LoadPosition(p);
+        item.Click += (_, _) =>
+        {
+            LoadPosition(p);
+            ClientSettings.Current.Display.Position = p.Name;
+            ClientSettings.Current.Save();
+        };
         return item;
     }
 
@@ -512,6 +530,13 @@ public partial class MainWindow : Window
     /// <summary>按类名打开仿 vatSys 子窗口（子窗口之间互相打开用，如 VSCS 的“设备”）。</summary>
     public void OpenWindowByName(string name) => OpenWindow(name);
 
+    /// <summary>打开（或激活）窗口并返回它，用来接着填内容。</summary>
+    internal Window? OpenNamed(string name)
+    {
+        OpenWindow(name);
+        return _openWindows.GetValueOrDefault(name);
+    }
+
     /// <summary>子窗口的名称（OpenWindowByName 用的名称，如 ASMGCSWindow、StripWindow/…），不是本窗口打开的返回 null。</summary>
     public string? ChildWindowName(Window window) => _openWindows.FirstOrDefault(p => p.Value == window).Key;
 
@@ -576,6 +601,7 @@ public partial class MainWindow : Window
             window.Content = null;
             window.Content = new Panel { Children = { content, new ResizeGrips() } };
         }
+        if (window is not Windows.StripWindow) DisplayState.TrackPlacement(window, name);
         window.Closed += (_, _) => _openWindows.Remove(name);
         _openWindows[name] = window;
         window.Show(this);
@@ -590,13 +616,13 @@ public partial class MainWindow : Window
     private void OnRangeKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter) return;
-        if (int.TryParse(RangeBox.Text, out var range)) Asd.SetZoom(range, setExact: true);
-        Vm.RangeText = Asd.Range.ToString();
+        if (double.TryParse(RangeBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var range) && range > 0) Asd.SetZoom(range, setExact: true);
+        Vm.RangeText = Asd.RangeText;
         Asd.Focus();
         e.Handled = true;
     }
 
-    private void OnRangeLostFocus(object? sender, RoutedEventArgs e) => Vm.RangeText = Asd.Range.ToString();
+    private void OnRangeLostFocus(object? sender, RoutedEventArgs e) => Vm.RangeText = Asd.RangeText;
 
     // ---------- 窗口 ----------
 
