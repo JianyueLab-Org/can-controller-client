@@ -96,6 +96,8 @@ public sealed class VoiceEngine
     public async Task ConnectAsync()
     {
         if (IsConnected || IsConnecting) return;
+        // 多开只共享 FSD：同一账号不能连两次语音，话音都走主进程
+        if (CanFsd.IsLinked) { VoiceHost.SetStatus("语音由直接连线的那个客户端负责，请在那边收发"); return; }
         if (!Network.IsConnected) { VoiceHost.SetStatus("请先连线 FSD，语音用同一个 CAN 账号"); return; }
         if (string.IsNullOrEmpty(_cid) || string.IsNullOrEmpty(_password)) { VoiceHost.SetStatus("没有本次登录的账号，请重新连线"); return; }
         if (!Available) { VoiceHost.SetStatus("找不到语音引擎（Voice/can-voice），语音不可用"); return; }

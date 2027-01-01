@@ -26,6 +26,8 @@
       <DockPanel Margin="0,17,0,0">
       <Button Name="LanguageButton" DockPanel.Dock="Left" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="5">
+        <Button Name="JoinButton" Content="加入本机连接" IsVisible="False"
+                ToolTip.Tip="本机另一个客户端已连线：共用它的 FSD 连接，不用再输入密码" />
         <Button Classes="primary" Name="LoginButton" Content="登录" IsDefault="True" MinWidth="72" />
         <Button Name="CancelButton" Content="退出" IsCancel="True" MinWidth="72" />
       </StackPanel>

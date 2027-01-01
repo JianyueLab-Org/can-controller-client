@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using vatsys;
@@ -96,12 +97,20 @@ public partial class AsdView
     // 画出来的范围（点击判断用）；拖动时鼠标相对文字左上角的偏移
     private Rect _weatherRect;
     private Vector? _weatherGrab;
+    // 右键单击拿起（同比例尺）：跟随鼠标，再按右键放下、中键取消；_weatherStart 是拿起前的位置
+    private bool _weatherPicked;
+    private Point _weatherStart;
+    // 每个机场一行的范围、鼠标所在的行（行尾显示 ×）、列表下面的 +
+    private readonly List<(string Icao, Rect Row, Rect Delete)> _weatherRows = new();
+    private string? _weatherHover;
+    private Rect _weatherAdd;
 
     private bool HitWeather(Point p) => ShowWeather && _weatherRect.Contains(p);
 
     private void BeginWeatherMove(Point down)
     {
         _weatherGrab = down - _weatherRect.Position;
+        _weatherStart = new Point(ClientSettings.Current.WeatherX, ClientSettings.Current.WeatherY);
         BeginInteractiveFunction();
     }
 
@@ -116,8 +125,74 @@ public partial class AsdView
     private void EndWeatherMove()
     {
         _weatherGrab = null;
+        _weatherPicked = false;
         EndInteractiveFunction();
         ClientSettings.Current.Save();
+        InvalidateVisual();
+    }
+
+    /// <summary>取天气并重画，主窗口每秒调用；增删机场后也调用。</summary>
+    public void UpdateWeather()
+    {
+        var s = ClientSettings.Current;
+        if (RangeWeather.Tick(ShowWeather, DateTime.UtcNow, s.WeatherAdded, s.WeatherHidden)) InvalidateVisual();
+    }
+
+    /// <summary>天气上的点击：放下 / 取消移动，左键点 × 删除该机场、点 + 添加机场。</summary>
+    private bool HandleWeatherPress(PointerPressedEventArgs e, Point p)
+    {
+        var kind = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+        if (_weatherPicked)
+        {
+            if (kind == PointerUpdateKind.MiddleButtonPressed)
+                (ClientSettings.Current.WeatherX, ClientSettings.Current.WeatherY) = (_weatherStart.X, _weatherStart.Y);
+            if (kind is PointerUpdateKind.MiddleButtonPressed or PointerUpdateKind.RightButtonPressed) EndWeatherMove();
+            return e.Handled = true;
+        }
+        if (kind != PointerUpdateKind.LeftButtonPressed || !HitWeather(p)) return false;
+        if (_weatherAdd.Contains(p))
+        {
+            OpenWeatherInput(e);
+            return e.Handled = true;
+        }
+        if (_weatherRows.FirstOrDefault(r => r.Delete.Contains(p)).Icao is not { } icao) return false;
+        var s = ClientSettings.Current;
+        s.WeatherAdded.Remove(icao);
+        if (!s.WeatherHidden.Contains(icao)) s.WeatherHidden.Add(icao);
+        s.Save();
+        UpdateWeather();
+        return e.Handled = true;
+    }
+
+    /// <summary>+：输入 ICAO 后回车添加，Esc 或点别处取消。删掉过的机场也这样加回来。</summary>
+    private void OpenWeatherInput(PointerPressedEventArgs e)
+    {
+        var box = new TextBox { Width = 90, MaxLength = 4, PlaceholderText = "ICAO" };
+        var flyout = new Flyout { Content = box };
+        flyout.Opened += (_, _) => box.Focus();
+        box.KeyDown += (_, k) =>
+        {
+            if (k.Key == Key.Escape) { flyout.Hide(); k.Handled = true; return; }
+            if (k.Key != Key.Enter) return;
+            k.Handled = true;
+            var icao = (box.Text ?? "").Trim().ToUpperInvariant();
+            if (icao.Length != 4 || !icao.All(char.IsAsciiLetterOrDigit)) { box.SelectAll(); return; }
+            var s = ClientSettings.Current;
+            s.WeatherHidden.Remove(icao);
+            if (!s.WeatherAdded.Contains(icao)) s.WeatherAdded.Add(icao);
+            s.Save();
+            RangeWeather.Want(icao);
+            UpdateWeather();
+            flyout.Hide();
+        };
+        flyout.ShowAt(this, showAtPointer: true);
+    }
+
+    private void HoverWeather(Point p)
+    {
+        var hover = ShowWeather ? _weatherRows.FirstOrDefault(r => r.Row.Contains(p)).Icao : null;
+        if (hover == _weatherHover) return;
+        _weatherHover = hover;
         InvalidateVisual();
     }
 
@@ -127,23 +202,37 @@ public partial class AsdView
 
     private void PaintWeather(DrawingContext ctx)
     {
-        _weatherRect = default;
+        _weatherRect = _weatherAdd = default;
+        _weatherRows.Clear();
         var lines = RangeWeather.Lines;
-        if (!ShowWeather || lines.Count == 0) return;
+        if (!ShowWeather || !Network.IsConnected) return;
         var s = ClientSettings.Current;
         double scale = s.EffectiveWeatherFontSize / MapFontSize;
         var brush = new SolidColorBrush(C(_weatherGrab != null ? Colours.Identities.DynamicTools : Colours.Identities.StaticTools));
         double height = _mapFontHeight + 4;
         // 一列放不下就换列；风的长度不一，列宽按最长的一行
         int rows = Math.Max(5, (int)(Bounds.Height * 0.6 / (height * scale)));
-        int longest = lines.Max(l => l.Length), columns = (lines.Count + rows - 1) / rows;
-        double width = (longest + 2) * _mapFontWidth;
-        var size = new Size((columns * width - 2 * _mapFontWidth) * scale, Math.Min(rows, lines.Count) * height * scale);
+        // 每行末尾留两格给 ×，最下面一行是 +
+        int longest = lines.Select(l => l.Length).DefaultIfEmpty(0).Max(), columns = (lines.Count + rows - 1) / rows;
+        double width = (longest + 3) * _mapFontWidth;
+        var size = new Size(Math.Max(columns * width, 2 * _mapFontWidth) * scale, (Math.Min(rows, lines.Count) + 1) * height * scale);
         // 窗口变小时只在显示上收进画面，保存的位置不变
         _weatherRect = FitInside(new Rect(new Point(s.WeatherX, s.WeatherY), size));
         using (ctx.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(_weatherRect.X, _weatherRect.Y)))
+        {
+            Rect OnScreen(double x, double y, double w) => new(_weatherRect.X + x * scale, _weatherRect.Y + y * scale, w * scale, height * scale);
             for (int i = 0; i < lines.Count; i++)
-                DrawText(ctx, lines[i], new Point(i / rows * width, i % rows * height), brush);
+            {
+                double x = i / rows * width, y = i % rows * height, delete = x + (longest + 0.5) * _mapFontWidth;
+                var icao = lines[i].Split(' ')[0];
+                _weatherRows.Add((icao, OnScreen(x, y, width), OnScreen(delete, y, 2 * _mapFontWidth)));
+                DrawText(ctx, lines[i], new Point(x, y), brush);
+                if (icao == _weatherHover && _weatherGrab == null) DrawText(ctx, "×", new Point(delete + _mapFontWidth / 2, y), brush);
+            }
+            double bottom = Math.Min(rows, lines.Count) * height;
+            _weatherAdd = OnScreen(0, bottom, 2 * _mapFontWidth);
+            DrawText(ctx, "+", new Point(0, bottom), brush);
+        }
         if (_weatherGrab != null) ctx.DrawRectangle(new Pen(brush), _weatherRect.Inflate(3));
     }
 

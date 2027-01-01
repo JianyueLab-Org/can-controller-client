@@ -272,7 +272,9 @@ public partial class AsdView : Control
         var pt = e.GetCurrentPoint(this);
         var p = pt.Position;
         if (HandleVisPickPress(e, p)) return;
-        if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null && !BrlInteractive && HandleToolPress(e, p)) return;
+        bool idle = !_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null && !BrlInteractive;
+        if (idle && (_weatherPicked || !ToolInteractive) && HandleWeatherPress(e, p)) return;
+        if (idle && HandleToolPress(e, p)) return;
         if (!_scaleMoving && !_quickPan && !_rightPanning && HandleBrlPress(e, p)) return;
         // 设置 → 按键 里绑定的鼠标键优先于雷达原有的鼠标操作；正在拖动或移动标牌时除外
         if (!_scaleMoving && !_quickPan && !_rightPanning && _movingLabel is null)
@@ -341,10 +343,11 @@ public partial class AsdView : Control
         if (MoveTag(p)) { e.Handled = true; return; }
         if (_weatherGrab is { } grab)
         {
-            if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed) MoveWeather(p - grab);
+            if (_weatherPicked || e.GetCurrentPoint(this).Properties.IsRightButtonPressed) MoveWeather(p - grab);
             else EndWeatherMove();
             return;
         }
+        HoverWeather(p);
         if (_rightPending is { } down)
         {
             if (Math.Abs(p.X - down.X) <= DragThreshold && Math.Abs(p.Y - down.Y) <= DragThreshold) return;
@@ -392,7 +395,7 @@ public partial class AsdView : Control
         if (e.InitialPressMouseButton == MouseButton.Right)
         {
             // 未拖动：普通右键单击（Drag and Zoom 把按键交还 vatSys）。点在比例尺上则拿起比例尺；原生框选缩放已禁用
-            if (_weatherGrab != null) EndWeatherMove();
+            if (_weatherGrab != null && !_weatherPicked) EndWeatherMove();
             var click = _rightPanning ? null : _rightPending;
             _rightPending = null;
             if (_rightPanning)
@@ -406,6 +409,7 @@ public partial class AsdView : Control
             if (click is { } down)
             {
                 if (HitScaleMarker(down)) BeginScaleMove();
+                else if (HitWeather(down)) { BeginWeatherMove(down); _weatherPicked = true; InvalidateVisual(); }
                 else if (!RunSpot(down, MouseButton.Right)) OpenTagMenu(down);
             }
         }
@@ -450,6 +454,7 @@ public partial class AsdView : Control
     {
         base.OnPointerExited(e);
         if (_quickPan) EndQuickPan();
+        HoverWeather(new Point(-1, -1));
     }
 
     /// <summary>临时平移结束：回到按下中键时的中心（vatSys QuickPan）。</summary>

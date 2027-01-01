@@ -29,6 +29,13 @@ internal static class Program
             LiveApiScenarios.Run(live);
             return;
         }
+        // CAN_WEATHER_CHECK=<配置包目录>：只测机场天气（要载入真实配置包）
+        if (Environment.GetEnvironmentVariable("CAN_WEATHER_CHECK") is { Length: > 0 } weather)
+        {
+            AppBuilder.Configure<RadarClient.App>().UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+            WeatherScenarios.Run(weather);
+            return;
+        }
         // CAN_SHOT_PROFILE=<配置包目录>：用真实配置包画雷达显示工具并截图到 CAN_SHOT_DIR
         if (Environment.GetEnvironmentVariable("CAN_SHOT_PROFILE") is { Length: > 0 } profile)
         {

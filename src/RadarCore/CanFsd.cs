@@ -46,7 +46,7 @@ public static partial class CanFsd
 
     public static CanFsdState State { get { lock (Sync) return state; } }
     public static string Status { get { lock (Sync) return status; } }
-    public static CanFsdLogin Current { get { lock (Sync) return active?.Login; } }
+    public static CanFsdLogin Current { get { lock (Sync) return active?.Login ?? link?.Login; } }
 
     public static event Action StateChanged;
     public static event Action<CanFsdPilot> PilotUpdated;
@@ -119,7 +119,7 @@ public static partial class CanFsd
         Session session;
         lock (Sync)
         {
-            if (active != null) throw new InvalidOperationException("已有连接正在使用中。");
+            if (active != null || link != null) throw new InvalidOperationException("已有连接正在使用中。");
             active = session = new Session(login);
             state = CanFsdState.Connecting;
             status = "正在连接";
@@ -132,8 +132,9 @@ public static partial class CanFsd
     public static Task DisconnectAsync()
     {
         Session session;
-        lock (Sync) session = active;
-        return session?.StopAsync() ?? Task.CompletedTask;
+        LocalLink local;
+        lock (Sync) (session, local) = (active, link);
+        return session?.StopAsync() ?? local?.LeaveAsync() ?? Task.CompletedTask;
     }
 
     public static void UpdatePosition(int range, double latitude, double longitude, decimal frequency)
@@ -150,6 +151,7 @@ public static partial class CanFsd
             active.Login = active.Login with { Range = range, Latitude = latitude, Longitude = longitude, Frequency = frequency };
             active.WakePosition();
         }
+        loginChanged?.Invoke();
     }
 
     /// <summary>
@@ -187,29 +189,43 @@ public static partial class CanFsd
             active.Login = active.Login with { Frequency = values[0] };
             active.WakePosition();
         }
+        loginChanged?.Invoke();
     }
 
+    /// <summary>修改管制员信息。联机时停止修改 1 秒后主动发给服务器，不等它每 60 秒一次的查询。</summary>
     public static void UpdateControllerInfo(string info)
     {
         if (!ValidInfo(info)) throw new ArgumentException("管制员信息过长或含控制字符。");
+        if (Forward("info", info ?? "") is { } forwarded) { _ = Ignore(forwarded); return; }
         lock (Sync)
         {
-            if (active != null) active.Login = active.Login with { ControllerInfo = info };
+            if (active == null || active.Login.ControllerInfo == info) return;
+            active.Login = active.Login with { ControllerInfo = info };
+            if (state == CanFsdState.Connected) _ = active.PublishInfoAsync(active.Login);
         }
+        loginChanged?.Invoke();
+
+        static async Task Ignore(Task task) { try { await task.ConfigureAwait(false); } catch (InvalidOperationException) { } }
     }
 
-    public static Task SendTextAsync(string recipient, string message)
+    public static Task SendTextAsync(string recipient, string message) => SendTextAsync(recipient, message, null);
+
+    private static async Task SendTextAsync(string recipient, string message, object origin)
     {
         if (!ValidField(recipient) || string.IsNullOrWhiteSpace(message) || HasControl(message))
             throw new ArgumentException("文字消息的收件人或内容无效。");
+        if (Forward("text", recipient, message) is { } forwarded) { await forwarded.ConfigureAwait(false); return; }
+        Task sending;
         lock (Sync)
         {
             if (state != CanFsdState.Connected || active.Stopping) throw new InvalidOperationException("尚未连接 FSD。");
             // 观察员可以私聊、发管制员频道和呼叫监督员，不能在频率上发文字
             if (active.Login.Facility == 0 && recipient.StartsWith('@') && recipient != "@49999")
                 throw new InvalidOperationException(ObserverMessage);
-            return active.SendAsync($"#TM{active.Login.Callsign}:{recipient}:{message}", active.End.Token);
+            sending = active.SendAsync($"#TM{active.Login.Callsign}:{recipient}:{message}", active.End.Token);
         }
+        await sending.ConfigureAwait(false);
+        ownText?.Invoke(origin, recipient, message);
     }
 
     private sealed partial class Session

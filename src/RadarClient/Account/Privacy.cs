@@ -46,6 +46,30 @@ public static class PrivateFiles
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 
+    /// <summary>
+    /// 本进程的日志文件名：第一个进程用原名，同时开着的其他进程依次加 -2、-3…（原名文件在第一个进程运行期间一直被占用）。
+    /// </summary>
+    public static string LogSuffix { get; private set; } = "";
+
+    /// <summary>新建日志（覆盖上次的）并一直打开，运行中可以查看。</summary>
+    public static StreamWriter OpenLog(string folder, string name)
+    {
+        for (int n = 1; ; n++)
+        {
+            LogSuffix = n == 1 ? "" : "-" + n;
+            var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.Read | FileShare.Delete };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            var path = Path.Combine(folder, $"{name}{LogSuffix}.txt");
+            try
+            {
+                var writer = new StreamWriter(new FileStream(path, options)) { AutoFlush = true };
+                Restrict(path);
+                return writer;
+            }
+            catch (IOException) when (n < 20) { }
+        }
+    }
+
     public static void Write(string path, string text)
     {
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };

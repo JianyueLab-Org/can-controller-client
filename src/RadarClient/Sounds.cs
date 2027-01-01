@@ -89,6 +89,9 @@ public sealed class ClientSettings
     public int WeatherFontSize { get; set; } = DefaultWeatherFontSize;
     public double WeatherX { get; set; } = DefaultWeatherPosition;
     public double WeatherY { get; set; } = DefaultWeatherPosition;
+    /// <summary>用户自己加的机场（不限范围）和删掉的机场。</summary>
+    public List<string> WeatherAdded { get; set; } = new();
+    public List<string> WeatherHidden { get; set; } = new();
     [System.Text.Json.Serialization.JsonIgnore]
     public int EffectiveWeatherFontSize => Math.Clamp(WeatherFontSize, 8, 48);
 

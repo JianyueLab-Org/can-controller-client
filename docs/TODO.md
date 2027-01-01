@@ -95,4 +95,6 @@
 | 放行页面的机场只列本席管制范围内的，随管辖扇区变化更新 | ✅ TrafficCheck、离屏打开窗口 |
 | 登录向 CAN 账号服务器验证；“管理配置包…”从服务器安装 / 更新 / 卸载（`SectorPackages`） | ✅ PluginUiCheck、线上 API 实测（正确密码登录未测） |
 | 客户端检查更新：ID `can-sector` 要在 can-api 登记 | ⬜ 等 can-api 合并部署 |
+| 多开：几个进程经 localhost 共用一条 FSD 连接（`CanFsdLocal`） | ✅ FsdCheck（两个进程、假服务器）；真实服务器和完整界面双开未试 |
+| 机场天气单独删除 / 按 ICAO 添加、右键单击移动 | ✅ PluginUiCheck 模拟输入、离屏截图 |
 | 界面中文 / 英文切换（`Lang.cs`、`Lang/en.txt`）：登录窗口按钮或 设置 → 常规，立即生效；can-sector 的扇区插件、配置包内容和中文放行指令不翻译 | ✅ LangCheck、离屏检查（48 个窗口） |

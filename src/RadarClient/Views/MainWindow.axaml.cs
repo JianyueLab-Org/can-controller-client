@@ -36,14 +36,13 @@ public partial class MainWindow : Window
         Asd.StatusChanged += (_, s) => Vm.StatusText = s;
 
         // 错误同时写入日志文件（每次启动重写），便于排查配置包与插件问题
-        var log = System.IO.Path.Combine(Helpers.GetClientDataFolder(), "error_log.txt");
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(log)!);
+        Directory.CreateDirectory(Helpers.GetClientDataFolder());
         // 写入前经 Privacy 脱敏（CID、密码、姓名、呼号、用户目录、IP），文件只给当前用户读写（同 can-pilot）
-        Account.PrivateFiles.Write(log, "");
+        var log = Account.PrivateFiles.OpenLog(Helpers.GetClientDataFolder(), "error_log");
         Errors.ErrorsChanged += (_, e) =>
         {
             if (e.Removed) return;
-            lock (log) File.AppendAllText(log, Account.Privacy.Sanitize(
+            lock (log) log.Write(Account.Privacy.Sanitize(
                 $"{DateTime.UtcNow:HH:mm:ss} [{e.Exception.Source}] {e.Exception.Message}{Environment.NewLine}"
                 + (e.Exception.InnerException is { } inner ? $"    {inner}{Environment.NewLine}" : "")));
         };
@@ -55,12 +54,15 @@ public partial class MainWindow : Window
             e.Handled = true;
         };
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
-            File.AppendAllText(log, Account.Privacy.Sanitize($"{DateTime.UtcNow:HH:mm:ss} [崩溃] {e.ExceptionObject}{Environment.NewLine}"));
+        {
+            lock (log) log.Write(Account.Privacy.Sanitize($"{DateTime.UtcNow:HH:mm:ss} [崩溃] {e.ExceptionObject}{Environment.NewLine}"));
+        };
 
         // vatSys 兼容层的宿主接口：GUI 线程调用、重绘请求
         MMI.HostInvoke = action => Dispatcher.UIThread.Post(action);
         MMI.HostRedrawRequested += (_, _) => Dispatcher.UIThread.Post(RedrawAsd);
         Network.InitializeFsd();
+        CanFsd.EnableLocalSharing(); // 多开：几个进程共用一条 FSD 连接
         InitializeMessages();
         CanFsd.StateChanged += OnConnectionChanged;
         _trafficTimer.Tick += (_, _) => UpdateTraffic();
@@ -253,10 +255,14 @@ public partial class MainWindow : Window
         Traffic.Tick(DateTime.UtcNow);
         MMI.MainASDCentre = Asd.DisplayCentre;
         // 可见中心：自动模式固定在席位默认中心（不随平移跑，用户要求），手动模式用可见中心窗口里设的；主中心随 % 发出，其余作为次要中心
-        VisibilityCenters.UpdateAuto(Asd.DisplayPosition?.DefaultCenter ?? Asd.DisplayCentre);
+        // 经本机主进程联机时可见中心由主进程决定，这里只照着显示；没连线时看看本机有没有主进程可以加入
+        bool linked = CanFsd.IsLinked;
+        if (CanFsd.State == CanFsdState.Disconnected) _ = CanFsd.JoinLocalAsync();
+        VisibilityCenters.UpdateAuto(linked && CanFsd.Current is { } shared ? new Coordinate(shared.Latitude, shared.Longitude)
+            : Asd.DisplayPosition?.DefaultCenter ?? Asd.DisplayCentre);
         var centres = VisibilityCenters.Current;
         var centre = centres.Count > 0 ? centres[0] : Asd.DisplayCentre;
-        if (CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } session)
+        if (!linked && CanFsd.State == CanFsdState.Connected && CanFsd.Current is { } session)
         {
             var frequency = Network.PrimaryMHz;
             if (centre.Latitude != session.Latitude || centre.Longitude != session.Longitude || frequency != session.Frequency)
@@ -265,7 +271,7 @@ public partial class MainWindow : Window
         }
         Asd.ShowWeather = ClientSettings.Current.ShowRangeWeather;
         if (RestrictedAreas.Tick(DateTime.UtcNow)) RedrawAsd();
-        if (RangeWeather.Tick(Asd.ShowWeather, DateTime.UtcNow)) Asd.InvalidateVisual();
+        Asd.UpdateWeather();
         Vm.Frequency = FrequencyText();
         if (Telephony.Refresh()) Windows.StripBoard.Notify(); // 呼号表改过：进程单重画
         CheckEmergencies();
@@ -285,6 +291,7 @@ public partial class MainWindow : Window
 
     private void OnConnectionChanged() => Dispatcher.UIThread.Post(() =>
     {
+        if (CanFsd.Current is { } current) Account.Privacy.Protect(current.RealName, current.Callsign, current.Cid);
         ConnectionMenu.Header = CanFsd.State switch
         {
             CanFsdState.Connected => "连接设置 / 断开…",
@@ -306,7 +313,7 @@ public partial class MainWindow : Window
         // 关闭前确认（在线时默认要确认，用户要求；两项都能在 设置 → 常规 里改）
         if (!_closeConfirmed)
         {
-            bool online = CanFsd.State != CanFsdState.Disconnected;
+            bool online = CanFsd.State != CanFsdState.Disconnected && !CanFsd.IsLinked; // 子进程退出不影响连线
             if ((online ? ClientSettings.Current.ConfirmExitWhileConnected : ClientSettings.Current.ConfirmExit)
                 && !await Windows.GenericConfirmationWindow.Show(this, "退出",
                     online ? "当前仍在线，关闭程序会断开连接。确定吗？" : "确定要退出 CAN 雷达管制客户端吗？")) return;
@@ -419,7 +426,7 @@ public partial class MainWindow : Window
 
     /// <summary>在线（或正在连接）时弹确认框；未连线直接通过。</summary>
     private async Task<bool> ConfirmLeaveOnline(string title, string message) =>
-        CanFsd.State == CanFsdState.Disconnected || await Windows.GenericConfirmationWindow.Show(this, title, message);
+        CanFsd.State == CanFsdState.Disconnected || CanFsd.IsLinked || await Windows.GenericConfirmationWindow.Show(this, title, message);
 
     /// <summary>席位菜单：固定项之后，有分组的 ASD 席位放进分组子菜单（按组名排序），无分组的直接列出。</summary>
     private void BuildPositionsMenu()

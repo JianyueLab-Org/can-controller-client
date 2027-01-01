@@ -14,32 +14,46 @@ public static class RangeWeather
 {
     /// <summary>最多取这么多个机场（有席位的、近的优先）。</summary>
     public const int MaxAirports = 40;
-    private static readonly TimeSpan Refresh = TimeSpan.FromMinutes(10), Spacing = TimeSpan.FromSeconds(10), Expire = TimeSpan.FromMinutes(90);
+    internal static readonly TimeSpan Refresh = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan Spacing = TimeSpan.FromSeconds(10), Expire = TimeSpan.FromMinutes(90);
     private static readonly Dictionary<string, DateTime> asked = new();
+    private static readonly List<string> wanted = new();
     private static DateTime lastRequest;
+
+    /// <summary>排到自动请求的最前面（用户新加的机场、本机其他进程要的机场）。界面线程。</summary>
+    public static void Want(string icao)
+    {
+        if (!wanted.Contains(icao)) wanted.Add(icao);
+    }
 
     /// <summary>要显示的行，如 “ZSPD 09005MPS Q1018”；未连线或关闭时为空。</summary>
     public static IReadOnlyList<string> Lines { get; private set; } = Array.Empty<string>();
 
-    /// <summary>主窗口每秒调用一次。返回显示内容是否变了。</summary>
-    public static bool Tick(bool enabled, DateTime now)
+    /// <summary>
+    /// 主窗口每秒调用一次。added 是用户自己加的机场（不限范围，排在最后，没有天气也列出），hidden 是用户删掉的。返回显示内容是否变了。
+    /// </summary>
+    public static bool Tick(bool enabled, DateTime now, IReadOnlyCollection<string> added, IReadOnlyCollection<string> hidden)
     {
         var lines = new List<string>();
-        if (enabled && Network.IsConnected && CanFsd.Current is { } login)
+        if (Network.IsConnected && CanFsd.Current is { } login)
         {
-            var airports = InRange(VisibilityCenters.Current, VisibilityCenters.RadioRange(login.Range, login.Facility));
+            var airports = !enabled ? new() : InRange(VisibilityCenters.Current, VisibilityCenters.RadioRange(login.Range, login.Facility))
+                .Except(hidden).Except(added).Concat(added).ToList();
             if (now - lastRequest >= Spacing)
             {
-                var next = airports.FirstOrDefault(a => !asked.TryGetValue(a, out var at) || now - at >= Refresh);
+                var next = wanted.FirstOrDefault();
+                if (next != null) wanted.RemoveAt(0);
+                else next = airports.FirstOrDefault(a => !asked.TryGetValue(a, out var at) || now - at >= Refresh);
                 if (next != null)
                 {
                     lastRequest = asked[next] = now;
                     CanClearance.RequestMetar(next);
                 }
             }
-            lines.AddRange(airports.Select(a => Line(a, CanClearance.Metar(a, now - Expire))).Where(l => l != ""));
+            lines.AddRange(airports.Select(a => Line(a, CanClearance.Metar(a, now - Expire)) is { Length: > 0 } l ? l
+                : added.Contains(a) ? a + " --" : "").Where(l => l != ""));
         }
-        else if (!Network.IsConnected) asked.Clear(); // 重新连线后马上重新取
+        else { asked.Clear(); wanted.Clear(); } // 重新连线后马上重新取
         if (lines.SequenceEqual(Lines)) return false;
         Lines = lines;
         return true;

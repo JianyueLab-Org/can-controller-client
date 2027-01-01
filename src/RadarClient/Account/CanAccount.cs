@@ -90,6 +90,6 @@ public static class CanAccount
         }
     }
 
-    /// <summary>测试（CAN_SKIP_LOGIN=1）跳过登录窗口：没有密码，要连线须在连接窗口里“重新登录”。</summary>
+    /// <summary>测试（CAN_SKIP_LOGIN=1）或加入本机已连线的客户端时跳过登录窗口：没有密码，要连线须在连接窗口里“重新登录”。</summary>
     public static void SkipSignIn() => CurrentCid = "0";
 }

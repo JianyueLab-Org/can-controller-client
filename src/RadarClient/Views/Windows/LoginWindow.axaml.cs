@@ -37,6 +37,10 @@ public partial class LoginWindow : Window
             LanguageButton.Content = Lang.English ? "中文" : "English";
         };
         CancelButton.Click += (_, _) => Close();
+        // 多开：本机已有客户端连线时可以不登录，载入配置包后自动加入它的连接
+        var starting = !CanAccount.IsSignedIn;
+        JoinButton.Click += (_, _) => { CanAccount.SkipSignIn(); SignedIn?.Invoke(); };
+        Activated += (_, _) => JoinButton.IsVisible = starting && vatsys.CanFsd.LocalAvailable;
         UpdateState();
     }
 
@@ -50,6 +54,7 @@ public partial class LoginWindow : Window
     private void UpdateState()
     {
         CidField.IsEnabled = PasswordField.IsEnabled = !_busy;
+        JoinButton.IsEnabled = !_busy;
         LoginButton.IsEnabled = !_busy && !string.IsNullOrWhiteSpace(CidField.Text) && !string.IsNullOrEmpty(PasswordField.Text);
     }
 

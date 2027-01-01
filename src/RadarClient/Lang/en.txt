@@ -1030,3 +1030,16 @@ SELCAL 编码无效。	The SELCAL code is not valid.
 地形数据 {0} 无法载入：{1}	Terrain data {0} could not be loaded: {1}
 压缩包里没有 {0} 文件。	The archive has no {0} file.
 配置包没有给出下载地址。	The profile does not give a download address.
+加入本机连接	Join local session
+本机另一个客户端已连线：共用它的 FSD 连接，不用密码	Another client on this computer is online: share its FSD connection, no password needed
+没能加入本机的连接，那个客户端可能已经断开。	Could not join the local session. The other client may have disconnected.
+本机另一个客户端已连线：共用它的 FSD 连接，不用再输入密码	Another client on this computer is online: share its FSD connection without entering the password again
+当前经本机另一个客户端联机，可见中心以那个客户端的为准，这里的修改不会发送。	Connected through another client on this computer. Its visibility centers are used; changes made here are not sent.
+语音由直接连线的那个客户端负责，请在那边收发	Voice runs in the client that is connected to the server. Use that one to talk and listen
+已通过本机另一个客户端连接	Connected through another client on this computer
+主进程不支持此操作，请确认几个客户端的版本相同。	The main client does not support this operation. Make sure all clients are the same version.
+无效的操作。	Invalid operation.
+网络已中断。	The network connection was lost.
+本机主进程已断开	The main client on this computer has disconnected
+本机主进程已断开。	The main client on this computer has disconnected.
+本机主进程没有响应。	The main client on this computer is not responding.

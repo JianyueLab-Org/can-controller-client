@@ -10,6 +10,12 @@ if (args is ["--can-harness", var localPort])
     return;
 }
 
+if (args is ["--linked"])
+{
+    await LocalCheck.RunLinkedAsync();
+    return;
+}
+
 using var listener = new TcpListener(IPAddress.Loopback, 0);
 listener.Start();
 int port = ((IPEndPoint)listener.LocalEndpoint).Port;
@@ -64,11 +70,16 @@ using (var peer = await listener.AcceptTcpClientAsync(token))
     Check(await text.Task.WaitAsync(token) == "中文:消息", "UTF-8 text");
     await CanFsd.SendTextAsync("@18125", "回复");
     await Expect("#TMTEST_TWR:@18125:回复");
+    // 连续修改只主动上报最后一次；之后服务器查询仍照常回答。
+    CanFsd.UpdateControllerInfo("新");
     CanFsd.UpdateControllerInfo("新席位\n频率:118.125");
-    await writer.WriteLineAsync("$CQSERVER:TEST_TWR:ATIS");
-    await Expect("$CRTEST_TWR:SERVER:ATIS:T:新席位");
-    await Expect("$CRTEST_TWR:SERVER:ATIS:T:频率:118.125");
-    await Expect("$CRTEST_TWR:SERVER:ATIS:E:3");
+    for (int n = 0; n < 2; n++)
+    {
+        if (n == 1) await writer.WriteLineAsync("$CQSERVER:TEST_TWR:ATIS");
+        await Expect("$CRTEST_TWR:SERVER:ATIS:T:新席位");
+        await Expect("$CRTEST_TWR:SERVER:ATIS:T:频率:118.125");
+        await Expect("$CRTEST_TWR:SERVER:ATIS:E:3");
+    }
     await writer.WriteLineAsync("$PISERVER:TEST_TWR:12345");
     await Expect("$POTEST_TWR:SERVER:12345");
     // 请求休息、查询别的席位的 ATIS、踢出（等级不够不发）
@@ -197,6 +208,7 @@ using (var peer = await listener.AcceptTcpClientAsync(token))
     Check(await reader.ReadLineAsync(token) == "$!!TEST_TWR:TEST0123:不听指挥 $!!TEST_TWR:OTHER", "kill request");
     await CanFsd.DisconnectAsync().WaitAsync(token);
 }
+await LocalCheck.RunAsync(login, password);
 Console.WriteLine("CAN FSD 回环验证通过。");
 
 static void Check(bool result, string name)

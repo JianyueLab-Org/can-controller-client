@@ -29,6 +29,11 @@
       <Button Grid.Row="3" Grid.Column="3" Classes="wbutton" Name="SignInButton" Content="重新登录…"
               HorizontalAlignment="Right" Width="100" />
 
+      <!-- 多开：本机另一个客户端已连线时出现 -->
+      <Button Grid.Row="3" Grid.Column="3" Classes="wbutton" Name="JoinButton" Content="加入本机连接"
+              HorizontalAlignment="Left" Width="112" IsVisible="False"
+              ToolTip.Tip="本机另一个客户端已连线：共用它的 FSD 连接，不用密码" />
+
       <TextBlock Grid.Row="4" Classes="wlabel" HorizontalAlignment="Right" Text="管制员信息" />
       <TextBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Classes="wfield" Name="CNTInfo"
                MaxLength="304" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" />
