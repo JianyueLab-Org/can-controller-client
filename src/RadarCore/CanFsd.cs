@@ -104,12 +104,12 @@ public static partial class CanFsd
         return null;
     }
 
-    public static Task ConnectAsync(CanFsdLogin login, string password) => ConnectAsync(login, password, 6809, 20350);
+    public static Task ConnectAsync(CanFsdLogin login, string password) => ConnectAsync(login, password, 6809, null);
 
-    /// <summary>连接指定端口（服务器目录给出的端口）；航迹快照端口固定 20350。</summary>
-    public static Task ConnectAsync(CanFsdLogin login, string password, int port) => ConnectAsync(login, password, port, 20350);
+    /// <summary>连接指定端口（服务器目录给出的端口）；航迹快照地址见 <see cref="TrackFeed"/>。</summary>
+    public static Task ConnectAsync(CanFsdLogin login, string password, int port) => ConnectAsync(login, password, port, null);
 
-    internal static Task ConnectAsync(CanFsdLogin login, string password, int port, int? feedPort = null)
+    internal static Task ConnectAsync(CanFsdLogin login, string password, int port, Uri feed)
     {
         var error = ValidateLogin(login, password);
         if (error != null) throw new ArgumentException(error);
@@ -125,7 +125,7 @@ public static partial class CanFsd
             status = "正在连接";
         }
         StateChanged?.Invoke();
-        _ = session.RunAsync(password, port, feedPort);
+        _ = session.RunAsync(password, port, feed ?? TrackFeed(login.Host));
         return session.Ready.Task;
     }
 
@@ -282,7 +282,7 @@ public static partial class CanFsd
             finally { writeGate.Release(); }
         }
 
-        public async Task RunAsync(string password, int port, int? feedPort)
+        public async Task RunAsync(string password, int port, Uri feed)
         {
             string reason = "服务器已关闭连接";
             Task heartbeat = Task.CompletedTask;
@@ -335,7 +335,7 @@ public static partial class CanFsd
                         Ready.TrySetResult();
                         heartbeat = ReportPositionAsync(End.Token);
                         queries = RequestPlansAsync(End.Token);
-                        if (feedPort.HasValue) snapshots = ReadTrackSnapshotsAsync(feedPort.Value, End.Token);
+                        snapshots = ReadTrackSnapshotsAsync(feed, End.Token);
                         foreach (var earlier in pending) await HandleAsync(earlier, token).ConfigureAwait(false);
                         pending.Clear();
                         continue;

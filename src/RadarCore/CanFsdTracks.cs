@@ -17,6 +17,16 @@ public static partial class CanFsd
     public static event Action<CanTrackChange> TrackChanged;
     public static event Action<IReadOnlyList<CanTrackSnapshot>> TracksSnapshot;
 
+    /// <summary>
+    /// 公开航迹快照的地址。正式网络的各条线路是同一台 can-fsd，它的 HTTP 端口只对本机开放，
+    /// 对外是 data.ceruleanavi.net；其他服务器读自己的 20350 端口。
+    /// </summary>
+    internal static Uri TrackFeed(string host) =>
+        host.Equals("fsd.ceruleanavi.net", StringComparison.OrdinalIgnoreCase) ||
+        host.EndsWith(".fsd.ceruleanavi.net", StringComparison.OrdinalIgnoreCase)
+            ? new Uri("https://data.ceruleanavi.net/v1/data.json")
+            : new UriBuilder(Uri.UriSchemeHttp, host, 20350, "/v1/data.json").Uri;
+
     public static Task SendTrackAsync(CanTrackAction action, string aircraft, string peer = "")
     {
         if (!ValidCallsign(aircraft)) throw new ArgumentException("航班呼号无效。");
@@ -157,9 +167,8 @@ public static partial class CanFsd
             TrackChanged?.Invoke(change);
         }
 
-        private async Task ReadTrackSnapshotsAsync(int port, CancellationToken token)
+        private async Task ReadTrackSnapshotsAsync(Uri uri, CancellationToken token)
         {
-            var uri = new UriBuilder(Uri.UriSchemeHttp, Login.Host, port, "/v1/data.json").Uri;
             try
             {
                 while (!token.IsCancellationRequested)

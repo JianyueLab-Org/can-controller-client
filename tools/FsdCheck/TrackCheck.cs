@@ -56,7 +56,7 @@ internal static class TrackCheck
         var utf8 = new UTF8Encoding(false);
         try
         {
-            var connect = CanFsd.ConnectAsync(login, password, port, ((IPEndPoint)feed.LocalEndpoint).Port);
+            var connect = CanFsd.ConnectAsync(login, password, port, new Uri($"http://{feed.LocalEndpoint}/v1/data.json"));
             using var socket = await fsd.AcceptTcpClientAsync(token);
             using var rx = new StreamReader(socket.GetStream(), utf8, leaveOpen: true);
             using var tx = new StreamWriter(socket.GetStream(), utf8, leaveOpen: true) { NewLine = "\r\n", AutoFlush = true };

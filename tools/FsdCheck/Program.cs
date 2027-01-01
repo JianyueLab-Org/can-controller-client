@@ -20,6 +20,11 @@ using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
 var token = timeout.Token;
 Check(CanFsd.ValidateLogin(login, "bad:password") != null, "invalid password separator");
 Check(CanFsd.ValidateLogin(login with { Callsign = "SERVER" }, password) != null, "reserved callsign");
+// 正式网络各线路是同一台 can-fsd，它的 20350 不对外开放；其他服务器仍读自己的端口
+foreach (var host in new[] { "fsd.ceruleanavi.net", "hz.cn.fsd.ceruleanavi.net", "FSD.CeruleanAvi.net" })
+    Check(CanFsd.TrackFeed(host).AbsoluteUri == "https://data.ceruleanavi.net/v1/data.json", "HTTPS track feed for " + host);
+foreach (var host in new[] { "127.0.0.1", "sweatbox.ceruleanavi.net", "evilfsd.ceruleanavi.net", "fsd.ceruleanavi.net.example" })
+    Check(CanFsd.TrackFeed(host).AbsoluteUri == $"http://{host}:20350/v1/data.json", "own track feed for " + host);
 
 var pilot = new TaskCompletionSource<CanFsdPilot>();
 var plan = new TaskCompletionSource<CanFsdPlan>();
